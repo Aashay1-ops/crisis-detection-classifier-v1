@@ -1,0 +1,204 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crisis Detection Recommendation</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a two-page memo to the team lead — one reading column, a decision-tree figure, and a plan-by-plan comparison table. Same tokens as the design brief. */
+:root{
+  --bg:#f5f7f7; --surface:#ffffff; --fg:#14211f; --muted:#5a6967; --line:#d5dddc;
+  --accent:#0f6d66; --accent-soft:#e1efed; --human:#a8551b; --human-soft:#f6e9df;
+  --display:"Instrument Sans","Helvetica Neue",Arial,sans-serif;
+  --body:"Source Serif 4",Georgia,"Times New Roman",serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1514; --surface:#151f1e; --fg:#e3ecea; --muted:#9aaba8; --line:#2a3836;
+  --accent:#4fbdb2; --accent-soft:#163331; --human:#e39a63; --human-soft:#3a2617; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1514; --surface:#151f1e; --fg:#e3ecea; --muted:#9aaba8; --line:#2a3836;
+  --accent:#4fbdb2; --accent-soft:#163331; --human:#e39a63; --human-soft:#3a2617; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:17px;line-height:1.6}
+.wrap{max-width:900px;margin:0 auto;padding-block:36px 80px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;line-height:1.2;margin:0}
+h1{font-size:clamp(28px,4vw,40px);font-weight:700}
+h2{font-size:23px;font-weight:600;margin:44px 0 12px}
+h3{font-size:17px;font-weight:600;margin:22px 0 6px}
+p{margin:0 0 14px;max-width:70ch}
+ul,ol{margin:0 0 14px;padding-left:22px;max-width:72ch}
+li{margin-bottom:5px}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin-bottom:10px}
+.memo{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 16px;font-family:var(--display);font-size:14.5px;color:var(--muted);margin:16px 0 26px}
+.memo b{color:var(--fg);font-weight:600}
+.bottom{background:var(--accent-soft);border-left:3px solid var(--accent);border-radius:0 8px 8px 0;padding:18px 22px;margin:8px 0 10px}
+.bottom p{max-width:none}
+.bottom p:last-child{margin:0}
+.ask{background:var(--human-soft);border-left:3px solid var(--human);border-radius:0 8px 8px 0;padding:16px 22px;margin:14px 0}
+.ask ol{margin:0}
+.small{font-size:14.5px;color:var(--muted)}
+figure{margin:20px 0 26px}
+.fig{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:18px;overflow-x:auto}
+.fig svg{display:block;width:100%;height:auto;min-width:620px;color:var(--fg);font-family:var(--display)}
+figcaption{font-size:14.5px;color:var(--muted);margin-top:10px;max-width:76ch}
+svg .box{fill:var(--surface);stroke:currentColor;stroke-width:1.2}
+svg .q{fill:var(--human-soft);stroke:var(--human);stroke-width:1.6}
+svg .plan{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.6}
+svg .t{fill:currentColor;font-size:13.5px;font-weight:600}
+svg .ts{fill:var(--muted);font-size:12px;font-weight:500}
+svg .tl{fill:var(--muted);font-size:12px;font-style:italic;font-family:var(--body)}
+svg .ln{stroke:currentColor;stroke-width:1.3;fill:none}
+svg .ah{fill:currentColor}
+.tw{overflow-x:auto;margin:12px 0 20px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.45;min-width:700px}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--line)}
+th{font-family:var(--display);font-size:12.5px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);background:var(--bg)}
+th.pa{color:var(--accent)}
+tr:last-child td{border-bottom:0}
+td.k{font-family:var(--display);font-weight:600;white-space:nowrap}
+.why{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin:12px 0}
+.why > div{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;min-width:0}
+.why h3{margin:0 0 6px;font-size:15.5px}
+.why p{font-size:15px;margin:0}
+.why .ev{display:block;font-family:var(--mono);font-size:11.5px;color:var(--muted);margin-top:8px}
+</style>
+
+<div style="background:#fff3cd;color:#664d03;padding:8px 16px;font:14px/1.4 system-ui,sans-serif;border-bottom:1px solid #e0c97a">Historical snapshot (2026-10-28). Where it differs, <code>brainstorm.md</code> §6b.9 wins (locked plan: Laya English 512 + Qwen3.5-9B assessor).</div>
+<div class="wrap">
+  <div class="eyebrow">Recommendation · for the team lead</div>
+  <h1>Crisis Detection Recommendation</h1>
+  <div class="memo">
+    <span>To</span><b>Team lead</b>
+    <span>From</span><b>Chirag Mokashi</b>
+    <span>Date</span><b>Oct 25, 2026</b>
+    <span>Deadline</span><b>Nov 15, 2026</b>
+    <span>Detail</span><span>Full research and every option considered: <a href="crisis-detection-plan.html" target="_blank" rel="noopener">the design brief</a></span>
+  </div>
+
+  <div class="bottom">
+    <p><b>Recommendation:</b> build the chatbot as a <b>cascade</b>. An open, fine-tunable decision model (Laya) checks every message in tens of milliseconds on a GPU (author-reported); an open LLM reads the whole conversation only when something is flagged; a human reviewer decides any escalation beyond the team.</p>
+    <p><b>Run every model on hardware we control.</b> Following the professor's advice, use the university HPC cluster for training, data generation and evaluation. <b>The design is the same whatever compute we get;</b> only model sizes and where things run change. Plans A, B and C below cover each case, with a switch date of <b>Oct 31</b>.</p>
+  </div>
+
+  <h2>Why this plan</h2>
+  <div class="why">
+    <div><h3>Crisis messages must stay with us</h3><p>Disclosures of suicidal thoughts or abuse are among the most sensitive data there is. Open models on our own hardware mean nothing goes to a vendor.</p><span class="ev">Team questionnaire B12–B13 (leaning) · professor's HPC advice</span></div>
+    <div><h3>It must learn our categories</h3><p>Our draft categories, severity levels and clinical screening items are specific to us. Laya can be fine-tuned on them; we found no way to train Jev.</p><span class="ev">Laya repo; TypeSafe policy</span></div>
+    <div><h3>Every flag must be explained</h3><p>The decision model gives a probability for each clinical statement, and the LLM writes its reasoning for reviewers; we test whether that reasoning is faithful. Reviewers see which messages caused the flag.</p><span class="ev">Team questionnaire C17</span></div>
+    <div><h3>Cheap where it matters</h3><p>About 96% of turns are harmless even in a clinician-simulated test set, so the expensive LLM only runs on the few that are flagged. A cascade cut compute to ~1.5% in one industry study (video moderation).</p><span class="ev">MindGuard data; ACL 2025 cascade paper</span></div>
+    <div><h3>Research backs the split</h3><p>Benchmarks show models can look similar on overall accuracy yet diverge sharply on high-risk cases, so an LLM is needed for severe and gradual cases. 2025–26 safety systems use the same detect-then-verify shape.</p><span class="ev">MHDash 2026; PLOS DH 2026 (LLM supervisor flags, then a structured assessment; simulated chats); arXiv 2607.22692</span></div>
+    <div><h3>Results we can reproduce</h3><p>Pinned open weights don't change underneath tuned thresholds, so our numbers stay valid until Nov 15 and after.</p><span class="ev">Hosted models are versioned and updated by the vendor (e.g. Jev 1.13)</span></div>
+  </div>
+
+  <h2>What we do depending on compute</h2>
+  <p>The professor has recommended the university HPC cluster. Access depends on the professor: either a classroom request (only an instructor can submit it) or sponsored individual accounts. Research Computing needs at least a week, so Plans A and B are unlikely before early November: we expect to start on Plan C and move up when access arrives.</p>
+
+  <figure>
+    <div class="fig">
+      <svg viewBox="0 0 1000 300" role="img" aria-label="Decision tree: sponsored HPC accounts lead to Plan A, course GPU partition only leads to Plan B, and no access yet leads to Plan C.">
+        <defs><marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>
+        <rect class="q" x="20" y="116" width="200" height="68" rx="8"/>
+        <text class="t" x="120" y="142" text-anchor="middle">What HPC access?</text>
+        <text class="ts" x="120" y="162" text-anchor="middle">professor requests it</text>
+        <polyline class="ln" points="220,150 260,150 260,50 478,50" marker-end="url(#m)"/>
+        <line class="ln" x1="220" y1="150" x2="478" y2="150" marker-end="url(#m)"/>
+        <polyline class="ln" points="260,150 260,250 478,250" marker-end="url(#m)"/>
+        <text class="tl" x="270" y="40">sponsored accounts (A100 / H200)</text>
+        <text class="tl" x="270" y="140">course GPU partition only</text>
+        <text class="tl" x="270" y="240">no access yet</text>
+        <rect class="plan" x="480" y="18" width="500" height="64" rx="8"/>
+        <text class="t" x="496" y="42">Plan A · full plan on the cluster</text>
+        <text class="ts" x="496" y="62">large open models generate data and assess; LLM tuning if needed</text>
+        <rect class="box" x="480" y="118" width="500" height="64" rx="8"/>
+        <text class="t" x="496" y="142">Plan B · cluster for the small model</text>
+        <text class="ts" x="496" y="162">Laya fine-tuned on the cluster; 4–14B models; LLM tuning on the Mac</text>
+        <rect class="box" x="480" y="218" width="500" height="64" rx="8"/>
+        <text class="t" x="496" y="242">Plan C · laptop + free notebooks</text>
+        <text class="ts" x="496" y="262">Laya on the Mac or Kaggle; cloud API only for synthetic data</text>
+      </svg>
+    </div>
+    <figcaption>The architecture, data plan, test set and evaluation are the same in every branch. If access arrives after Oct 31, we move up from C to B or A; nothing built under Plan C is thrown away.</figcaption>
+  </figure>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Part</th><th class="pa">Plan A · sponsored HPC</th><th>Plan B · course GPU only</th><th>Plan C · no HPC</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Compute</td><td><code>gpu</code> partition, A100 / H200 (8 h jobs, 1 GPU each); <code>multigpu</code> needs an application and is research-only</td><td><code>courses-gpu</code>: 8 h jobs, 2 at a time, 12 GB RAM limit (scope not stated), GPU type unpublished; access ends at final grades</td><td>MacBook (24 GB, Apple Silicon) + Kaggle / Colab free GPUs</td></tr>
+        <tr><td class="k">Decision model</td><td>Fine-tune Laya; also try an 8K-context variant</td><td>Fine-tune Laya</td><td>Fine-tune Laya (its repo ships Apple Silicon and Kaggle 2×T4 scripts; not yet tested on our Mac)</td></tr>
+        <tr><td class="k">Synthetic conversations</td><td>Generated in-house by a large open model (gpt-oss-120b or Qwen3-32B, on one 80 GB GPU; Explorer's A100 size to confirm)</td><td>Generated by a smaller open model (Qwen3-8B/14B); fewer, reviewed more carefully</td><td>Generated by a cloud API at dev time only, never with real user data</td></tr>
+        <tr><td class="k">Labelling unlabelled posts</td><td>Large open model labels the unlabelled sets (e.g. the 2024 challenge's 1,500 posts)</td><td>Smaller model</td><td>Zero-shot labels on a subset</td></tr>
+        <tr><td class="k">LLM assessor</td><td>gpt-oss-safeguard-20B with our written policy</td><td>Qwen3-8B with our policy, or MindGuard-4B</td><td>Qwen3-8B on the Mac</td></tr>
+        <tr><td class="k">LLM fine-tuning</td><td>LoRA, only if tests show a gap</td><td>On a laptop (QLoRA, slow; untested), only if tests show a gap</td><td>On a laptop (QLoRA, slow; untested), only if tests show a gap</td></tr>
+        <tr><td class="k">Experiments</td><td>Full sweep: wirings, thresholds, 512 / 2K / 8K context, repeated runs</td><td>Core comparisons</td><td>Core comparisons, fewer repeats</td></tr>
+        <tr><td class="k">Demo chatbot</td><td colspan="3">Runs on a laptop or small server in every plan. The cluster is time-limited and is not a hosting service.</td></tr>
+        <tr><td class="k">What we give up</td><td>Nothing planned</td><td>Big-model data generation; fast LLM fine-tuning</td><td>Big models entirely; the dev-time cloud API needs licence-compatible terms</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Same in every plan</h3>
+  <ul>
+    <li>The cascade architecture, triage table and human-in-the-loop escalation.</li>
+    <li>The data plan: CRADLE-Dialogue (multi-turn), Reddit C-SSRS (severity, CC BY 4.0) and our own synthetic chats, plus research-only sets (UMD, PRIMATE, DAIC-WOZ) if approvals arrive. CRADLE's licence is unstated and its paper is non-commercial, so it may be research-only.</li>
+    <li>A frozen, clinician-labelled test set (MindGuard's clinician role-plays and CRADLE-Dialogue's clinician-annotated dialogues, generated from real posts), never only our own synthetic data.</li>
+    <li>The headline metric: recall on severe cases at an agreed false-alarm rate.</li>
+  </ul>
+
+  <h3>What HPC access unlocks</h3>
+  <ul>
+    <li><b>Bigger data generator:</b> a 120B-class open model in-house (fits one 80 GB GPU in its 4-bit format), instead of a laptop model or a cloud API.</li>
+    <li><b>Large-model labelling</b> of unlabelled posts (e.g. the 2024 challenge's 1,500), so more, better-labelled training data for Laya.</li>
+    <li><b>A 120B-class assessor during evaluation</b>, to measure what model size buys (a 20B model probably fits our Mac; untested).</li>
+    <li><b>Faster LLM fine-tuning</b> of 8B–32B models, and several experiments in parallel.</li>
+    <li><b>Not unlocked:</b> hosting the live demo, multi-GPU jobs (research only), or real user data until Research Computing confirms the rules.</li>
+  </ul>
+
+  <h2>Why not Jev</h2>
+  <p>Jev was the original idea. Based mainly on TypeSafe's own documents, it doesn't fit here:</p>
+  <ol>
+    <li><b>Hosted API only, no published weights</b>, so crisis messages would leave our control.</li>
+    <li><b>Default retention:</b> personal data is kept "for as long as reasonably necessary to provide you with the Services"; zero retention is only for enterprise customers via sales.</li>
+    <li><b>No way to train it on our categories</b> was found, and TypeSafe commits not to train on customer prompts.</li>
+  </ol>
+  <p class="small">TypeSafe's own documents show no certification, and we found no HIPAA BAA (one third-party index reports SOC 2 Type II, unconfirmed). In fairness, Jev needs no infrastructure, and one comparison (by a company that sells a competing model) found it more accurate and better calibrated than Laya out of the box, so we keep it as a <b>benchmark to compare against</b>, not part of the build. Because the demo runs on a laptop or server we control, the one case where Jev fits (no server at all) doesn't apply.</p>
+
+  <h2>Timeline</h2>
+  <div class="tw">
+    <table>
+      <thead><tr><th>When</th><th>What</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Oct 23–27</td><td>Professor requests HPC access; email Research Computing; start the zero-training prototype on the Mac; request dataset access</td></tr>
+        <tr><td class="k">Oct 31</td><td><b>Checkpoint:</b> confirm Plan A, B or C based on access</td></tr>
+        <tr><td class="k">Nov 1–8</td><td>Build the dataset; fine-tune Laya; set up the assessor</td></tr>
+        <tr><td class="k">Nov 8–12</td><td>Evaluate on the frozen test set; pick the wiring and thresholds</td></tr>
+        <tr><td class="k">Nov 12–15</td><td>Demo, report, final numbers</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>What we need from you</h2>
+  <div class="ask">
+    <ol>
+      <li><b>Approve the cascade</b> and the open, self-hosted model choice.</li>
+      <li><b>Ask the professor</b> for sponsored individual accounts, or the classroom HPC request, this week.</li>
+      <li><b>Confirm with the client</b> whether the deployment is commercial. That decides which datasets the final model may be trained on.</li>
+      <li><b>Decide the v1 scope:</b> all five categories, or drop substance crisis, which has no labelled data.</li>
+      <li><b>Name who receives escalations</b> in the demo (e.g. course staff, or a simulated reviewer queue).</li>
+    </ol>
+  </div>
+
+  <h2>Main risks</h2>
+  <ul>
+    <li><b>HPC access arrives late:</b> covered by Plan C and the Oct 31 checkpoint.</li>
+    <li><b>Dataset approvals:</b> some datasets need IRB approval or a signed agreement naming each member. We start with the openly licensed ones.</li>
+    <li><b>Synthetic data that only teaches the generator:</b> we always test on clinician-labelled data we didn't generate ourselves.</li>
+    <li><b>Small test sets:</b> MindGuard has only about 20 self-harm turns, so recall on it alone has wide error bars; CRADLE's 713 crisis labels are needed to reach 100+ severe cases.</li>
+    <li><b>Turn-level detection is hard:</b> the best model tested on CRADLE (Claude Sonnet 4.5) scores 57 turn-level F1, so we set expectations on recall for severe cases, not perfect scores.</li>
+  </ul>
+  <p class="small">Sources and full reasoning for every claim are in the design brief and the working notes.</p>
+</div>

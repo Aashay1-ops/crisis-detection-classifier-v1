@@ -1,0 +1,33 @@
+# Experiments run so far
+
+Scripts are in [`experiments/`](../../experiments/). Results are **not** in the repo: the output
+files contain dataset conversation text (non-commercial data), so they stay on the machine that ran
+them. The summary numbers are written up in
+[docs/research/brainstorm.md](../research/brainstorm.md) §6b.5–§6b.8.
+
+## Window test (`experiments/window-test/`) — 512 vs 1,024 tokens for Laya
+| Script | What it does |
+|---|---|
+| `run.py` | Laya `typed-decisions` with only the history budget changed (1,024 / 512 / current message only), plus the English 512 checkpoint as a reference |
+| `calc.py` | Token counting: how much history fits after Laya's question |
+| `control.py` | Hand-written positive and negative control cases |
+| `analyze.py` | Speed and accuracy per condition |
+
+Result: 512 kept (brainstorm §6b.5–6b.6).
+
+## LLM pairing (`experiments/llm-pairing/`) — which LLM assesses and summarises
+| Script | What it does |
+|---|---|
+| `llm_common.py` | Shared written policy (severity scale) and model calls |
+| `j1.py` | J1: LLM assessor on a fixed turn set (resumable) |
+| `j1_analyze.py`, `analyze_helpers.py` | Recall, false alarms, evidence quoting, AUROC |
+| `j1_ci.py` | 95% bootstrap confidence intervals and paired differences |
+| `j2.py` | J2: rolling-summary fidelity (which key facts survive) |
+| `j2_rescore.py` | Re-scores J2 with a better fact detector, with an instrument check |
+| `nope_ctl.py` | Quick 3-message check of nope-edge-mini, a peer-suggested model |
+
+Result: Qwen3.5-9B assessor; runner-up gpt-oss-safeguard-20B (brainstorm §6b.8).
+
+**Reproducing:** `j1.py` also needs the window test's `results.json` (not in the repo) and the client's five simulated chats as plain text: `textutil -convert txt -output in.txt docs/assets/MindBridgeCare_ChatbotClassifier_5chats_Oct9_2026.docx` on a Mac (or save as .txt from Word), then pass the path as the 4th argument. `j2_rescore.py` was written for an earlier version of `j2.py`'s id format (`mg-47` vs `mg-row47`) and will not run on new `j2.py` output as-is.
+
+Measured on one 24 GB laptop (Apple silicon, Ollama), one request at a time.

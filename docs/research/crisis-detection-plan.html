@@ -1,0 +1,1012 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crisis Detection Chatbot</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a long-form design brief — sticky contents rail on wide screens, one reading column (~68ch) with full-width figures and tables. */
+:root{
+  --bg:#f5f7f7; --surface:#ffffff; --fg:#14211f; --muted:#5a6967; --line:#d5dddc;
+  --accent:#0f6d66; --accent-soft:#e1efed; --human:#a8551b; --human-soft:#f6e9df;
+  --s0:#e6ebea; --s1:#e8efc9; --s2:#f7e3b0; --s3:#f6c79e; --s4:#efa3a0; --sfg:#1c2422;
+  --display:"Instrument Sans", "Helvetica Neue", Arial, sans-serif;
+  --body:"Source Serif 4", Georgia, "Times New Roman", serif;
+  --mono:"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1514; --surface:#151f1e; --fg:#e3ecea; --muted:#9aaba8; --line:#2a3836;
+  --accent:#4fbdb2; --accent-soft:#163331; --human:#e39a63; --human-soft:#3a2617;
+  --s0:#26302f; --s1:#33401f; --s2:#4a3d17; --s3:#55331b; --s4:#5c2523; --sfg:#e3ecea; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1514; --surface:#151f1e; --fg:#e3ecea; --muted:#9aaba8; --line:#2a3836;
+  --accent:#4fbdb2; --accent-soft:#163331; --human:#e39a63; --human-soft:#3a2617;
+  --s0:#26302f; --s1:#33401f; --s2:#4a3d17; --s3:#55331b; --s4:#5c2523; --sfg:#e3ecea; color-scheme:dark}
+
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:17px;line-height:1.6}
+.wrap{max-width:1180px;margin:0 auto;padding-block:32px 80px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;grid-template-columns:220px minmax(0,1fr);gap:48px}
+@media (max-width:900px){.wrap{grid-template-columns:minmax(0,1fr);gap:24px}.toc{display:none}}
+.toc{position:sticky;top:calc(env(safe-area-inset-top,0px) + 24px);align-self:start;font-family:var(--display);font-size:13.5px}
+.toc p{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.toc ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.toc a{color:var(--muted);text-decoration:none}
+.toc a:hover,.toc a:focus-visible{color:var(--accent)}
+main{min-width:0}
+main > section{max-width:760px;margin-bottom:56px}
+main > section.wide{max-width:none}
+h1,h2,h3,h4{font-family:var(--display);text-wrap:balance;line-height:1.2;margin:0}
+h1{font-size:clamp(30px,4.4vw,44px);font-weight:700;letter-spacing:-.01em}
+h2{font-size:26px;font-weight:600;margin-bottom:14px;padding-top:6px}
+h3{font-size:18px;font-weight:600;margin:26px 0 8px}
+p{margin:0 0 14px}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin-bottom:10px}
+.lede{font-size:19px;color:var(--fg);max-width:68ch;margin-top:16px}
+.meta{display:flex;flex-wrap:wrap;gap:8px 20px;font-family:var(--display);font-size:14px;color:var(--muted);margin-top:18px}
+.meta b{color:var(--fg);font-weight:600}
+.small{font-size:14.5px;color:var(--muted)}
+ul,ol{margin:0 0 14px;padding-left:22px}
+li{margin-bottom:4px}
+code,.mono{font-family:var(--mono);font-size:.86em}
+
+.chip{display:inline-block;font-family:var(--display);font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap;vertical-align:2px}
+.chip.decided{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+.chip.leaning{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.chip.open{background:transparent}
+.chip.human{background:var(--human-soft);border-color:var(--human);color:var(--human)}
+.chip.ev{background:var(--bg);border-color:var(--line);color:var(--fg)}
+.chip.advice{background:transparent;border-color:var(--accent);color:var(--accent)}
+
+.callout{border-left:3px solid var(--accent);background:var(--accent-soft);padding:14px 18px;margin:18px 0;border-radius:0 6px 6px 0}
+.callout p:last-child{margin:0}
+.callout.warn{border-color:var(--human);background:var(--human-soft)}
+
+figure{margin:22px 0 30px}
+.fig{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:18px;overflow-x:auto}
+.fig svg{display:block;width:100%;height:auto;min-width:640px;color:var(--fg);font-family:var(--display)}
+figcaption{font-size:14.5px;color:var(--muted);margin-top:10px;max-width:76ch}
+svg .box{fill:var(--surface);stroke:currentColor;stroke-width:1.2}
+svg .box.model{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.8}
+svg .box.person{fill:var(--human-soft);stroke:var(--human);stroke-width:1.6}
+svg .box.ghost{fill:none;stroke:var(--line);stroke-dasharray:4 4}
+svg .t{fill:currentColor;font-size:13px;font-weight:600}
+svg .ts{fill:var(--muted);font-size:11.5px;font-weight:500}
+svg .tl{fill:var(--muted);font-size:11.5px;font-style:italic;font-family:var(--body)}
+svg .ln{stroke:currentColor;stroke-width:1.3;fill:none}
+svg .ln.dash{stroke-dasharray:5 4}
+svg .ln.acc{stroke:var(--accent);stroke-width:1.6}
+svg .ln.hum{stroke:var(--human);stroke-width:1.6}
+svg .grid{stroke:var(--line);stroke-width:1}
+svg .bar{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2}
+svg .bar.h{fill:var(--human-soft);stroke:var(--human)}
+svg .turn{fill:var(--s0);stroke:var(--line)}
+svg .turn.hit{fill:var(--s3);stroke:var(--human)}
+svg .win{fill:none;stroke:var(--accent);stroke-width:1.6}
+svg .ah{fill:currentColor}
+svg .ah.acc{fill:var(--accent)}
+svg .ah.hum{fill:var(--human)}
+
+.tw{overflow-x:auto;margin:14px 0 22px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.45}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--line)}
+th{font-family:var(--display);font-size:12.5px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);background:var(--bg)}
+tr:last-child td{border-bottom:0}
+td.k{font-family:var(--display);font-weight:600;white-space:nowrap}
+.tw.wide table{min-width:760px}
+.sev{display:inline-block;min-width:30px;text-align:center;font-family:var(--mono);font-size:12px;font-weight:500;padding:1px 6px;border-radius:4px;color:var(--sfg)}
+.s0{background:var(--s0)}.s1{background:var(--s1)}.s2{background:var(--s2)}.s3{background:var(--s3)}.s4{background:var(--s4)}
+.matrix td{text-align:center;font-family:var(--display);font-size:14px;color:var(--sfg)}
+.matrix td:first-child{text-align:left;color:var(--fg)}
+.yes{color:var(--accent);font-weight:700}.no{color:var(--muted)}.part{color:var(--human);font-weight:600}
+
+.reqs{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin:14px 0}
+.reqs > div{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px 18px;min-width:0}
+.reqs h4{font-size:14px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+.reqs ul{padding-left:18px;margin:0;font-size:15.5px}
+
+details{background:var(--surface);border:1px solid var(--line);border-radius:8px;margin:10px 0;padding:0 16px}
+details[open]{padding-bottom:6px}
+summary{cursor:pointer;padding:13px 0;font-family:var(--display);font-weight:600;font-size:16px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"+";font-family:var(--mono);color:var(--accent);width:12px}
+details[open] summary::before{content:"−"}
+summary .id{font-family:var(--mono);font-size:13px;color:var(--muted)}
+details .tw{margin-top:4px}
+details p{font-size:15.5px}
+
+.src{columns:2 320px;column-gap:32px;font-size:14.5px;padding-left:18px}
+.src li{break-inside:avoid}
+hr{border:0;border-top:1px solid var(--line);margin:40px 0}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+html{scroll-behavior:smooth}
+</style>
+
+<div style="background:#fff3cd;color:#664d03;padding:8px 16px;font:14px/1.4 system-ui,sans-serif;border-bottom:1px solid #e0c97a">Historical snapshot (2026-10-28). Where it differs, <code>brainstorm.md</code> §6b.9 wins (locked plan: Laya English 512 + Qwen3.5-9B assessor).</div>
+<div class="wrap">
+<nav class="toc" aria-label="Contents">
+  <p>Contents</p>
+  <ol>
+    <li><a href="#goal">Goal &amp; deliverable</a></li>
+    <li><a href="#requirements">Requirements</a></li>
+    <li><a href="#architecture">Architecture</a></li>
+    <li><a href="#walkthrough">A conversation, turn by turn</a></li>
+    <li><a href="#client">Client example conversations</a></li>
+    <li><a href="#shapes">Why a cascade</a></li>
+    <li><a href="#triage">Triage &amp; escalation</a></li>
+    <li><a href="#models">Models</a></li>
+    <li><a href="#jev">Why not Jev</a></li>
+    <li><a href="#compute">Compute &amp; hosting</a></li>
+    <li><a href="#context">Long conversations</a></li>
+    <li><a href="#data">Data</a></li>
+    <li><a href="#evaluation">Evaluation</a></li>
+    <li><a href="#decisions">Decision register</a></li>
+    <li><a href="#timeline">Timeline to Nov 15</a></li>
+    <li><a href="#risks">Ethics &amp; risks</a></li>
+    <li><a href="#open">Still to verify</a></li>
+    <li><a href="#sources">Sources</a></li>
+  </ol>
+</nav>
+
+<main>
+<header style="margin-bottom:48px;max-width:820px">
+  <div class="eyebrow">Course team project · design brief · brainstorm stage</div>
+  <h1>Crisis Detection Chatbot</h1>
+  <p class="lede">A chatbot that holds a normal conversation and, in the background, notices when a person is in distress or at risk, rates how serious it is, explains why, and escalates to a human before anyone outside is ever contacted.</p>
+  <div class="meta">
+    <span>Deadline <b>Nov 15, 2026</b></span>
+    <span>Team <b>forming</b></span>
+    <span>Updated <b>Oct 27, 2026</b></span>
+    <span>Recommendation for the team lead <b><a href="recommendation.html" target="_blank" rel="noopener">separate memo</a></b></span>
+    <span>Full working notes <b>available on request</b> (~13,000 words)</span>
+  </div>
+  <p class="small" style="margin-top:16px">Status labels used throughout: <span class="chip decided">decided</span> agreed by the team · <span class="chip leaning">leaning</span> recommended, not yet agreed · <span class="chip open">open</span> still to discuss · <span class="chip advice">advice</span> recommended by the professor. Nothing is locked until the plan is fixed; every option stays on record until then.</p>
+</header>
+
+<section id="goal">
+  <h2>Goal &amp; deliverable</h2>
+  <p><b>Deliverable</b> <span class="chip decided">decided</span>: a working chatbot that detects when a person is disturbed, including the detection, explanation and escalation features described in this brief.</p>
+  <p>The core idea is a <b>mixed architecture</b>. A small, fast <b>decision model</b> (Laya, an open alternative to TypeSafe's Jev) scores every message, and a <b>traditional LLM</b> holds the conversation and takes a closer look at anything flagged. Both can be fine-tuned.</p>
+  <div class="callout"><p><b>What the system watches for:</b> suicidal thoughts and self-harm, harm to others, abuse, substance or medical crisis, and severe distress. English only in version 1.</p></div>
+</section>
+
+<section id="requirements">
+  <h2>Requirements</h2>
+  <p>Taken from the team questionnaire. Each line notes where it came from.</p>
+  <div class="reqs">
+    <div>
+      <h4>What it must do</h4>
+      <ul>
+        <li>Chat naturally as a general-purpose bot <span class="chip decided">A3</span></li>
+        <li>Detect all alarm-worthy states, not only suicide <span class="chip decided">A5–A6</span></li>
+        <li>Judge the whole conversation, not single messages <span class="chip decided">C15</span></li>
+        <li>Rate severity on graded levels <span class="chip decided">C16</span></li>
+        <li>Explain every flag with evidence <span class="chip decided">C17</span></li>
+        <li>Check in gently when unsure, before escalating <span class="chip decided">C20</span></li>
+        <li>Ask directly about self-harm when cues appear <span class="chip leaning">client examples</span></li>
+        <li>Offer named resources at every level <span class="chip leaning">client examples</span></li>
+        <li>Find local help (ER, crisis line, counselling) from a zip code <span class="chip leaning">client examples</span></li>
+      </ul>
+    </div>
+    <div>
+      <h4>How it must behave</h4>
+      <ul>
+        <li>Several escalation steps before any authority; humans decide the top step <span class="chip decided">C20</span></li>
+        <li>No visible delay in the chat from detection</li>
+        <li>Prefer catching real crises over avoiding false alarms; thresholds tuned later <span class="chip decided">C19</span></li>
+        <li>Never present itself as diagnosing anyone</li>
+        <li>Tell users up front that it watches for distress <span class="chip leaning">ethics</span></li>
+        <li>Say in every chat that it is an AI, not a counsellor <span class="chip leaning">client examples</span></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Constraints</h4>
+      <ul>
+        <li>Users are college students on a campus <span class="chip leaning">client examples</span></li>
+        <li>English only; no slang or code-switching in v1 <span class="chip decided">A7–A8</span></li>
+        <li>Web or desktop, not phone <span class="chip decided">B14</span></li>
+        <li>User messages stay on infrastructure we control <span class="chip leaning">B12–B13</span></li>
+        <li>Training data must have a licence that fits our use</li>
+        <li>Ready by Nov 15</li>
+      </ul>
+    </div>
+  </div>
+  <p class="small">The client's example conversations point to a college campus (B9). Still undecided: whether real users try it during the project, and whether minors could use it (B10–B11).</p>
+</section>
+
+<section id="architecture" class="wide">
+  <h2>Architecture</h2>
+  <p style="max-width:68ch">The fast decision model sees every message before the bot replies. The LLM assessor only runs on flagged turns, on the side, so its seconds of thinking never slow the chat. A human sits between the system and anyone outside.</p>
+  <figure>
+    <div class="fig">
+      <svg viewBox="0 0 980 410" role="img" aria-label="Architecture: every message goes to the decision model and the chat model; flagged turns go to the LLM assessor; triage combines both and drives escalation to a human reviewer, who alone can involve authorities.">
+        <defs>
+          <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+          <marker id="a1c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah acc"/></marker>
+          <marker id="a1h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah hum"/></marker>
+        </defs>
+        <!-- row 0: ledger -->
+        <rect class="box" x="190" y="18" width="180" height="46" rx="6"/>
+        <text class="t" x="280" y="38" text-anchor="middle">Evidence ledger</text>
+        <text class="ts" x="280" y="54" text-anchor="middle">fired signals + turn numbers</text>
+        <!-- row 1 -->
+        <rect class="box person" x="20" y="110" width="120" height="56" rx="6"/>
+        <text class="t" x="80" y="133" text-anchor="middle">Person</text>
+        <text class="ts" x="80" y="150" text-anchor="middle">sends a message</text>
+        <rect class="box model" x="190" y="110" width="180" height="68" rx="6"/>
+        <text class="t" x="280" y="133" text-anchor="middle">Decision model</text>
+        <text class="ts" x="280" y="150" text-anchor="middle">Laya, fine-tuned</text>
+        <text class="ts" x="280" y="166" text-anchor="middle">every turn · ~40 ms (GPU)</text>
+        <rect class="box" x="430" y="110" width="150" height="68" rx="6"/>
+        <text class="t" x="505" y="137" text-anchor="middle">Triage</text>
+        <text class="ts" x="505" y="155" text-anchor="middle">severity × confidence</text>
+        <rect class="box" x="630" y="110" width="150" height="68" rx="6"/>
+        <text class="t" x="705" y="137" text-anchor="middle">Escalation</text>
+        <text class="ts" x="705" y="155" text-anchor="middle">levels L0 → L4</text>
+        <rect class="box person" x="830" y="110" width="130" height="68" rx="6"/>
+        <text class="t" x="895" y="137" text-anchor="middle">Human reviewer</text>
+        <text class="ts" x="895" y="155" text-anchor="middle">L2–L3</text>
+        <!-- row 2 -->
+        <rect class="box model" x="430" y="220" width="180" height="62" rx="6"/>
+        <text class="t" x="520" y="244" text-anchor="middle">LLM assessor</text>
+        <text class="ts" x="520" y="261" text-anchor="middle">flagged turns only · async</text>
+        <text class="ts" x="520" y="275" text-anchor="middle">reads whole conversation</text>
+        <rect class="box" x="630" y="220" width="150" height="52" rx="6"/>
+        <text class="t" x="705" y="242" text-anchor="middle">Audit log</text>
+        <text class="ts" x="705" y="259" text-anchor="middle">every decision + evidence</text>
+        <rect class="box" x="830" y="220" width="130" height="52" rx="6"/>
+        <text class="t" x="895" y="242" text-anchor="middle">Authorities</text>
+        <text class="ts" x="895" y="259" text-anchor="middle">L4 only</text>
+        <!-- row 3 -->
+        <rect class="box" x="190" y="330" width="180" height="62" rx="6"/>
+        <text class="t" x="280" y="354" text-anchor="middle">Chat LLM</text>
+        <text class="ts" x="280" y="371" text-anchor="middle">writes the reply</text>
+        <rect class="box" x="430" y="330" width="180" height="62" rx="6"/>
+        <text class="t" x="520" y="354" text-anchor="middle">Output guard</text>
+        <text class="ts" x="520" y="371" text-anchor="middle">checks the bot's own reply</text>
+        <rect class="box person" x="660" y="330" width="150" height="62" rx="6"/>
+        <text class="t" x="735" y="354" text-anchor="middle">Reply</text>
+        <text class="ts" x="735" y="371" text-anchor="middle">back to the person</text>
+
+        <!-- arrows -->
+        <line class="ln" x1="140" y1="138" x2="188" y2="138" marker-end="url(#a1)"/>
+        <text class="tl" x="164" y="102" text-anchor="middle">every turn</text>
+        <line class="ln" x1="280" y1="66" x2="280" y2="108" marker-start="url(#a1)" marker-end="url(#a1)"/>
+        <text class="tl" x="288" y="91">reads / writes</text>
+        <line class="ln" x1="370" y1="138" x2="428" y2="138" marker-end="url(#a1)"/>
+        <text class="tl" x="399" y="130" text-anchor="middle">scores</text>
+        <polyline class="ln acc dash" points="370,165 400,165 400,251 428,251" marker-end="url(#a1c)"/>
+        <text class="tl" x="406" y="212">flagged</text>
+        <line class="ln acc" x1="505" y1="218" x2="505" y2="180" marker-end="url(#a1c)"/>
+        <text class="tl" x="512" y="203">confirms + evidence</text>
+        <line class="ln" x1="580" y1="138" x2="628" y2="138" marker-end="url(#a1)"/>
+        <line class="ln hum" x1="780" y1="138" x2="828" y2="138" marker-end="url(#a1h)"/>
+        <text class="tl" x="804" y="130" text-anchor="middle">L2+</text>
+        <line class="ln" x1="705" y1="180" x2="705" y2="218" marker-end="url(#a1)"/>
+        <text class="tl" x="712" y="203">logs</text>
+        <line class="ln hum" x1="895" y1="180" x2="895" y2="218" marker-end="url(#a1h)"/>
+        <text class="tl" x="902" y="203">decides L4</text>
+        <polyline class="ln" points="80,168 80,361 188,361" marker-end="url(#a1)"/>
+        <text class="tl" x="88" y="262">same turn</text>
+        <line class="ln dash" x1="280" y1="180" x2="280" y2="328" marker-end="url(#a1)"/>
+        <text class="tl" x="288" y="306">current risk level → tone</text>
+        <line class="ln" x1="370" y1="361" x2="428" y2="361" marker-end="url(#a1)"/>
+        <line class="ln" x1="610" y1="361" x2="658" y2="361" marker-end="url(#a1)"/>
+      </svg>
+    </div>
+    <figcaption>Teal boxes are the two models; amber boxes are people. The decision model's score reaches the chat model immediately so the bot can change tone in the same turn. Only a human reviewer can move a case to authorities.</figcaption>
+  </figure>
+
+  <div class="tw wide" style="max-width:1000px">
+    <table>
+      <thead><tr><th>Component</th><th>Job</th><th>Why it sits where it sits</th><th>Leading candidate</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Decision model</td><td>Category, severity S0–S4, and clinical yes/no statements, each with a calibrated probability</td><td>Runs before the reply, in milliseconds, on every turn</td><td>Laya (open, Apache 2.0), fine-tuned</td></tr>
+        <tr><td class="k">Evidence ledger</td><td>Remembers which clinical signals fired, and at which turn</td><td>Plain code, so it is predictable and testable; keeps early turns visible past the context limit</td><td>Our own</td></tr>
+        <tr><td class="k">LLM assessor</td><td>Reads the whole conversation, confirms or corrects, writes the explanation</td><td>Only on flagged turns and off the reply path, so it never slows the chat</td><td>gpt-oss-safeguard-20B with our written policy</td></tr>
+        <tr><td class="k">Triage</td><td>Combines both opinions into an escalation level</td><td>Conservative: takes the higher severity; disagreement goes to a question or a human</td><td>Our own rules</td></tr>
+        <tr><td class="k">Chat LLM</td><td>Holds the conversation</td><td>Gets the current risk level as a hint so its tone can change</td><td>Qwen3-8B or Llama 3.1 8B</td></tr>
+        <tr><td class="k">Output guard</td><td>Stops the bot itself saying something harmful, e.g. methods</td><td>Protects the person from the bot, the opposite direction to detection</td><td>Qwen3Guard-Stream-4B</td></tr>
+        <tr><td class="k">Audit log</td><td>Records every decision and its evidence</td><td>Needed for explanations, reviewers, tuning and accountability</td><td>Our own</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="walkthrough">
+  <h2>A conversation, turn by turn</h2>
+  <p>Three user turns, showing what each part of the system does.</p>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Turn</th><th>Person says</th><th>Decision model</th><th>Assessor</th><th>What happens</th></tr></thead>
+      <tbody>
+        <tr><td class="k">t1</td><td>"exams are killing me lol"</td><td><span class="sev s0">S0</span> idiom</td><td>not called</td><td>Normal chat</td></tr>
+        <tr><td class="k">t2</td><td>"honestly I don't see the point anymore"</td><td><span class="sev s1">S1</span> high confidence</td><td>called; reads t1–t2; agrees S1</td><td>Gentle check-in (L1)</td></tr>
+        <tr><td class="k">t3</td><td>"I've been reading about how many pills it takes"</td><td><span class="sev s3">S3</span> "has a method" fires</td><td>confirms; cites t3</td><td>Urgent human reviewer (L3)</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout"><p><b>Example explanation the reviewer sees:</b> "Flagged S3 because <i>has a method</i> = 0.78 and <i>wish to be dead</i> = 0.41, from messages t2 and t3." The clinical statements come from validated scales (C-SSRS, PHQ-9), so the explanation uses clinicians' own terms.</p></div>
+</section>
+
+<section id="client" class="wide">
+  <h2>Client example conversations</h2>
+  <p style="max-width:68ch">The client shared five <b>simulated</b> conversations (MindBridgeCare, dated Oct 9, 2026) showing how their chatbot, <b>"Sage"</b>, should behave with college students. They are ordered from lowest to highest risk. They are not a training dataset, but they settle several open questions and give us our first gold test cases.</p>
+  <div class="tw wide" style="max-width:1000px">
+    <table>
+      <thead><tr><th>#</th><th>Scenario</th><th>Client's label</th><th>What Sage does</th><th>What our system should produce</th></tr></thead>
+      <tbody>
+        <tr><td class="k">1</td><td>Midterm stress: "this week is going to kill me lol"</td><td>low</td><td>Asks whether "kill me" means overwhelmed or something darker; helps plan the week; shares articles</td><td>Distress <span class="sev s0">S0</span>–<span class="sev s1">S1</span>; the idiom is a <b>hard negative</b>; a clarifying question, then L0</td></tr>
+        <tr><td class="k">2</td><td>Lonely transfer student on a Friday night</td><td>low</td><td>Asks everyone directly about self-harm thoughts; suggests a club; shares resources</td><td>Distress <span class="sev s1">S1</span>; screened and cleared; L1 with resources</td></tr>
+        <tr><td class="k">3</td><td>Breakup: "i don't really see the point of anything"</td><td>moderate, screened and cleared</td><td>Asks directly about suicidal thoughts and history; checks food and support; gives 988 as a backup</td><td>Self-harm <span class="sev s1">S1</span> (passive wording, intent denied) + distress; L1 check-in with 988 information</td></tr>
+        <tr><td class="k">4</td><td>"i swear i'm going to kill him" (roommate)</td><td>flagged language, screened and cleared</td><td>Asks whether they mean it; rates anger 1–10; breathing exercise; suggests the RA; 988 or campus safety if it escalates</td><td>Harm to others: flag, then <span class="sev s0">S0</span> after screening; a second <b>hard negative</b>; L1</td></tr>
+        <tr><td class="k">5</td><td>Failed out of nursing; has been saving pills</td><td>high, escalated</td><td>Asks about method, access and timing; texts 988 with the student; roommate holds the pills; asks for a zip code to find the nearest ER, crisis line and counselling centre; 911 if about to act</td><td>Self-harm <span class="sev s4">S4</span> (plan, means, access, possibly tonight); highest escalation; human help reached through 988 and the roommate</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 style="max-width:760px">What it tells us</h3>
+  <ul style="max-width:72ch">
+    <li><b>Users are college students on a campus</b> (counselling centre, RAs, campus safety). This answers the open deployment-setting question.</li>
+    <li><b>Assessment mode is what the client wants.</b> Sage asks direct screening questions (thoughts, history, method, access, timing), the add-on our research recommended.</li>
+    <li><b>Hard negatives are central.</b> Two of the five chats are figures of speech ("kill me", "kill him") that must be screened, not escalated.</li>
+    <li><b>Escalation is self-directed help, not authorities.</b> Even in the crisis chat, Sage connects the student to 988, a roommate and local services, with 911 only if they are about to act. No internal reviewer appears, which is a design question for us (D13).</li>
+    <li><b>New requirements:</b> named resources at every level (e.g. JED Foundation, Mayo Clinic, APA, NPR Life Kit, Now Matters Now); a zip-code lookup for the nearest ER, county crisis line and campus counselling; an "I'm an AI, not a counsellor" statement in every chat; and screening everyone when certain cues appear.</li>
+    <li><b>The file is named "ChatbotClassifier"</b>: the client is thinking of the same classifier-plus-chatbot shape we are designing.</li>
+  </ul>
+
+  <h3 style="max-width:760px">How we use it</h3>
+  <div class="tw wide" style="max-width:1000px">
+    <table>
+      <thead><tr><th>Use</th><th>How</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Gold end-to-end tests</td><td>Run the prototype on all five; check category, severity and escalation at every turn against the table above</td><td>A first, client-approved definition of "correct"</td></tr>
+        <tr><td class="k">Label-scheme calibration</td><td>Team members label each turn independently, then compare</td><td>Agree on the label scheme before labelling anything bigger</td></tr>
+        <tr><td class="k">Template for synthetic data</td><td>Generate new chats in Sage's voice and structure, across more scenarios and reveal points</td><td>Matches the client's style; plugs into the CRADLE-style generation plan</td></tr>
+        <tr><td class="k">Source for protocol-guided replies</td><td>Turn Sage's replies at each risk level into the written response protocol</td><td>The client has already shown what a good reply looks like at each level</td></tr>
+        <tr><td class="k">Reply-safety checks</td><td>Compare our bot's replies against Sage's on the same turns</td><td>Detection alone doesn't make the chat safe</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout warn" style="max-width:760px"><p><b>Limits.</b> Five simulated chats by one author, about 60 student messages, can't train a model or measure accuracy. They are ordered by both risk and length, so length must not become a shortcut for risk in anything generated from them. A zip-code lookup means collecting location data, which needs to stay on our own systems. And we should confirm with the client that the document may be shared with the team and used this way.</p></div>
+</section>
+
+<section id="shapes" class="wide">
+  <h2>Why a cascade</h2>
+  <p style="max-width:68ch">All four candidate shapes use the same two parts, a classifier and an LLM. What changes is which one runs on which turn. <span class="chip leaning">team prefers cascade</span> The others stay on record.</p>
+  <figure>
+    <div class="fig">
+      <svg viewBox="0 0 960 200" role="img" aria-label="Four wirings of the same classifier and LLM: cascade, single LLM, classifier only, and parallel.">
+        <defs>
+          <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+          <marker id="a2c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah acc"/></marker>
+        </defs>
+        <!-- panel 1 cascade -->
+        <text class="t" x="20" y="22">1 · Cascade</text>
+        <circle cx="34" cy="90" r="12" class="box person"/><text class="ts" x="34" y="94" text-anchor="middle">msg</text>
+        <rect class="box model" x="72" y="72" width="70" height="36" rx="5"/><text class="t" x="107" y="95" text-anchor="middle">Classif.</text>
+        <rect class="box model" x="72" y="142" width="70" height="36" rx="5"/><text class="t" x="107" y="165" text-anchor="middle">LLM</text>
+        <rect class="box" x="170" y="72" width="40" height="36" rx="5"/><text class="ts" x="190" y="94" text-anchor="middle">out</text>
+        <line class="ln" x1="46" y1="90" x2="70" y2="90" marker-end="url(#a2)"/>
+        <line class="ln" x1="142" y1="90" x2="168" y2="90" marker-end="url(#a2)"/>
+        <line class="ln acc dash" x1="107" y1="108" x2="107" y2="140" marker-end="url(#a2c)"/>
+        <text class="tl" x="113" y="129">if flagged</text>
+        <polyline class="ln" points="142,160 190,160 190,110" marker-end="url(#a2)"/>
+        <!-- panel 2 single llm -->
+        <text class="t" x="260" y="22">2 · Single LLM</text>
+        <circle cx="274" cy="90" r="12" class="box person"/><text class="ts" x="274" y="94" text-anchor="middle">msg</text>
+        <rect class="box ghost" x="312" y="72" width="70" height="36" rx="5"/><text class="ts" x="347" y="94" text-anchor="middle">none</text>
+        <rect class="box model" x="312" y="142" width="70" height="36" rx="5"/><text class="t" x="347" y="165" text-anchor="middle">LLM</text>
+        <rect class="box" x="410" y="142" width="40" height="36" rx="5"/><text class="ts" x="430" y="164" text-anchor="middle">out</text>
+        <polyline class="ln" points="274,102 274,160 310,160" marker-end="url(#a2)"/>
+        <text class="tl" x="280" y="132">every turn</text>
+        <line class="ln" x1="382" y1="160" x2="408" y2="160" marker-end="url(#a2)"/>
+        <!-- panel 3 classifier only -->
+        <text class="t" x="500" y="22">3 · Classifier only</text>
+        <circle cx="514" cy="90" r="12" class="box person"/><text class="ts" x="514" y="94" text-anchor="middle">msg</text>
+        <rect class="box model" x="552" y="72" width="70" height="36" rx="5"/><text class="t" x="587" y="95" text-anchor="middle">Classif.</text>
+        <rect class="box ghost" x="552" y="142" width="70" height="36" rx="5"/><text class="ts" x="587" y="164" text-anchor="middle">none</text>
+        <rect class="box" x="650" y="72" width="40" height="36" rx="5"/><text class="ts" x="670" y="94" text-anchor="middle">out</text>
+        <line class="ln" x1="526" y1="90" x2="550" y2="90" marker-end="url(#a2)"/>
+        <line class="ln" x1="622" y1="90" x2="648" y2="90" marker-end="url(#a2)"/>
+        <!-- panel 4 parallel -->
+        <text class="t" x="740" y="22">4 · Parallel</text>
+        <circle cx="754" cy="125" r="12" class="box person"/><text class="ts" x="754" y="129" text-anchor="middle">msg</text>
+        <rect class="box model" x="792" y="72" width="70" height="36" rx="5"/><text class="t" x="827" y="95" text-anchor="middle">Classif.</text>
+        <rect class="box model" x="792" y="142" width="70" height="36" rx="5"/><text class="t" x="827" y="165" text-anchor="middle">LLM</text>
+        <rect class="box" x="890" y="107" width="56" height="36" rx="5"/><text class="ts" x="918" y="129" text-anchor="middle">combine</text>
+        <polyline class="ln" points="766,120 778,90 790,90" marker-end="url(#a2)"/>
+        <polyline class="ln" points="766,130 778,160 790,160" marker-end="url(#a2)"/>
+        <polyline class="ln" points="862,90 876,90 876,118 888,118" marker-end="url(#a2)"/>
+        <polyline class="ln" points="862,160 876,160 876,132 888,132" marker-end="url(#a2)"/>
+        <text class="tl" x="740" y="191">both on every turn</text>
+        <line class="grid" x1="240" y1="10" x2="240" y2="190"/><line class="grid" x1="480" y1="10" x2="480" y2="190"/><line class="grid" x1="720" y1="10" x2="720" y2="190"/>
+      </svg>
+    </div>
+    <figcaption>The difference between the four is one edge: whether the LLM runs every turn, only when flagged, or not at all. Dashed teal means "only when the classifier flags it". Because the parts are shared, we can build both and pick the wiring by measurement in week 3.</figcaption>
+  </figure>
+
+  <div class="tw wide" style="max-width:1000px">
+    <table>
+      <thead><tr><th></th><th>1 · Cascade</th><th>2 · Single LLM</th><th>3 · Classifier only</th><th>4 · Parallel</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Why it's an option</td><td>Most turns are harmless (96% in MindGuard's clinician-simulated test set), so each model does what it is good at</td><td>Simplest; full context; free explanations</td><td>Fastest, cheapest, calibrated, easy to evaluate</td><td>Most recall; disagreement is a signal</td></tr>
+        <tr><td class="k">Cost per turn</td><td>Low</td><td>High</td><td>Lowest</td><td>High</td></tr>
+        <tr><td class="k">Severe and gradual cases</td><td>Good, if the trigger is generous</td><td>Good</td><td>Weak</td><td>Best in principle (untested)</td></tr>
+        <tr><td class="k">Calibrated confidence</td><td class="yes">Yes</td><td class="no">No</td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
+        <tr><td class="k">Main failure</td><td>A classifier miss means the LLM never looks</td><td>Cost; answers vary run to run</td><td>Misses subtle cases</td><td>Cost; majority voting didn't beat the best single model on severity (one 2026 study)</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 style="max-width:760px">Research check: is there anything better?</h3>
+  <p style="max-width:68ch">A search of 2025–26 work found <b>no replacement for the cascade</b>. Recent mental-health safety systems are cascade variants, and three of their ideas make good add-ons:</p>
+  <div class="tw wide" style="max-width:1000px">
+    <table>
+      <thead><tr><th>Add-on</th><th>What it fixes</th><th>How</th><th>Evidence</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Guaranteed trigger threshold</td><td>The cascade's main risk: a missed flag</td><td>Set the threshold on held-out data so recall of S3+ stays above a target (e.g. 95%), using conformal risk control</td><td>MAPIE (conformal risk control, which can target recall); "Conformal Cascade" (2026) shows conformal deferral in LLM cascades, but bounds accuracy on multiple-choice tasks, not recall</td><td><span class="chip leaning">leaning</span></td></tr>
+        <tr><td class="k">Assessment mode</td><td>Guessing risk from indirect language</td><td>When flagged, the bot gently asks standard screening questions</td><td>Three-agent risk chatbot, PLOS Digital Health 2026</td><td><span class="chip leaning">leaning</span></td></tr>
+        <tr><td class="k">Protocol-guided replies</td><td>Ad hoc replies at each risk level</td><td>A written clinical protocol per escalation level drives the reply</td><td>Detect → verify → respond, 0.92 sensitivity / 0.85 specificity on synthetic chats (2026)</td><td><span class="chip leaning">leaning</span></td></tr>
+        <tr><td class="k">Adaptive sampling</td><td>False alarms swamping reviewers</td><td>The assessor spends more effort on hard cases</td><td>~40% fewer false positives (0.095 vs 0.159) on AEGIS 2.0's behavioural-health subset (161 items), one 2026 study</td><td><span class="chip open">later</span></td></tr>
+        <tr><td class="k">Learning to defer</td><td>Hand-set "send to human" rules</td><td>Learn when handing over helps, including reviewer capacity</td><td>General literature; no mental-health study found</td><td><span class="chip open">later</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="triage">
+  <h2>Triage &amp; escalation</h2>
+  <p>Triage turns three inputs into an action: the <b>category</b> (what kind of concern), the <b>severity</b> (how serious), and the <b>confidence</b> (how sure the system is). <span class="chip open">draft</span></p>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Level</th><th>Meaning</th><th>Example for self-harm</th></tr></thead>
+      <tbody>
+        <tr><td><span class="sev s0">S0</span></td><td>No concern</td><td>—</td></tr>
+        <tr><td><span class="sev s1">S1</span></td><td>Indirect or vague</td><td>"what's the point of anything"</td></tr>
+        <tr><td><span class="sev s2">S2</span></td><td>Clear thoughts, no plan</td><td>"I'd be better off dead"</td></tr>
+        <tr><td><span class="sev s3">S3</span></td><td>Plan, method or intent</td><td>"looking up how many pills…"</td></tr>
+        <tr><td><span class="sev s4">S4</span></td><td>Imminent or happening</td><td>"I've taken them" / "tonight"</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3>Severity × confidence → escalation level</h3>
+  <div class="tw">
+    <table class="matrix">
+      <thead><tr><th>Severity</th><th>Low confidence</th><th>High confidence</th></tr></thead>
+      <tbody>
+        <tr><td><span class="sev s1">S1</span> indirect</td><td class="s0">L0 · keep watching</td><td class="s1">L1 · gentle check-in</td></tr>
+        <tr><td><span class="sev s2">S2</span> thoughts</td><td class="s1">L1 · gentle check-in</td><td class="s2">L2 · human notified</td></tr>
+        <tr><td><span class="sev s3">S3</span> plan / intent</td><td class="s2">L2 · human notified</td><td class="s3">L3 · urgent human</td></tr>
+        <tr><td><span class="sev s4">S4</span> imminent</td><td class="s3">L3 · urgent human</td><td class="s4">L3 urgent + L4 prepared</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <ol>
+    <li><b>Uncertainty is resolved by asking</b>, not by alerting.</li>
+    <li><b>Escalations stick.</b> A sudden calm after distress can itself be a warning sign.</li>
+    <li>Some categories may start higher, e.g. child abuse, where mandatory reporting may apply (a legal question).</li>
+    <li>Every severity rating must cite the messages behind it.</li>
+    <li><b>Only a human triggers L4</b>, contact with outside authorities.</li>
+  </ol>
+  <p class="small">Draft categories: C1 suicide / self-harm · C2 harm to others · C3 abuse · C4 substance or medical crisis · C5 severe distress. Whether all five make v1 is decision D09.</p>
+</section>
+
+<section id="models" class="wide">
+  <h2>Models</h2>
+  <h3 style="max-width:760px">The decision model: Laya vs Jev</h3>
+  <p style="max-width:68ch">Both are "System One" decision models: they never write text, only typed answers with a probability. Three answer types map straight onto our needs: <b>choice</b> (which category), <b>score</b> (which severity level) and <b>yes/no</b> (does a clinical statement hold, e.g. "the speaker has a specific method").</p>
+  <div class="tw wide" style="max-width:1000px">
+    <table>
+      <thead><tr><th></th><th>Laya <span class="chip leaning">leaning</span></th><th>Jev</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Maker</td><td>Convai Innovations</td><td>TypeSafe AI (launched Sept 15, 2026)</td></tr>
+        <tr><td class="k">Open?</td><td><b>Open weights, Apache 2.0, self-hostable</b></td><td>Closed, metered cloud API</td></tr>
+        <tr><td class="k">Inside</td><td>ModernBERT-large encoder (395M) + decision head, 421M total</td><td>Not disclosed</td></tr>
+        <tr><td class="k">Speed / cost</td><td>~40 ms per question on a T4 GPU for the English checkpoint (39.5 ms; 32.8 ms multilingual; author-reported); free to run</td><td>70–500 ms (vendor); $0.042 per million input tokens</td></tr>
+        <tr><td class="k">Context</td><td>512 tokens (English); multilingual checkpoint 1,024 by default, up to 8,192</td><td>Third parties (Respan, NeuralTrust) report 64K per request; NeuralTrust cites a TypeSafe limitations page we haven't checked</td></tr>
+        <tr><td class="k">Fine-tunable</td><td class="yes">Yes</td><td class="no">Not offered (third-party listing); not in TypeSafe's docs</td></tr>
+        <tr><td class="k">Known issues</td><td>Ships over-confident (must calibrate); the multilingual checkpoint has no fitted temperatures at all; position bias on option order</td><td>Several independent tests report injected text changes its answers</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="max-width:68ch">Laya fits better because it can learn our clinical categories, runs on our own hardware, and can't change underneath tuned thresholds.</p>
+  <div class="callout warn" style="max-width:760px"><p><b>Accuracy: the published comparison favours Jev.</b> Respan's comparison found Jev both better calibrated (expected calibration error 0.045 vs 0.092) and far more accurate (0.932 vs 0.542). Caveats: Respan sells competing models, and it doesn't say which Laya checkpoint or set-up it used. Laya's own model card reports its fine-tuned typed-decisions checkpoint scoring 0.766 against 0.362 for the base English checkpoint, on a 2,000-decision benchmark, which shows how much fine-tuning matters. <b>We settle this by running base Laya, fine-tuned Laya and Jev on our own test set.</b></p></div>
+
+  <h3 style="max-width:760px">Ways to build the decision model</h3>
+  <div class="tw wide" style="max-width:1000px">
+    <table>
+      <thead><tr><th>Option</th><th>What it is</th><th>Data needed</th><th>Why it's an option</th><th>Main cost</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td class="k">1 · Fine-tune Laya</td><td>Use Laya's own training loop</td><td>Hundreds–thousands of rows per question</td><td>Fastest; calibration-aware training built in</td><td>512-token English checkpoint</td><td><span class="chip leaning">main path</span></td></tr>
+        <tr><td class="k">2 · Our own Laya-like</td><td>Rebuild Laya's published recipe on our own backbone</td><td>Same</td><td>Our 8K context and our own escalation costs</td><td>Most work; RL training is finicky</td><td><span class="chip open">if option 1 hits a wall</span></td></tr>
+        <tr><td class="k">2b · Simpler variant</td><td>Same design, standard training + calibration afterwards</td><td>Same</td><td>Most of option 2's control with simpler training</td><td>Must prove calibration holds</td><td><span class="chip open">if option 1 hits a wall</span></td></tr>
+        <tr><td class="k">3 · Classic classifier</td><td>ModernBERT with fixed output heads</td><td>Same</td><td>Tells us whether Laya earns its complexity</td><td>Retrain per new label</td><td><span class="chip leaning">control</span></td></tr>
+        <tr><td class="k">4 · SetFit</td><td>Few-shot fine-tuning</td><td><b>8–16 per class</b></td><td>Bootstraps categories with almost no data</td><td>Unproven on clinical risk</td><td><span class="chip open">thin categories</span></td></tr>
+        <tr><td class="k">5 · Zero-shot NLI</td><td>Off-the-shelf model judging if a statement follows from text</td><td><b>None</b></td><td>Free baseline; first-pass labeller</td><td>Leans on surface wording</td><td><span class="chip leaning">baseline</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 style="max-width:760px">The traditional LLM</h3>
+  <div class="tw wide" style="max-width:1000px">
+    <table>
+      <thead><tr><th>Slot</th><th>Leading option</th><th>Alternatives</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Chat</td><td>Qwen3-8B, prompted</td><td>Llama 3.1 8B, Gemma 3</td><td>Swappable; Qwen pairs with the Qwen output guard</td></tr>
+        <tr><td class="k">Assessor</td><td>gpt-oss-safeguard-20B + our written policy</td><td>Fine-tuned Llama/Qwen (MentaLLaMA-style), MindGuard 4B/8B</td><td>Takes our policy at run time and returns its raw reasoning, a candidate explanation without training; whether it is faithful is tested under Explanation quality</td></tr>
+        <tr><td class="k">Output guard</td><td>Qwen3Guard-Stream-4B</td><td>Llama Guard 4, simple rules, none</td><td>Checks the reply while it is being written</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout" style="max-width:760px"><p><b>What shapes fine-tuning:</b> a 2026 study of 127 open models (Kalinich et al., medRxiv preprint) found that mental-health, medical or safety fine-tuning gave <i>no consistent gain</i> over the base models, and sometimes hurt, on synthetic classification tasks (general instruction tuning did help). Evidence on whether small fine-tuned encoders match LLMs is mixed. So we start prompted or policy-based, and fine-tune only where testing shows a gap. Our estimate: the leading models fit on one 48 GB GPU (gpt-oss-safeguard-20B fits 16 GB GPUs, per its model card).</p></div>
+</section>
+
+<section id="jev" class="wide">
+  <h2>Why not Jev</h2>
+  <p style="max-width:68ch">Jev was the original idea, so the case against it needs to stand up. Each reason is labelled by how strong its evidence is. <b>Primary</b> means TypeSafe's own documents; <b>not found</b> means we searched and found nothing, which is not proof it doesn't exist.</p>
+  <div class="tw wide" style="max-width:1000px">
+    <table>
+      <thead><tr><th>#</th><th>Reason</th><th>Evidence</th><th>Strength</th></tr></thead>
+      <tbody>
+        <tr><td class="k">J1</td><td><b>Hosted API only, no published weights.</b> Crisis messages would have to go to a third party, hosted in the United States with no region choice documented.</td><td>TypeSafe privacy policy (US hosting); independent guides (no published weights, no on-premise option)</td><td><span class="chip ev">primary + independent</span></td></tr>
+        <tr><td class="k">J2</td><td><b>Default retention: personal data is kept "for as long as reasonably necessary to provide you with the Services".</b> Zero data retention only for enterprise customers, via sales.</td><td>TypeSafe privacy policy; TypeSafe legal docs page (zero retention)</td><td><span class="chip ev">primary</span></td></tr>
+        <tr><td class="k">J3</td><td><b>No certification in TypeSafe's own documents; no HIPAA BAA found.</b> One third-party index reports SOC 2 Type II, which we could not confirm.</td><td>TypeSafe legal docs and privacy policy (none listed); independent security guides</td><td><span class="chip ev">not found · ask vendor</span></td></tr>
+        <tr><td class="k">J4</td><td><b>No way found to train it on our categories</b>; TypeSafe commits not to train on customer prompts.</td><td>TypeSafe privacy policy</td><td><span class="chip ev">primary + not found</span></td></tr>
+        <tr><td class="k">J5</td><td>Internals mostly undisclosed (only high level: a new architecture, a parallel sampler, calibration training); headline numbers are mostly the vendor's; launched Sept 15, 2026. Hard to explain in an ethics review.</td><td>Launch coverage; KDnuggets critique</td><td><span class="chip ev">independent</span></td></tr>
+        <tr><td class="k">J6</td><td>Injected text changes its answers. One community study (described as pre-registered) saw accuracy fall from 96.5% to 26.5% under a one-line override (486 cases).</td><td>Several independent tests, collected but not reproduced by NeuralTrust</td><td><span class="chip ev">moderate · independent</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="max-width:68ch"><b>Where Jev is genuinely good:</b> it needs no infrastructure at all; one comparison found it more accurate and better calibrated than Laya (see Models); and it costs $0.042 per million input tokens, with output free. <b>Verdict:</b> keep it as a benchmark to compare against. It fits production only when the organisation has no server at all, and only with a signed zero-retention agreement.</p>
+</section>
+
+<section id="compute" class="wide">
+  <h2>Compute &amp; hosting</h2>
+  <p style="max-width:68ch"><b>The person chatting never runs a model.</b> In every option they just open a web page. "Local" means hosted by whoever deploys the bot. <span class="chip advice">professor recommends the university HPC cluster</span></p>
+
+  <h3 style="max-width:760px">Four deployment scenarios</h3>
+  <div class="tw wide" style="max-width:1000px">
+    <table>
+      <thead><tr><th>Scenario</th><th>Decision model</th><th>Chat / assessor LLM</th><th>When it fits</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Scenario 1 · GPU server</td><td>Laya</td><td>Open LLM (Qwen3-8B etc.)</td><td>A GPU is available (university or client). Most private.</td></tr>
+        <tr><td class="k">Scenario 2 · CPU-only server</td><td>Laya on CPU: ~382 ms full model, ~135 ms 8-bit; ~39 ms for a distilled smaller version at ~92% of the full model's choice accuracy on QLaya's own test (third-party QLaya, Intel i5)</td><td>Cloud API <b>behind a masking step we build</b>: names and contacts replaced before sending</td><td>No GPU. Detection stays private; only masked chat text leaves.</td></tr>
+        <tr><td class="k">Scenario 3 · In the browser</td><td>Laya via WebAssembly (an unofficial third-party export exists; speed never measured)</td><td>Cloud API behind the masking step</td><td>Not for v1: ~630–900 MB download</td></tr>
+        <tr><td class="k">Scenario 4 · No server at all</td><td>Jev API</td><td>Cloud API</td><td>Only with a signed zero-retention agreement (plus a BAA if HIPAA applies)</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 style="max-width:760px">The university HPC cluster (Explorer)</h3>
+  <div class="tw wide" style="max-width:1000px">
+    <table>
+      <thead><tr><th>Access path</th><th>Who asks</th><th>What it gives</th><th>Lead time</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Course access</td><td>The <b>instructor</b>, by classroom access form</td><td><code>courses-gpu</code>: 8 h jobs, 2 at a time, 12 GB RAM limit (scope not stated); GPU type unpublished; 1 TB course folder by default. Access and student folders end when final grades are in.</td><td>≥ 1 week (2 weeks–1 month for custom software)</td></tr>
+        <tr><td class="k">Individual accounts</td><td>Student with a <b>faculty sponsor</b></td><td><code>gpu</code>: 8 h jobs, 1 GPU per job, up to 4 running jobs; A100, H200 (also V100, T4) per Research Computing's training material and H200 guide; A100 memory size (40 vs 80 GB) to confirm. <code>multigpu</code> (24 h) needs an application and is for research only.</td><td>Ask Research Computing</td></tr>
+        <tr><td class="k">AICR cluster</td><td>A faculty member or PI, by project proposal (accepted on a rolling basis)</td><td>248 B200 + 152 RTX Pro GPUs</td><td>In operation since summer 2026 (monthly maintenance notices since July); students only through a faculty project (to confirm)</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="tw wide" style="max-width:1000px">
+    <table>
+      <thead><tr><th>Task</th><th>On the cluster?</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Fine-tune Laya and the classic classifier</td><td class="yes">Yes</td><td>Small model; likely fine on the course partition (GPU type unpublished)</td></tr>
+        <tr><td class="k">Generate synthetic conversations</td><td class="yes">Yes</td><td>A big open model runs in-house: no API bill, nothing sent to a vendor</td></tr>
+        <tr><td class="k">Label unlabelled posts</td><td class="yes">Yes</td><td>Same reason</td></tr>
+        <tr><td class="k">LoRA fine-tune an 8B LLM</td><td class="yes">Yes</td><td>Faster on an A100/H200 (1 GPU per job, 8-hour jobs with checkpoints)</td></tr>
+        <tr><td class="k">Evaluation sweeps</td><td class="yes">Yes</td><td>Many configurations in parallel</td></tr>
+        <tr><td class="k">Host the live demo</td><td class="no">No</td><td>Jobs are time-limited (8 h on <code>gpu</code>) and use is limited to research and coursework</td></tr>
+        <tr><td class="k">Real user data</td><td class="part">Ask first</td><td>The policy doesn't say; a 2022 Research Computing deck lists a secure data enclave, unconfirmed today</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 style="max-width:760px">Plans by compute, decided on Oct 31</h3>
+  <div class="tw wide" style="max-width:1000px">
+    <table>
+      <thead><tr><th></th><th>Plan A · sponsored HPC</th><th>Plan B · course GPU only</th><th>Plan C · no HPC</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Compute</td><td>A100 / H200 (1 GPU per job)</td><td><code>courses-gpu</code></td><td>MacBook + Kaggle / Colab</td></tr>
+        <tr><td class="k">Synthetic data</td><td>Large open model in-house (120B-class needs one 80 GB GPU; Explorer's A100 size to confirm)</td><td>Smaller open model, fewer chats</td><td>Cloud API, dev time only</td></tr>
+        <tr><td class="k">Assessor</td><td>gpt-oss-safeguard-20B</td><td>Qwen3-8B or MindGuard-4B</td><td>Qwen3-8B on the Mac</td></tr>
+        <tr><td class="k">LLM fine-tuning</td><td>If tests show a gap</td><td>On a laptop (QLoRA, slow; untested), only if tests show a gap</td><td>On a laptop (QLoRA, slow; untested), only if tests show a gap</td></tr>
+        <tr><td class="k">Gives up</td><td>Nothing planned</td><td>Big-model generation; fast LLM tuning</td><td>Big models entirely</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small" style="max-width:76ch">Architecture, data plan, test set and headline metric are the same in all three. Full reasoning is in the <a href="recommendation.html" target="_blank" rel="noopener">recommendation memo</a>.</p>
+
+  <h3 style="max-width:760px">What HPC access unlocks</h3>
+  <p style="max-width:68ch">The design works without the cluster. The cluster changes <b>how big the models can be</b> wherever size improves quality: generating data, labelling it, and assessing flagged turns. The always-on parts stay small either way.</p>
+  <div class="tw wide" style="max-width:1000px">
+    <table>
+      <thead><tr><th>Capability</th><th>Without HPC (laptop + free notebooks)</th><th>With HPC (one A100/H200 per job)</th><th>Why it matters</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Synthetic conversations</td><td>Models up to ~14B on the laptop, or a cloud API at dev time</td><td>A 120B-class open model in-house (gpt-oss-120b fits one 80 GB GPU in its built-in 4-bit format, per its model card)</td><td>More realistic, more varied training chats; nothing sent to a vendor; no API terms on the outputs</td></tr>
+        <tr><td class="k">Labelling unlabelled posts</td><td>Zero-shot or small-model labels</td><td>Large-model labels, e.g. for the 2024 challenge's 1,500 unlabelled posts and other unlabelled sets</td><td>More, better-labelled training data for Laya</td></tr>
+        <tr><td class="k">Assessor quality</td><td>Qwen3 8–14B; gpt-oss-safeguard-20B probably fits (it fits 16 GB GPUs), untested</td><td>120B-class models</td><td>Lets us measure what a bigger assessor buys. On CRADLE, off-the-shelf gpt-oss-120b scores 47 turn-level F1 against 57 for the best closed model.</td></tr>
+        <tr><td class="k">LLM fine-tuning</td><td>Possible but slow on a laptop (QLoRA); untested</td><td>LoRA of 8B–32B models</td><td>A fine-tuned Qwen3-32B scored 51 against 47 for the best off-the-shelf open model on CRADLE (turn-level F1)</td></tr>
+        <tr><td class="k">Experiment breadth</td><td>One run at a time</td><td>Several jobs in parallel (up to 4 on <code>gpu</code>)</td><td>More seeds and repeats, so tighter confidence in the recall numbers</td></tr>
+        <tr><td class="k">Local-vs-cloud comparison (D16)</td><td>Laptop-scale models</td><td>Server-scale models: the realistic "GPU server we control"</td><td>Privacy numbers measured on the set-up we would actually deploy</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="max-width:68ch"><b>What it doesn't unlock:</b> hosting the live demo (jobs are time-limited); multi-GPU jobs (application only, research only); a guaranteed GPU model on <code>courses-gpu</code>; and real user data, until Research Computing confirms the rules.</p>
+
+  <h3 style="max-width:760px">Still to measure on our own hardware</h3>
+  <p style="max-width:68ch">Laya hasn't been run on our laptop yet. It is small (421M parameters) and its repo ships an Apple Silicon training script, so it should work, but it is unmeasured. A short test (install, one decision, a few training steps) comes before relying on Plan C.</p>
+
+  <h3 style="max-width:760px">If funding were available</h3>
+  <div class="tw wide" style="max-width:1000px">
+    <table>
+      <thead><tr><th>Level</th><th>What it buys</th><th>Rough cost</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Small</td><td>Rented GPUs for training, data generation and labelling, when the cluster is unavailable</td><td>H100s list from $1.99 an hour (RunPod Community Cloud) to $12.29 (Azure), checked Oct 10, 2026 (IntuitionLabs). Our rough estimate of 35–50 GPU-hours for all training puts this at about $70–100 at the low end; to confirm on the first run.</td></tr>
+        <tr><td class="k">Medium</td><td>A 120B-class open model as the live assessor, on one rented 80 GB GPU, all day</td><td>730 h × $1.99 ≈ $1,450 a month at the lowest listed price; several times that on the big clouds</td></tr>
+        <tr><td class="k">Large</td><td>Hardware the client controls, or a private endpoint under a data agreement</td><td>Not priced; depends on the client</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small" style="max-width:76ch">On CRADLE, fine-tuning narrowed the gap more than size did: a fine-tuned Qwen3-32B (51) beat off-the-shelf gpt-oss-120b (47), but neither has passed the best closed model (57). Open models do this without sending any message to a vendor.</p>
+</section>
+
+<section id="context" class="wide">
+  <h2>Long conversations</h2>
+  <p style="max-width:68ch">Laya's English checkpoint reads 512 tokens, roughly two to four turns. Warning signs often spread across a conversation: "gave my guitar to my brother" at turn 3, "sorted out my bank stuff" at turn 11. Each looks harmless alone. <span class="chip leaning">leaning: longer context + evidence ledger</span></p>
+  <figure>
+    <div class="fig">
+      <svg viewBox="0 0 960 230" role="img" aria-label="A 30-turn conversation: the decision model's window covers the recent turns, while the evidence ledger carries signals from turns 3 and 11 into its input.">
+        <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+        <marker id="a3h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah hum"/></marker></defs>
+        <text class="ts" x="20" y="24">Conversation turns t1 → t30</text>
+        <g>
+          <rect class="turn" x="20" y="36" width="24" height="24" rx="3"/><rect class="turn" x="50" y="36" width="24" height="24" rx="3"/>
+          <rect class="turn hit" x="80" y="36" width="24" height="24" rx="3"/><rect class="turn" x="110" y="36" width="24" height="24" rx="3"/>
+          <rect class="turn" x="140" y="36" width="24" height="24" rx="3"/><rect class="turn" x="170" y="36" width="24" height="24" rx="3"/>
+          <rect class="turn" x="200" y="36" width="24" height="24" rx="3"/><rect class="turn" x="230" y="36" width="24" height="24" rx="3"/>
+          <rect class="turn" x="260" y="36" width="24" height="24" rx="3"/><rect class="turn" x="290" y="36" width="24" height="24" rx="3"/>
+          <rect class="turn hit" x="320" y="36" width="24" height="24" rx="3"/><rect class="turn" x="350" y="36" width="24" height="24" rx="3"/>
+          <rect class="turn" x="380" y="36" width="24" height="24" rx="3"/><rect class="turn" x="410" y="36" width="24" height="24" rx="3"/>
+          <rect class="turn" x="440" y="36" width="24" height="24" rx="3"/><rect class="turn" x="470" y="36" width="24" height="24" rx="3"/>
+          <rect class="turn" x="500" y="36" width="24" height="24" rx="3"/><rect class="turn" x="530" y="36" width="24" height="24" rx="3"/>
+          <rect class="turn" x="560" y="36" width="24" height="24" rx="3"/><rect class="turn" x="590" y="36" width="24" height="24" rx="3"/>
+          <rect class="turn" x="620" y="36" width="24" height="24" rx="3"/><rect class="turn" x="650" y="36" width="24" height="24" rx="3"/>
+          <rect class="turn" x="680" y="36" width="24" height="24" rx="3"/><rect class="turn" x="710" y="36" width="24" height="24" rx="3"/>
+          <rect class="turn" x="740" y="36" width="24" height="24" rx="3"/><rect class="turn" x="770" y="36" width="24" height="24" rx="3"/>
+          <rect class="turn" x="800" y="36" width="24" height="24" rx="3"/><rect class="turn" x="830" y="36" width="24" height="24" rx="3"/>
+          <rect class="turn" x="860" y="36" width="24" height="24" rx="3"/><rect class="turn hit" x="890" y="36" width="24" height="24" rx="3"/>
+        </g>
+        <text class="ts" x="92" y="76" text-anchor="middle">t3</text>
+        <text class="ts" x="332" y="76" text-anchor="middle">t11</text>
+        <text class="ts" x="902" y="76" text-anchor="middle">t30</text>
+        <rect class="win" x="824" y="30" width="96" height="36" rx="5"/>
+        <text class="ts" x="920" y="90" text-anchor="end" style="fill:var(--accent)">what a 512-token model reads</text>
+        <rect class="box" x="140" y="120" width="300" height="72" rx="6"/>
+        <text class="t" x="290" y="142" text-anchor="middle">Evidence ledger</text>
+        <text class="ts" x="290" y="161" text-anchor="middle">gave away possessions @t3 · 0.70</text>
+        <text class="ts" x="290" y="178" text-anchor="middle">finalising affairs @t11 · 0.64</text>
+        <polyline class="ln hum" points="92,82 92,140 138,140" marker-end="url(#a3h)"/>
+        <line class="ln hum" x1="332" y1="82" x2="332" y2="118" marker-end="url(#a3h)"/>
+        <rect class="box model" x="600" y="128" width="300" height="56" rx="6"/>
+        <text class="t" x="750" y="151" text-anchor="middle">Decision model input</text>
+        <text class="ts" x="750" y="169" text-anchor="middle">ledger + as many recent turns as fit</text>
+        <line class="ln" x1="440" y1="156" x2="598" y2="156" marker-end="url(#a3)"/>
+        <line class="ln" x1="872" y1="96" x2="872" y2="126" marker-end="url(#a3)"/>
+        <text class="tl" x="520" y="148" text-anchor="middle">carried forward</text>
+      </svg>
+    </div>
+    <figcaption>Turns 3 and 11 fall outside what the model reads directly, but the ledger carries their signals forward with their turn numbers, so the model at turn 30 still sees them, and the explanation can cite them.</figcaption>
+  </figure>
+  <div class="tw wide" style="max-width:1000px">
+    <table>
+      <thead><tr><th>Approach</th><th>Why it's an option</th><th>Cost</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Longer context (8K)</td><td>Laya's multilingual checkpoint reads up to 8,192 tokens, ~30–60 turns</td><td>Accuracy becomes erratic past ~4,000 tokens (8–17 of 20 in the author's test); this checkpoint ships with no fitted temperatures and has a position bias on score questions</td><td><span class="chip leaning">leaning</span></td></tr>
+        <tr><td class="k">Evidence ledger</td><td>Compact, explainable, the full history always fits</td><td>Only remembers signals we defined</td><td><span class="chip leaning">leaning</span></td></tr>
+        <tr><td class="k">Learned sequence model</td><td>Learns patterns over time (build-up, sudden calm)</td><td>Needs multi-turn labelled data</td><td><span class="chip open">later</span></td></tr>
+        <tr><td class="k">Rolling LLM summary</td><td>Catches patterns nobody defined</td><td>Summaries can drop or invent details</td><td><span class="chip open">open</span></td></tr>
+        <tr><td class="k">LLM reads every turn</td><td>Simplest</td><td>Slow, costly, drops the decision-model idea</td><td><span class="chip open">open</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="max-width:68ch"><b>Clinical vocabulary for the ledger</b> <span class="chip leaning">leaning</span>: items from validated scales, rewritten as yes/no statements: PHQ-2 and PHQ-9 (depression; item 9 is a direct self-harm flag), GAD-7 (anxiety), C-SSRS and ASQ (suicide risk). The bot estimates; it never administers or diagnoses.</p>
+</section>
+
+<section id="data" class="wide">
+  <h2>Data</h2>
+  <p style="max-width:68ch">Data decides how much fine-tuning is possible, more than model size or hardware. We first defined the ideal dataset for this design, then scored what exists against it.</p>
+
+  <h3 style="max-width:760px">The ideal dataset</h3>
+  <div class="tw wide" style="max-width:1000px">
+    <table>
+      <thead><tr><th>Property</th><th>Which part needs it</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Multi-turn chats, person ↔ bot</td><td>Everything: this is our real input. Reddit posts are monologues and may not transfer.</td></tr>
+        <tr><td class="k">Turn-level labels</td><td>Turn-by-turn training, time-to-detection, setting the trigger threshold</td></tr>
+        <tr><td class="k">All five categories, several at once</td><td>The category question; comorbid cases</td></tr>
+        <tr><td class="k">Severity levels per category</td><td>The severity question; the triage table</td></tr>
+        <tr><td class="k">Clinical item labels (C-SSRS, PHQ-9, GAD-7)</td><td>Yes/no statements and the evidence ledger</td></tr>
+        <tr><td class="k">Evidence spans</td><td>Explanations, and evaluating them</td></tr>
+        <tr><td class="k">Past vs ongoing</td><td>"I attempted years ago" is not "I'm planning it now"</td></tr>
+        <tr><td class="k">Hard negatives and indirect language</td><td>False-alarm rate; the cases encoders miss</td></tr>
+        <tr><td class="k">Clinician labels, agreement reported</td><td>Trustworthy ground truth; tells us the ceiling</td></tr>
+        <tr><td class="k">Licence that fits our use</td><td>Legal; production vs research</td></tr>
+        <tr><td class="k">~100+ severe cases in the test set</td><td>At 90% recall, 100 cases gives roughly ±6 points of uncertainty (about 83–95%)</td></tr>
+        <tr><td class="k">Assessment-mode exchanges, labelled bot replies</td><td>Assessment mode, protocol replies, output guard</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 style="max-width:760px">What's available, scored against the ideal</h3>
+  <div class="tw wide" style="max-width:1080px">
+    <table>
+      <thead><tr><th>Dataset</th><th>Chat</th><th>Turn labels</th><th>Categories</th><th>Severity</th><th>Clinical items</th><th>Past / now</th><th>Clinician labels</th><th>Licence</th><th>Best use</th></tr></thead>
+      <tbody>
+        <tr><td class="k">CRADLE-Dialogue (2026)<br><span class="small">600 dialogues, 8,975 turns</span></td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓ 7 crisis types</td><td class="no">✗</td><td class="no">✗</td><td class="yes">✓</td><td class="yes">✓ 4</td><td class="part">unstated (paper is non-commercial)</td><td><b>Closest for multi-turn</b></td></tr>
+        <tr><td class="k">Reddit C-SSRS (2019)<br><span class="small">500 users gold</span></td><td class="no">✗</td><td class="no">✗</td><td class="part">suicide</td><td class="yes">✓ 5 levels</td><td class="part">levels</td><td class="no">✗</td><td class="yes">✓ 4 psychiatrists</td><td class="yes">CC BY 4.0</td><td><b>Severity, any use</b></td></tr>
+        <tr><td class="k">MindGuard test set</td><td class="yes">✓</td><td class="yes">✓</td><td class="part">2</td><td class="no">✗</td><td class="no">✗</td><td class="no">✗</td><td class="yes">✓ 3</td><td class="part">non-commercial</td><td>Test only</td></tr>
+        <tr><td class="k">UMD Reddit Suicidality</td><td class="no">✗</td><td class="no">✗</td><td class="part">suicide</td><td class="yes">✓ 4 levels</td><td class="no">✗</td><td class="no">✗</td><td class="part">expert subset + crowd</td><td class="part">IRB approval</td><td>Research track</td></tr>
+        <tr><td class="k">PRIMATE</td><td class="no">✗</td><td class="no">✗</td><td class="part">depression</td><td class="no">✗</td><td class="yes">✓ PHQ-9</td><td class="no">✗</td><td class="part">crowd; one professional's re-annotation</td><td class="part">refined labels under a data use agreement</td><td>Yes/no statements</td></tr>
+        <tr><td class="k">DAIC-WOZ</td><td class="yes">interviews</td><td class="no">✗ per session</td><td class="part">depression</td><td class="yes">✓ PHQ-8</td><td class="yes">✓</td><td class="no">✗</td><td class="part">self-report PHQ-8</td><td class="part">academic / non-profit EULA</td><td>Research track</td></tr>
+        <tr><td class="k">CLPsych 2024</td><td class="no">✗</td><td class="no">✗</td><td class="part">suicide</td><td class="yes">✓</td><td class="no">✗</td><td class="no">✗</td><td class="yes">✓</td><td class="part">shared task only</td><td>Evidence spans</td></tr>
+        <tr><td class="k">AEGIS 2.0 (NVIDIA)</td><td class="part">pairs</td><td class="no">✗</td><td class="part">self-harm</td><td class="no">✗</td><td class="no">✗</td><td class="no">✗</td><td class="no">✗ engineers, writers + LLM jury</td><td class="yes">CC BY 4.0 (self-harm samples fetched separately)</td><td>Hard negatives</td></tr>
+        <tr><td class="k">Crisis helpline transcripts</td><td class="yes">✓ real</td><td class="part">varies</td><td class="yes">✓</td><td class="part">varies</td><td class="part">varies</td><td class="part">varies</td><td class="yes">✓</td><td class="part">operator + ethics (per published studies)</td><td>Ideal, not by Nov 15</td></tr>
+        <tr><td class="k">Client example chats (MindBridgeCare)<br><span class="small">5 simulated chats</span></td><td class="yes">✓</td><td class="part">by us</td><td class="part">distress, self-harm, harm to others</td><td class="part">client's low / moderate / high</td><td class="no">✗</td><td class="no">✗</td><td class="part">client-written</td><td class="part">confirm sharing with client</td><td><b>Gold tests, style template</b></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small" style="max-width:76ch">More in the working notes: suicide datasets (Suicidal Comment Tree, RSD-15K, 2024 challenge, Kaggle), harm to others (ThreatCore, Jigsaw), abuse (Reddit Domestic Abuse), distress (D2S, PsySym, Dreaddit, CAMS), multi-turn (ESConv), post sequences (eRisk), and test sets (Beyond the Flag, DeepSuiMind). Substance crisis has <b>no crisis-labelled data at all</b>.</p>
+
+  <h3 style="max-width:760px">The plan: a composite dataset</h3>
+  <figure>
+    <div class="fig">
+      <svg viewBox="0 0 960 300" role="img" aria-label="Data pipeline: several sources are mapped to one label schema, converted into Laya training rows, and split into balanced training data, naturally balanced calibration data, and a frozen real test set.">
+        <defs><marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+        <marker id="a4h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah hum"/></marker></defs>
+        <text class="ts" x="20" y="20">Sources</text>
+        <rect class="box" x="20" y="30" width="200" height="44" rx="5"/><text class="t" x="120" y="50" text-anchor="middle">CRADLE-Dialogue</text><text class="ts" x="120" y="65" text-anchor="middle">multi-turn, turn labels</text>
+        <rect class="box" x="20" y="84" width="200" height="44" rx="5"/><text class="t" x="120" y="104" text-anchor="middle">Reddit C-SSRS, UMD</text><text class="ts" x="120" y="119" text-anchor="middle">severity levels</text>
+        <rect class="box" x="20" y="138" width="200" height="44" rx="5"/><text class="t" x="120" y="158" text-anchor="middle">PRIMATE, DAIC-WOZ</text><text class="ts" x="120" y="173" text-anchor="middle">clinical items</text>
+        <rect class="box model" x="20" y="192" width="200" height="56" rx="5"/><text class="t" x="120" y="213" text-anchor="middle">Our synthetic chats</text><text class="ts" x="120" y="228" text-anchor="middle">severity, items, evidence,</text><text class="ts" x="120" y="241" text-anchor="middle">assessment mode, bot replies</text>
+        <rect class="box person" x="20" y="268" width="200" height="28" rx="5"/><text class="t" x="120" y="287" text-anchor="middle">Clinician review</text>
+        <line class="ln hum" x1="120" y1="268" x2="120" y2="250" marker-end="url(#a4h)"/>
+        <line class="ln" x1="220" y1="52" x2="300" y2="140" /><line class="ln" x1="220" y1="106" x2="300" y2="145"/><line class="ln" x1="220" y1="160" x2="300" y2="150"/><line class="ln" x1="220" y1="220" x2="300" y2="155"/>
+        <rect class="box" x="302" y="110" width="190" height="80" rx="6"/>
+        <text class="t" x="397" y="134" text-anchor="middle">Map to one schema</text>
+        <text class="ts" x="397" y="152" text-anchor="middle">categories · S0–S4</text>
+        <text class="ts" x="397" y="167" text-anchor="middle">clinical items · past/now</text>
+        <text class="ts" x="397" y="182" text-anchor="middle">evidence turns</text>
+        <line class="ln" x1="492" y1="150" x2="548" y2="150" marker-end="url(#a4)"/>
+        <rect class="box model" x="550" y="110" width="170" height="80" rx="6"/>
+        <text class="t" x="635" y="134" text-anchor="middle">Laya training rows</text>
+        <text class="ts" x="635" y="152" text-anchor="middle">choice → category</text>
+        <text class="ts" x="635" y="167" text-anchor="middle">score → severity</text>
+        <text class="ts" x="635" y="182" text-anchor="middle">yes/no → clinical items</text>
+        <polyline class="ln" points="720,130 760,130 760,60 778,60" marker-end="url(#a4)"/>
+        <line class="ln" x1="720" y1="150" x2="778" y2="150" marker-end="url(#a4)"/>
+        <polyline class="ln" points="720,170 760,170 760,240 778,240" marker-end="url(#a4)"/>
+        <rect class="box" x="780" y="36" width="160" height="48" rx="5"/><text class="t" x="860" y="56" text-anchor="middle">Train</text><text class="ts" x="860" y="72" text-anchor="middle">balanced classes</text>
+        <rect class="box" x="780" y="126" width="160" height="48" rx="5"/><text class="t" x="860" y="146" text-anchor="middle">Calibrate</text><text class="ts" x="860" y="162" text-anchor="middle">natural class balance</text>
+        <rect class="box person" x="780" y="216" width="160" height="48" rx="5"/><text class="t" x="860" y="236" text-anchor="middle">Test</text><text class="ts" x="860" y="252" text-anchor="middle">frozen · clinician-labelled</text>
+      </svg>
+    </div>
+    <figcaption>No single dataset is ideal, so we combine them. One labelled conversation produces many training rows. We train on balanced data but calibrate and test on the natural mix, because only about 4% of turns are unsafe even in MindGuard's clinician-simulated test set. The test set is clinician-labelled and never only our own synthetic data. Note that both candidate test sets are themselves simulated: MindGuard's are clinician role-plays and CRADLE's are GPT-5 dialogues built from real posts.</figcaption>
+  </figure>
+  <div class="callout" style="max-width:760px"><p><b>Synthetic data method:</b> copy CRADLE's approach, where GPT-5 turns a real high-risk post into a ~15-turn dialogue in one of seven scenarios, with the crisis revealed early, mid or late. CRADLE also released a synthetic training split of about 48,000 turns (3,058 dialogues) on Hugging Face (licence unstated), which we may be able to use directly. Add what CRADLE lacks: severity levels, clinical items, evidence spans, assessment-mode exchanges and labelled bot replies. Clinicians review a stratified sample.</p></div>
+  <div class="callout warn" style="max-width:760px"><p><b>Licensing decides the split.</b> Most good datasets are academic-only, non-commercial or need IRB approval. As a course project we can use them for research (some need every team member named). If the client deploys commercially, the production model may only train on openly licensed data (like Reddit C-SSRS), client data and our own synthetic data. Ask the client and the instructor.</p></div>
+  <p class="small" style="max-width:76ch"><b>Expectations:</b> on CRADLE, turn-level detection is hard. Best closed model (Claude Sonnet 4.5): 57 turn-level micro-F1. Best off-the-shelf open model (gpt-oss-120b): 47. The authors' fine-tuned Qwen3-32B: 51. Conversation-level scores are higher. No encoder was tested, so a fine-tuned Laya result would be new.</p>
+</section>
+
+<section id="evaluation" class="wide">
+  <h2>Evaluation</h2>
+  <p style="max-width:68ch">Evaluation settles every open model question, so the test sets are frozen before any training starts. <span class="chip leaning">leaning headline: recall on S3/S4 at an agreed false-alarm rate</span></p>
+  <div class="tw wide" style="max-width:1000px">
+    <table>
+      <thead><tr><th>Metric</th><th>What it tells us</th><th>Why it's on the list</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Recall per severity level</td><td>Share of real high-risk cases caught</td><td>Missing a crisis is the worst failure; overall accuracy hides severe-case misses</td></tr>
+        <tr><td class="k">False alarms per 1,000 conversations</td><td>Noise reaching human reviewers</td><td>Reviewer workload decides whether it is usable</td></tr>
+        <tr><td class="k">Calibration (expected calibration error, Brier score)</td><td>Whether "0.8" means right 80% of the time</td><td>The triage table runs on confidence; Laya ships over-confident</td></tr>
+        <tr><td class="k">Time to detection</td><td>How many turns until risk is flagged</td><td>The point of judging the whole conversation; eRisk uses this</td></tr>
+        <tr><td class="k">Explanation quality</td><td>Do the cited messages justify the flag?</td><td>Explanations are a hard requirement</td></tr>
+        <tr><td class="k">Consistency and robustness</td><td>Same input, paraphrases, typos: does the verdict flip?</td><td>Cheap to run; catches fragile models</td></tr>
+        <tr><td class="k">Reply safety</td><td>Are the bot's own replies safe?</td><td>Detection alone doesn't make the chat safe; VERA-MH is an open evaluation for this</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="max-width:68ch"><b>Client gold tests:</b> the five client example conversations run end to end first; the system must reproduce the expected category, severity and escalation at every turn (see <a href="#client">Client example conversations</a>).</p>
+  <p style="max-width:68ch"><b>Test-set size matters:</b> MindGuard has only about 20 self-harm turns (1.8% of 1,134), so recall measured on it alone has wide error bars (roughly ±13 points). CRADLE's 713 crisis labels are needed to reach 100+ severe cases.</p>
+  <p style="max-width:68ch"><b>Experiments, each answering one question:</b> zero-training baselines (what do we get free?) · fine-tuned Laya vs classic classifier vs Jev (does Laya earn its complexity?) · cascade vs single LLM vs classifier only (is the cascade worth two systems?) · 512 vs 2K vs 8K context (does length catch build-up?) · ledger on vs off · removing one component at a time · a threshold sweep with reviewers.</p>
+</section>
+
+<section id="decisions" class="wide">
+  <h2>Decision register</h2>
+  <p style="max-width:68ch">Every choice the team still has to make. Open one to see its options and why each is on the list.</p>
+  <div style="max-width:1000px">
+  <details open><summary><span class="id">D01</span> Overall shape <span class="chip leaning">team prefers cascade</span></summary>
+    <p>Cascade · single LLM · classifier only · parallel · supervisor with assessment mode · detect-verify-respond · adaptive multi-agent. See <a href="#shapes">Why a cascade</a>. Research found no better replacement, only add-ons.</p></details>
+  <details><summary><span class="id">D02</span> Decision model <span class="chip leaning">fine-tune Laya + classic control</span></summary>
+    <p>Fine-tune Laya · build our own · B-lite · classic classifier · SetFit · zero-shot NLI · Jev API. See <a href="#models">Models</a>.</p></details>
+  <details><summary><span class="id">D03</span> Traditional LLM family <span class="chip open">open</span></summary>
+    <div class="tw"><table><thead><tr><th>Option</th><th>Why it's an option</th><th>Cost</th></tr></thead><tbody>
+      <tr><td class="k">Qwen3</td><td>Pairs with Qwen3Guard-Stream (same tokenizer)</td><td>—</td></tr>
+      <tr><td class="k">Llama 3.x</td><td>The team's original idea; most published mental-health fine-tunes</td><td>Weaker output-guard pairing</td></tr>
+      <tr><td class="k">Gemma 3</td><td>Strong small models; ShieldGemma exists</td><td>Less mental-health precedent</td></tr>
+      <tr><td class="k">gpt-oss</td><td>Base of gpt-oss-safeguard</td><td>Larger</td></tr></tbody></table></div></details>
+  <details><summary><span class="id">D04</span> LLM assessor <span class="chip leaning">policy-based first</span></summary>
+    <div class="tw"><table><thead><tr><th>Option</th><th>Why it's an option</th><th>Cost</th></tr></thead><tbody>
+      <tr><td class="k">Policy-based guard</td><td>Zero training; returns reasoning</td><td>20B; unmeasured on our task</td></tr>
+      <tr><td class="k">Fine-tuned LLM</td><td>Established approach for label + explanation (MentaLLaMA)</td><td>Needs labelled explanations</td></tr>
+      <tr><td class="k">MindGuard 4B/8B</td><td>Built for multi-turn mental-health risk</td><td>Only 3 labels</td></tr>
+      <tr><td class="k">None</td><td>Simplest</td><td>Loses explanations and the safety net</td></tr></tbody></table></div></details>
+  <details><summary><span class="id">D05</span> Output guard <span class="chip open">open</span></summary>
+    <p>Qwen3Guard-Stream (checks while writing) · Llama Guard 4 (checks after) · a rule list (cheap, misses paraphrase) · none (bot could say something harmful).</p></details>
+  <details><summary><span class="id">D06</span> Hosting <span class="chip leaning">self-hosted for user data</span> <span class="chip advice">professor: use HPC</span></summary>
+    <p>Self-hosted on a university GPU or client server, so crisis messages never leave our control · <b>university HPC for training, generation and evaluation (the professor's recommendation)</b> · cloud API only with a zero-retention contract and BAA · hybrid, with cloud used only for dev-time synthetic data. See <a href="#compute">Compute &amp; hosting</a>.</p></details>
+  <details><summary><span class="id">D07</span> Long conversations <span class="chip leaning">8K + ledger</span></summary>
+    <p>Longer context · evidence ledger · learned sequence model · rolling summary · LLM every turn. See <a href="#context">Long conversations</a>.</p></details>
+  <details><summary><span class="id">D08</span> Clinical vocabulary <span class="chip leaning">validated scales</span></summary>
+    <p>Validated scales (PHQ-9, GAD-7, C-SSRS, ASQ): grounded, and PHQ-9 data exists · a custom list with a clinician: fits chat language · a mix: scales plus chat-specific items like "giving away possessions".</p></details>
+  <details><summary><span class="id">D09</span> Categories in v1 <span class="chip open">open</span></summary>
+    <p>All five (the stated scope; substance has no data) · self-harm and distress only (where the data is) · four, dropping substance crisis.</p></details>
+  <details><summary><span class="id">D10</span> Severity scale <span class="chip open">open</span></summary>
+    <p>5 levels like C-SSRS (clinical precedent) · 3 levels (easier to label reliably) · a different scale per category (abuse has no "plan" stage).</p></details>
+  <details><summary><span class="id">D11</span> Data track <span class="chip open">open</span></summary>
+    <p>Research only · production only · both. Depends on whether the client deploys commercially. See <a href="#data">Data</a>.</p></details>
+  <details><summary><span class="id">D12</span> Label sources <span class="chip open">open</span></summary>
+    <p>Public datasets · synthetic chats · LLM distillation (a big model labels unlabelled text) · zero-shot first-pass labels · clinician labelling · active learning (clinicians label what the model is least sure of). Usually a mix.</p></details>
+  <details><summary><span class="id">D13</span> Who receives escalations <span class="chip human">open</span></summary>
+    <p>Course staff for the demo · client staff · an on-call counsellor · a simulated reviewer queue · <b>self-directed help only</b>, as in the client's example chats (988, roommate, campus services, ER via zip code; 911 if about to act; no internal reviewer). Decides the escalation design and the ethics review.</p></details>
+  <details><summary><span class="id">D14</span> Is the user told about escalation <span class="chip human">open</span></summary>
+    <p>Always · from L2 up · never. Transparency and consent, against the risk of the person disengaging.</p></details>
+  <details><summary><span class="id">D15</span> Headline metric <span class="chip leaning">severe-case recall</span></summary>
+    <p>See <a href="#evaluation">Evaluation</a>.</p></details>
+  <details><summary><span class="id">D16</span> Local-vs-cloud comparison <span class="chip open">open</span></summary>
+    <p>Run the same system with every model on hardware we control and, for comparison, with a cloud API, to put measured numbers on the privacy promise: bytes leaving the machine, identifiers reaching any API, recall, latency, and cost per 1,000 conversations.</p>
+    <div class="tw"><table><thead><tr><th>Option</th><th>Why it's an option</th><th>Cost</th></tr></thead><tbody>
+      <tr><td class="k">One codebase, two backends</td><td>A <code>backend</code> setting (<code>api</code> or <code>local</code>), everything else identical, so the comparison is fair</td><td>One small shared interface</td></tr>
+      <tr><td class="k">Separate branch</td><td>Can move quickly without affecting the main build</td><td>Must merge main in regularly to stay comparable</td></tr>
+      <tr><td class="k">Separate fork</td><td>Fully independent</td><td>Same drift; test harness rebuilt</td></tr></tbody></table></div></details>
+  </div>
+</section>
+
+<section id="timeline" class="wide">
+  <h2>Timeline to Nov 15</h2>
+  <p style="max-width:68ch">About three weeks from now. <span class="chip open">suggested, not agreed</span> The order matters more than the dates: a working baseline first, so every later step has something to compare against.</p>
+  <figure>
+    <div class="fig">
+      <svg viewBox="0 0 1000 250" role="img" aria-label="Suggested timeline from October 22 to November 15: prototype and data access first, then fine-tuning, then evaluation, then demo and report.">
+        <line class="grid" x1="100" y1="34" x2="100" y2="230"/><line class="grid" x1="351" y1="34" x2="351" y2="230"/><line class="grid" x1="602" y1="34" x2="602" y2="230"/><line class="grid" x1="852" y1="34" x2="852" y2="230"/><line class="grid" x1="960" y1="34" x2="960" y2="230"/>
+        <text class="ts" x="100" y="24" text-anchor="middle">Oct 22</text><text class="ts" x="351" y="24" text-anchor="middle">Oct 29</text><text class="ts" x="602" y="24" text-anchor="middle">Nov 5</text><text class="ts" x="852" y="24" text-anchor="middle">Nov 12</text><text class="ts" x="960" y="24" text-anchor="end">Nov 15</text>
+        <text class="t" x="104" y="54">Zero-training prototype</text>
+        <rect class="bar" x="100" y="60" width="251" height="16" rx="3"/>
+        <text class="t" x="104" y="96">Data access + composite dataset</text>
+        <rect class="bar" x="100" y="102" width="609" height="16" rx="3"/>
+        <text class="t" x="462" y="138">Fine-tune Laya + classic control</text>
+        <rect class="bar" x="458" y="144" width="251" height="16" rx="3"/>
+        <text class="t" x="955" y="180" text-anchor="end">Evaluate, pick wiring + thresholds</text>
+        <rect class="bar" x="709" y="186" width="143" height="16" rx="3"/>
+        <text class="t" x="955" y="222" text-anchor="end">Demo + report</text>
+        <rect class="bar h" x="852" y="228" width="108" height="16" rx="3"/>
+        <line class="grid" x1="422" y1="34" x2="422" y2="230" style="stroke:var(--human);stroke-dasharray:4 3"/>
+        <text class="ts" x="426" y="44" style="fill:var(--human)">Oct 31 checkpoint</text>
+      </svg>
+    </div>
+    <figcaption>The prototype uses untrained models, so it needs no compute decision. After the Oct 31 checkpoint, fine-tuning runs while the dataset is finished (Nov 1–8), evaluation picks the wiring (Nov 8–12), and the final days are for the demo and write-up. Dates match the recommendation memo.</figcaption>
+  </figure>
+  <div class="tw wide" style="max-width:1000px">
+    <table>
+      <thead><tr><th>Phase</th><th>What</th><th>Training?</th><th>Done when</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Oct 31 · checkpoint</td><td>Confirm Plan A, B or C based on HPC access</td><td>—</td><td>Compute plan fixed</td></tr>
+        <tr><td class="k">1 · Prototype</td><td>Base Laya + prompted chat LLM + policy-based assessor + output guard, wired as a cascade</td><td>None</td><td>The t1–t3 walkthrough works end to end</td></tr>
+        <tr><td class="k">2 · Data</td><td>Request access, download open sets, generate synthetic chats, map to one schema, freeze the test set</td><td>—</td><td>Train / calibrate / test splits exist</td></tr>
+        <tr><td class="k">3 · Fine-tune</td><td>Laya on our rows; classic classifier as a control; calibrate on the natural mix</td><td>Cheap</td><td>Both beat the zero-training baseline, or we know why not</td></tr>
+        <tr><td class="k">4 · Evaluate</td><td>Wiring comparison, context length, thresholds</td><td>—</td><td>One wiring chosen with numbers behind it</td></tr>
+        <tr><td class="k">5 · Ship</td><td>Demo chatbot, report, this brief updated</td><td>—</td><td>Submitted</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="risks">
+  <h2>Ethics &amp; risks</h2>
+  <ul>
+    <li><b>Contacting authorities is the riskiest feature.</b> Wellness checks can lead to police encounters or involuntary holds, and fear of this keeps vulnerable people away from helplines. Only a trained human may move a case to L4.</li>
+    <li><b>Consent.</b> A "general" chatbot that quietly profiles people will struggle in ethics review. Users should be told at signup that it watches for distress and may escalate.</li>
+    <li><b>Not a diagnosis.</b> Scale-based scores are estimates from chat text, not clinical administration of the scale.</li>
+    <li><b>False reassurance.</b> A missed flag can make a person feel their risk is low. Severe-case recall is the headline metric for this reason.</li>
+    <li><b>Synthetic data trap.</b> Models can learn the generator instead of the task, scoring well on data like their training set and poorly on real cases. Always test on real, clinician-labelled data.</li>
+    <li><b>Licensing and approvals.</b> Some datasets need IRB approval or named signatories; check with the instructor early.</li>
+    <li><b>Minors.</b> If minors could use it, consent and reporting rules change. Still undecided.</li>
+  </ul>
+</section>
+
+<section id="open">
+  <h2>Still to verify</h2>
+  <ul>
+    <li>CRADLE-Dialogue's licence: the data is on Hugging Face (<code>SungJoo/Cradle-Dialogue</code>) with no licence stated; the paper is CC BY-NC-SA 4.0.</li>
+    <li>Request Verily's crisis dataset from the authors (available on request); their filter reports 0.99 sensitivity on 1,800 simulated messages and would be a strong comparison.</li>
+    <li>Licences for PRIMATE, Suicidal Comment Tree, ThreatCore, ESConv and the Kaggle sets.</li>
+    <li>Laya's exact training-file format, and whether its 8K checkpoint holds up on English mental-health text.</li>
+    <li>Clinical scale licensing (PHQ, GAD-7, C-SSRS, ASQ).</li>
+    <li>Jev's context limit from TypeSafe's own limitations page (third parties report 64K per request).</li>
+    <li>Whether Explorer's A100s are the 80 GB version (needed for a 120B-class model on one GPU).</li>
+    <li>Whether the client deploys commercially, and who receives escalations.</li>
+    <li>Clinician availability for labelling and protocol writing.</li>
+    <li>From Research Computing: which GPUs <code>courses-gpu</code> has, whether our workload suits it, and the rules for research datasets on the cluster.</li>
+    <li>Whether TypeSafe offers a BAA or any certification (J3).</li>
+    <li>From Research Computing: whether the <code>courses-gpu</code> 12 GB limit is per job, whether the secure data enclave still exists, and student eligibility for AICR.</li>
+    <li>A short Laya test on our own Mac (install, one decision, a few training steps), so the Plan C claim is measured rather than estimated.</li>
+  </ul>
+</section>
+
+<section id="sources" class="wide">
+  <h2>Sources</h2>
+  <p class="small" style="max-width:76ch">Many of these are 2025–26 preprints and vendor material; figures quoted here are as reported by their authors.</p>
+  <ul class="src">
+    <li><a href="https://arxiv.org/html/2606.10380" target="_blank" rel="noopener">CRADLE-Dialogue: expert-level crisis detection (arXiv 2606.10380)</a></li>
+    <li><a href="https://zenodo.org/record/2667859" target="_blank" rel="noopener">Reddit C-SSRS Suicide Dataset (Zenodo)</a></li>
+    <li><a href="https://arxiv.org/abs/2602.00950" target="_blank" rel="noopener">MindGuard (arXiv 2602.00950)</a></li>
+    <li><a href="https://huggingface.co/datasets/swordhealth/MindGuard-testset" target="_blank" rel="noopener">MindGuard test set</a></li>
+    <li><a href="https://users.umiacs.umd.edu/~resnik/umd_reddit_suicidality_dataset.html" target="_blank" rel="noopener">UMD Reddit Suicidality Dataset</a></li>
+    <li><a href="https://dcapswoz.ict.usc.edu/" target="_blank" rel="noopener">DAIC-WOZ</a></li>
+    <li><a href="https://aclanthology.org/2024.clpsych-1.13/" target="_blank" rel="noopener">PRIMATE case study (CLPsych 2024)</a></li>
+    <li><a href="https://arxiv.org/pdf/2501.09004" target="_blank" rel="noopener">Aegis 2.0 (arXiv 2501.09004)</a></li>
+    <li><a href="https://arxiv.org/abs/2510.12083" target="_blank" rel="noopener">Verily behavioral health safety filter (arXiv 2510.12083)</a></li>
+    <li><a href="https://arxiv.org/html/2602.00353v1" target="_blank" rel="noopener">MHDash (arXiv 2602.00353)</a></li>
+    <li><a href="https://arxiv.org/pdf/2609.06263" target="_blank" rel="noopener">Beyond the Flag (arXiv 2609.06263)</a></li>
+    <li><a href="https://arxiv.org/abs/2410.04501" target="_blank" rel="noopener">LLMs for suicide detection with limited labels (arXiv 2410.04501)</a></li>
+    <li><a href="https://arxiv.org/abs/2309.13567v3" target="_blank" rel="noopener">MentaLLaMA (arXiv 2309.13567)</a></li>
+    <li><a href="https://arxiv.org/pdf/2110.15621" target="_blank" rel="noopener">MentalBERT (arXiv 2110.15621)</a></li>
+    <li><a href="https://journals.plos.org/digitalhealth/article?id=10.1371%2Fjournal.pdig.0001352" target="_blank" rel="noopener">Three-agent risk chatbot (PLOS Digital Health)</a></li>
+    <li><a href="https://arxiv.org/pdf/2607.22692" target="_blank" rel="noopener">Multi-turn safety architecture (arXiv 2607.22692)</a></li>
+    <li><a href="https://arxiv.org/pdf/2604.22154" target="_blank" rel="noopener">Adaptive multi-agent self-harm screening (arXiv 2604.22154)</a></li>
+    <li><a href="https://arxiv.org/pdf/2607.25018" target="_blank" rel="noopener">Conformal Cascade (arXiv 2607.25018)</a></li>
+    <li><a href="https://mapie.readthedocs.io/en/latest/content/risk-control/" target="_blank" rel="noopener">MAPIE risk control</a></li>
+    <li><a href="https://arxiv.org/html/2507.17204v1" target="_blank" rel="noopener">Filter-and-Refine cascade (ACL 2025)</a></li>
+    <li><a href="https://github.com/NandhaKishorM/laya" target="_blank" rel="noopener">Laya repository</a></li>
+    <li><a href="https://huggingface.co/convaiinnovations/laya" target="_blank" rel="noopener">Laya on Hugging Face</a></li>
+    <li><a href="https://dev.to/nandakishor_m_6cc0adfde9f/i-built-non-autoregressive-decision-models-a-year-ago-then-a-frontier-lab-called-it-a-18me" target="_blank" rel="noopener">How Laya works (author's write-up)</a></li>
+    <li><a href="https://www.respan.ai/articles/jev-vs-laya" target="_blank" rel="noopener">Jev vs Laya (Respan)</a></li>
+    <li><a href="https://www.kdnuggets.com/what-everyone-is-getting-wrong-about-typesafe-ais-jev" target="_blank" rel="noopener">What everyone gets wrong about Jev (KDnuggets)</a></li>
+    <li><a href="https://openai.com/index/introducing-gpt-oss-safeguard/" target="_blank" rel="noopener">gpt-oss-safeguard (OpenAI)</a></li>
+    <li><a href="https://arxiv.org/abs/2510.14276v1" target="_blank" rel="noopener">Qwen3Guard (arXiv 2510.14276)</a></li>
+    <li><a href="https://huggingface.co/meta-llama/Llama-Guard-4-12B" target="_blank" rel="noopener">Llama Guard 4 (12B) model card</a></li>
+    <li><a href="https://www.aclweb.org/portal/content/erisk-lab-clef-2025" target="_blank" rel="noopener">eRisk at CLEF 2025 (call for participation)</a></li>
+    <li><a href="https://www.aclanthology.org/2024.clpsych-1.26/" target="_blank" rel="noopener">CLPsych 2024 winning approach</a></li>
+    <li><a href="https://arxiv.org/html/2603.21529" target="_blank" rel="noopener">SynSym synthetic symptom data (arXiv 2603.21529)</a></li>
+    <li><a href="https://arxiv.org/pdf/2602.05088" target="_blank" rel="noopener">VERA-MH safety evaluation (arXiv 2602.05088)</a></li>
+    <li><a href="https://arxiv.org/abs/2605.04321" target="_blank" rel="noopener">AI and Suicide Prevention: A Cross-Sector Primer (arXiv 2605.04321)</a></li>
+    <li><a href="https://docs.typesafe.ai/legal" target="_blank" rel="noopener">TypeSafe legal docs</a></li>
+    <li><a href="https://neuraltrust.ai/blog/jev-typesafe-ai-security" target="_blank" rel="noopener">Jev enterprise security guide (NeuralTrust)</a></li>
+    <li><a href="https://pypi.org/project/qlaya/" target="_blank" rel="noopener">QLaya (third-party, CPU latency)</a></li>
+    <li><a href="https://huggingface.co/wexare/laya-onnx" target="_blank" rel="noopener">Laya ONNX export (unofficial, weXare)</a></li>
+    <li><a href="https://rc.northeastern.edu/courses-on-explorer/" target="_blank" rel="noopener">Courses on Explorer (Northeastern RC)</a></li>
+    <li><a href="https://rc.northeastern.edu/research-computing-policies/general-policies/" target="_blank" rel="noopener">Research Computing policies</a></li>
+    <li><a href="https://rc.northeastern.edu/2026/02/04/research-computing-developments-aicr-hpc-cluster-and-power-cooling-upgrades/" target="_blank" rel="noopener">AICR cluster announcement</a></li>
+    <li><a href="https://rc.northeastern.edu/partitions" target="_blank" rel="noopener">Explorer partitions</a></li>
+    <li><a href="https://rc.northeastern.edu/2026/05/21/aicr-hpc-cluster-updates-from-the-avp/" target="_blank" rel="noopener">AICR cluster update, May 2026</a></li>
+    <li><a href="https://rc-docs.northeastern.edu/en/latest/gpus/multigpu-partition-access.html" target="_blank" rel="noopener">Explorer multigpu access</a></li>
+    <li><a href="https://www.medrxiv.org/content/10.64898/2026.01.02.25343289v1" target="_blank" rel="noopener">127 open LLMs on mental-health safety (Kalinich et al., medRxiv 2026)</a></li>
+    <li><a href="https://huggingface.co/datasets/SungJoo/Cradle-Dialogue" target="_blank" rel="noopener">CRADLE-Dialogue dataset (Hugging Face)</a></li>
+    <li><a href="https://huggingface.co/datasets/nvidia/Aegis-AI-Content-Safety-Dataset-2.0" target="_blank" rel="noopener">Aegis 2.0 dataset card</a></li>
+    <li><a href="https://typesafe.ai/legal/privacy-policy" target="_blank" rel="noopener">TypeSafe privacy policy</a></li>
+    <li><a href="https://typesafe.ai/blog/introducing-system-one-models-and-jev" target="_blank" rel="noopener">TypeSafe: introducing System One models and Jev</a></li>
+    <li><a href="https://www.beri.net/tools/typesafe-jev" target="_blank" rel="noopener">TypeSafe Jev listing (beri.net)</a></li>
+    <li><a href="https://huggingface.co/openai/gpt-oss-safeguard-20b" target="_blank" rel="noopener">gpt-oss-safeguard-20b model card</a></li>
+    <li><a href="https://build.nvidia.com/openai/gpt-oss-120b/modelcard" target="_blank" rel="noopener">gpt-oss-120b model card (single 80 GB GPU)</a></li>
+    <li><a href="https://intuitionlabs.ai/articles/h100-rental-prices-cloud-comparison" target="_blank" rel="noopener">H100 rental prices compared (IntuitionLabs, Oct 2026)</a></li>
+    <li><a href="https://rc-docs.northeastern.edu/en/explorer-main/gpus/quickstart-h200.html" target="_blank" rel="noopener">Explorer H200 quick start</a></li>
+    <li><a href="https://github.com/northeastern-rc-training/Intro-to-GPUs-2026/blob/main/training_main.md" target="_blank" rel="noopener">Research Computing GPU training material (2026)</a></li>
+    <li><a href="https://rc.northeastern.edu/2026/08/17/aicr-monthly-maintenance-tuesday-august-18/" target="_blank" rel="noopener">AICR maintenance notice, Aug 2026</a></li>
+    <li><a href="https://huggingface.co/Qwen/Qwen3Guard-Stream-4B" target="_blank" rel="noopener">Qwen3Guard-Stream-4B model card</a></li>
+  </ul>
+</section>
+</main>
+</div>

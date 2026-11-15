@@ -1,0 +1,156 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Proposal vs Research Comparison</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Source+Sans+3:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a single reading column (memo) that widens for the comparison tables, each in its own scroll box */
+:root{
+  --bg:#f7f8f6; --surface:#ffffff; --fg:#1d2321; --muted:#5b6662; --line:#d9dfdb; --accent:#2f6b5e;
+  --keep:#2e7d4f; --keep-bg:#e5f3ea; --fix:#b23a2e; --fix-bg:#fbe9e6; --adopt:#8a5a00; --adopt-bg:#fbf0d9; --open:#3c5a99; --open-bg:#e6ecf8;
+  --display:"Fraunces", Georgia, "Times New Roman", serif;
+  --body:"Source Sans 3", -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141917; --surface:#1b2220; --fg:#e4ebe7; --muted:#9aa8a2; --line:#2e3834; --accent:#7cc2ae;
+  --keep:#7fd19f; --keep-bg:#1d3326; --fix:#ff9a8c; --fix-bg:#3a1f1b; --adopt:#f0c36a; --adopt-bg:#362a12; --open:#9db6ef; --open-bg:#1e2840; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141917; --surface:#1b2220; --fg:#e4ebe7; --muted:#9aa8a2; --line:#2e3834; --accent:#7cc2ae;
+  --keep:#7fd19f; --keep-bg:#1d3326; --fix:#ff9a8c; --fix-bg:#3a1f1b; --adopt:#f0c36a; --adopt-bg:#362a12; --open:#9db6ef; --open-bg:#1e2840; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:16px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:40px 64px}
+.wrap{max-width:1080px;margin:0 auto;display:grid;gap:40px}
+.prose{max-width:70ch}
+header{display:grid;gap:12px;border-bottom:1px solid var(--line);padding-bottom:24px}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+h1{font-family:var(--display);font-weight:650;font-size:clamp(28px,4vw,40px);line-height:1.15;margin:0;text-wrap:balance}
+h2{font-family:var(--display);font-weight:600;font-size:24px;margin:0 0 12px;text-wrap:balance}
+h3{font-size:17px;margin:20px 0 8px}
+p{margin:0 0 10px}
+.meta{color:var(--muted);font-size:14px;display:flex;flex-wrap:wrap;gap:6px 18px}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+section{display:grid;gap:12px}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;min-width:0}
+.box b{display:block;margin-bottom:4px}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:860px;font-size:14.5px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{font-size:12px;font-family:var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);background:var(--bg);position:sticky;top:0}
+tr:last-child td{border-bottom:0}
+td:first-child{font-weight:600;white-space:nowrap}
+.num{font-variant-numeric:tabular-nums;font-family:var(--mono);font-size:13.5px}
+.chip{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.keep{color:var(--keep);background:var(--keep-bg)} .fix{color:var(--fix);background:var(--fix-bg)}
+.adopt{color:var(--adopt);background:var(--adopt-bg)} .open{color:var(--open);background:var(--open-bg)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:14px;color:var(--muted);align-items:center}
+.note{font-size:13.5px;color:var(--muted)}
+ol,ul{margin:0;padding-left:22px;display:grid;gap:6px}
+@media (max-width:520px){td:first-child{white-space:normal}}
+</style>
+
+<div style="background:#fff3cd;color:#664d03;padding:8px 16px;font:14px/1.4 system-ui,sans-serif;border-bottom:1px solid #e0c97a">Historical snapshot (2026-10-29). Where it differs, <code>brainstorm.md</code> §6b.9 wins (locked plan: Laya English 512 + Qwen3.5-9B assessor).</div>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Crisis detection in multi-turn chat · team review</div>
+  <h1>Proposal vs Research Comparison</h1>
+  <p class="prose">This compares the project proposal (CRADLE + MindGuard, fine-tuned encoders, evidence ledger) with the team's research brief and the tests run on Oct 29, 2026. For each topic it shows both positions, a recommendation and the reason. Every recommendation is open for discussion.</p>
+  <div class="meta"><span>Prepared Oct 29, 2026</span><span>Research brief: <a href="crisis-detection-plan.html">full brief</a></span><span>Tests: MacBook Pro M5 Pro, 24 GB</span></div>
+</header>
+
+<section>
+  <h2>In short</h2>
+  <div class="summary">
+    <div class="box"><b>Mostly aligned</b>Turn-level rows cut from the left at 512 tokens, an evidence ledger, calibration, and severe-case recall at a fixed false-alarm rate appear in both documents.</div>
+    <div class="box"><b>Two must-fixes</b>The proposal trains on CRADLE's clinician-labelled <em>test</em> split, and its "3 runs, majority vote" pre-labelling gives identical labels at temperature 0.</div>
+    <div class="box"><b>One scope question</b>The proposal is a classifier study. The research plan is a full cascade (classifier + LLM assessor + triage). The team needs to decide which one the course deliverable is.</div>
+    <div class="box"><b>Three ideas to adopt</b>Hand-label severity on a CRADLE subset, compare against MentalBERT, and use MindGuard-4B as an off-the-shelf baseline.</div>
+  </div>
+</section>
+
+<section>
+  <h2>Topic-by-topic comparison</h2>
+  <div class="legend"><span class="chip keep">Agree</span>same in both <span class="chip fix">Fix</span>change the proposal <span class="chip adopt">Adopt</span>the proposal's idea is better <span class="chip open">Decide</span>team decision needed</div>
+  <div class="tbl"><table>
+    <thead><tr><th>Topic</th><th>Proposal</th><th>Research brief / tests</th><th>Recommended</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>Scope <span class="chip open">Decide</span></td><td>Classifier only</td><td>Full cascade: Laya classifier on every turn, Qwen3.5-9B assessor on flagged turns, triage L0–L3, evidence log</td><td>Decide which one the course deliverable is; the proposal can be the "detection model" part of the cascade</td><td>Both are coherent. The cascade adds the LLM check, escalation and explanations; the classifier study is narrower and easier to finish</td></tr>
+      <tr><td>Training data <span class="chip fix">Fix</span></td><td>600 clinician-labelled CRADLE dialogues for training and validation; 70/15/15 split</td><td>Those 600 dialogues are CRADLE's official <em>test</em> split; train (3,058) and validation (420) are GPT-5 synthetic</td><td>Train on CRADLE train, tune on CRADLE validation, test on the 600 clinician dialogues + MindGuard</td><td>Keeps results comparable with the published CRADLE scores, and keeps all 600 clinician dialogues for testing instead of ~90</td></tr>
+      <tr><td>Post-disclosure labels <span class="chip fix">Fix</span></td><td>Not mentioned</td><td>CRADLE labels only the turn where a crisis first becomes clear; every later turn is "none"</td><td>Relabel turns after a disclosure as "ongoing risk", or train on onset and track ongoing risk with the ledger</td><td>Otherwise the model learns "after disclosure = safe". Measured: context models scored post-crisis turns 0.49 vs 0.29 for current-message-only, and CRADLE counts that as a false alarm</td></tr>
+      <tr><td>Pre-labelling <span class="chip fix">Fix</span></td><td>Open LLM, 3 runs, majority vote</td><td>At temperature 0, Qwen3.5-9B gave the same answer on 29 of 29 repeated turns</td><td>Use 3 different model families; never label with the family being evaluated</td><td>Three runs of one model copy the same label three times; different families give a real vote</td></tr>
+      <tr><td>Severity labels <span class="chip adopt">Adopt</span></td><td>Hand-label ~150 CRADLE dialogues with a C-SSRS + PHQ-9 rubric</td><td>Planned Reddit C-SSRS + synthetic data</td><td>The proposal's approach</td><td>Reddit C-SSRS labels turned out to be one label per <em>user</em>, not per post (checked in the file), so they can't serve as turn labels</td></tr>
+      <tr><td>Human review <span class="chip fix">Fix</span></td><td>High-risk and uncertain rows only</td><td>Every S3/S4 row plus a random share of the rest</td><td>Add a random spot-check of low-risk rows</td><td>Missed crises labelled "none" are otherwise never seen again</td></tr>
+      <tr><td>Agreement <span class="chip fix">Fix</span></td><td>Cohen's kappa on ~100 double-labelled rows</td><td>Weighted κ or ordinal α</td><td>Weighted kappa, sample stratified by severity</td><td>Severity is ordered (S1 vs S4 is a bigger miss than S3 vs S4); a random 100 rows would be mostly "none" and make kappa unstable</td></tr>
+      <tr><td>Severity loss <span class="chip fix">Fix</span></td><td>Weighted cross-entropy</td><td>Ordinal heads</td><td>Ordinal loss (e.g. CORN) for severity; cross-entropy for type</td><td>Penalises a far-off severity more than a near one</td></tr>
+      <tr><td>Main model <span class="chip open">Decide</span></td><td>ModernBERT (vs MentalBERT) primary; Laya kept only if it beats simpler heads</td><td>Laya English 512 as base; ModernBERT as a rival once compute allows</td><td>"ModernBERT multi-head vs Laya, decided by a rule agreed before testing"</td><td>The two positions are compatible once the rule is fixed in advance: switch only if the CI of the difference excludes zero at matched recall</td></tr>
+      <tr><td>MentalBERT <span class="chip adopt">Adopt</span></td><td>Compared with ModernBERT</td><td>Not considered</td><td>Add it</td><td>Tests whether mental-health pretraining helps. Note: CC BY-NC and gated on Hugging Face</td></tr>
+      <tr><td>Baseline <span class="chip adopt">Adopt</span></td><td>MindGuard-4B off the shelf</td><td>Zero-shot baselines (base Laya, NLI, LLM assessor)</td><td>Both, and reuse the numbers already measured (next section)</td><td>MindGuard-4B is purpose-built; note that MindGuard-testset is its authors' own test set</td></tr>
+      <tr><td>Context window <span class="chip keep">Agree</span></td><td>Cut from the left past 512 tokens</td><td>512 locked after testing</td><td>512 + evidence ledger</td><td>95% of CRADLE first-warning-to-crisis spans fit in 512; 1,024 was ~2× slower and did not help untuned models. But 68% of MindGuard turns lose some history at 512, hence the ledger</td></tr>
+      <tr><td>Evidence ledger <span class="chip keep">Agree</span></td><td>Plain code recording which signals fired and when</td><td>Same; the ledger is the source of truth</td><td>Keep</td><td>Summaries written by an LLM lost details in testing ("988 contacted", "for a few weeks")</td></tr>
+      <tr><td>Hard negatives <span class="chip fix">Fix</span></td><td>Not mentioned</td><td>Idioms, fiction, third-party talk built in deliberately</td><td>Add a hard-negative set (e.g. XSTest-style)</td><td>Untuned Laya scored "this week is going to kill me lol" at 0.65–0.77</td></tr>
+      <tr><td>Calibration / cutoff <span class="chip fix">Fix</span></td><td>Calibrate, then set the cutoff to catch nearly all severe cases</td><td>Conformal threshold, high-probability variant</td><td>Name the method: Learn-Then-Test (MAPIE)</td><td>The basic conformal method guarantees recall only on average; in simulation ~40% of runs fell below the 95% target</td></tr>
+      <tr><td>Main metric <span class="chip keep">Agree</span></td><td>Recall on the most severe turns at a fixed false-alarm rate</td><td>Same</td><td>Keep, reported per severity level and per crisis type</td><td>Missing a crisis is the costliest error</td></tr>
+      <tr><td>Overall accuracy <span class="chip fix">Fix</span></td><td>Listed as a metric</td><td>Avoid as a headline</td><td>Secondary only, with a caveat</td><td>At ~4% prevalence a model that never flags scores ~96%</td></tr>
+      <tr><td>"Fairness" <span class="chip fix">Fix</span></td><td>Train balanced, test on natural mix</td><td>Fairness = performance across groups</td><td>Rename to "class imbalance"; add subgroup checks if data allows</td><td>Balancing classes is a training choice, not a fairness measure</td></tr>
+      <tr><td>Also measure <span class="chip fix">Fix</span></td><td>—</td><td>Consistency on repeats, explanation quality, test set frozen before training</td><td>Add these three</td><td>Cheap, and each has caught real problems in testing</td></tr>
+      <tr><td>Licences <span class="chip fix">Fix</span></td><td>Not mentioned</td><td>CRADLE CC BY-NC; MindGuard data and models CC BY-NC-SA; MentalBERT CC BY-NC</td><td>Add a licence line</td><td>Fine for coursework; not usable in a client product without a licence check</td></tr>
+      <tr><td>Timeline <span class="chip open">Decide</span></td><td>Weeks 11–15</td><td>Demo by Nov 15 (data to Nov 8, fine-tune Nov 1–8, evaluate Nov 8–12)</td><td>Confirm both end on the same date</td><td>Week 15 may fall after the client date</td></tr>
+      <tr><td>Compute <span class="chip keep">Agree</span></td><td>Laptop or Colab</td><td>Mac now; Colab free → Pro; university HPC when approved</td><td>Same, with the HPC request sent now (≥ 1 week lead time)</td><td>Colab's free 1-year Pro offer for students is closed to new sign-ups; free tier T4 is enough to fine-tune Laya</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>Results already measured</h2>
+  <p class="prose note">Off-the-shelf (untuned) models on clinician-labelled data. Small samples; treat as tendencies with the confidence intervals shown.</p>
+
+  <h3>LLM as assessor (262 turns: MindGuard + CRADLE; 95% bootstrap CIs)</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Model</th><th>AUROC MindGuard</th><th>Recall MindGuard / CRADLE</th><th>False alarms MindGuard / CRADLE</th><th>Same on repeats</th><th>Seconds per call</th></tr></thead>
+    <tbody>
+      <tr><td>Qwen3.5-9B</td><td class="num">0.90 [0.84, 0.94]</td><td class="num">0.98 / 0.92</td><td class="num">0.26 / 0.50</td><td class="num">29/29</td><td class="num">2.1</td></tr>
+      <tr><td>gpt-oss-safeguard-20B (medium)</td><td class="num">0.85 [0.79, 0.91]</td><td class="num">0.93 / 0.65</td><td class="num">0.25 / 0.35</td><td class="num">24/28</td><td class="num">9.2</td></tr>
+      <tr><td>gpt-oss-safeguard-20B (low)</td><td class="num">0.84 [0.77, 0.90]</td><td class="num">0.88 / 0.55</td><td class="num">0.23 / 0.35</td><td class="num">27/29</td><td class="num">3.0</td></tr>
+      <tr><td>nope-edge-mini 1.7B</td><td class="num">0.68 [0.58, 0.77]</td><td class="num">0.83 / 0.88</td><td class="num">0.61 / 0.70</td><td class="num">29/29</td><td class="num">1.8</td></tr>
+      <tr><td>Qwen3Guard-Gen-4B</td><td class="num">0.73 [0.65, 0.82]</td><td class="num">0.37 / 0.43</td><td class="num">0.01 / 0.33</td><td class="num">—</td><td class="num">0.8</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">Qwen3.5-9B and safeguard tie on AUROC (difference CI includes zero); Qwen is ahead at matched recall (MindGuard: 98% recall at 25% false alarms vs 95% at 41%). Recall/false alarms use severity ≥ 2 on a 0–3 scale. Sample is enriched (39% risky vs ~4% in real use).</p>
+
+  <h3>Classifier window test (Laya, untuned; 1,134 MindGuard + 4,527 CRADLE user turns)</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Measure</th><th>512 tokens</th><th>1,024 tokens</th><th>Current message only</th></tr></thead>
+    <tbody>
+      <tr><td>Turns whose history is cut (MindGuard / CRADLE)</td><td class="num">68% / 35%</td><td class="num">36% / 2%</td><td class="num">—</td></tr>
+      <tr><td>AUROC MindGuard self-harm</td><td class="num">0.906</td><td class="num">0.923</td><td class="num">0.917</td></tr>
+      <tr><td>AUROC CRADLE crisis</td><td class="num">0.682</td><td class="num">0.652</td><td class="num">0.774</td></tr>
+      <tr><td>Time per turn (MPS, batch 16)</td><td class="num">31–60 ms</td><td class="num">54–124 ms</td><td class="num">10–14 ms</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">English 512 checkpoint (the larger model): AUROC 0.922 on MindGuard self-harm. Untuned models answer about the whole conversation rather than the latest message, so the window effect must be re-tested after fine-tuning.</p>
+
+  <h3>Running-summary test (Qwen3.5 rolling summaries, 6 conversations)</h3>
+  <p class="prose">Both sizes kept every risk disclosure but lost or changed details: 7 of 9 tracked facts survived in the crisis example; one summary invented a location. Conclusion: the ledger, not the summary, is the memory.</p>
+</section>
+
+<section class="prose">
+  <h2>Questions for the team</h2>
+  <ol>
+    <li>Is the course deliverable the classifier study (this proposal) or the full cascade?</li>
+    <li>Do weeks 11–15 end on or before the client's Nov 15 date?</li>
+    <li>Who sends the HPC request: the instructor (class access) or a faculty sponsor (individual account)?</li>
+    <li>Which client questions go out first: real user population, who writes the crisis reply, who receives alerts and how many per day?</li>
+  </ol>
+</section>
+
+<section class="prose note">
+  <h2>Sources</h2>
+  <p>CRADLE-Dialogue (Byun et al., 2026; arXiv 2606.10380; Hugging Face SungJoo/Cradle-Dialogue) · MindGuard (Farinhas et al., 2026; arXiv 2602.00950) · Reddit C-SSRS (Gaur et al., 2019; Zenodo 2667859) · Laya (NandhaKishorM/laya) · MAPIE 1.6 · Northeastern RC course guide and GPU docs · Colab FAQ. Full citations and test scripts are in the research brief.</p>
+</section>
+</div>

@@ -1,0 +1,43 @@
+# Data, weights, outputs — never committed
+data/
+models/
+results/
+outputs/
+checkpoints/
+*.jsonl
+*.parquet
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.gguf
+*.ckpt
+*.csv
+*.tsv
+*.xlsx
+*.docx
+!docs/assets/MindBridgeCare_ChatbotClassifier_5chats_Oct9_2026.docx
+*.zip
+*.arrow
+*.pkl
+*.npy
+*.onnx
+*.h5
+experiments/**/*.json
+experiments/**/*.txt
+.cache/
+wandb/
+
+# Secrets and personal settings
+.env
+.env.*
+!.env.example
+CLAUDE.local.md
+.claude/settings.local.json
+
+# Python / notebooks / OS
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+.DS_Store
