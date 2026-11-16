@@ -41,5 +41,5 @@ already have, except item 6, which runs only trivial baselines.
 ## Writing it up
 - Mark each number **measured** or **estimate** (with its basis).
 - Note which items above were not checked, and why.
-- Update `docs/experiments/README.md` and the README Limitations if something new was learned
-  (`/sync-docs`).
+- Put the numbers in `RESULTS.md` and update `REPRODUCIBILITY.md`; update `docs/experiments/README.md`
+  and the README Limitations if something new was learned (`/sync-docs`).

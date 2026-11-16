@@ -20,6 +20,8 @@ each changed file before deciding anything.
 | adds or changes an experiment script | `docs/experiments/README.md` (what it does, how to reproduce) |
 | adds a script in `code/`, `hpc/` or `notebooks/` | that folder's README (create it if missing) |
 | adds a new limitation, or measures something that was an estimate | README Limitations; mark measured vs estimate |
+| produces a result, or finds a reported number was wrong | `RESULTS.md` (correct in place + a line under Corrections) and `REPRODUCIBILITY.md` status |
+| finishes a milestone | tick it in the README §11 milestone list, with the date |
 
 After editing, re-read each edited section once and check that numbers in it match the source
 (count them with a command rather than recalling them).

@@ -13,6 +13,7 @@ chatbot: Laya classifier + Qwen3.5-9B assessor + evidence log → human reviewer
 | Licences, sizes, access of every dataset/model | `THIRD_PARTY_LICENSES.md` (source of truth) |
 | How we work (branches, review) | `docs/guides/team-repo-plan.md` |
 | Where each branch stands | `docs/handoff/<branch>.md` |
+| Measured results, corrections · what the final report needs | `RESULTS.md` · `REPRODUCIBILITY.md` |
 
 ## Hard rules
 1. **Never commit** datasets, model weights, conversations other than the client example chats in

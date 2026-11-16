@@ -284,7 +284,17 @@ C2 and C4 rely mainly on synthetic data, and their results are reported with tha
 | Comparisons | Fine-tuned Laya vs untuned; U2-tuned 9B vs base 9B (and 27B if HPC time allows) |
 | End-to-end | The five client chats, checked turn by turn for category, severity and level |
 
-Results are reported with 95% bootstrap confidence intervals.
+Results are reported with 95% bootstrap confidence intervals, in [RESULTS.md](RESULTS.md); the
+[reproducibility checklist](REPRODUCIBILITY.md) tracks what the final report must contain.
+
+**Sanity ranges (measured on untuned models, 2026-10-29 — a new baseline run far outside these
+means something is broken):**
+
+| Model, data | AUROC |
+|---|---|
+| Laya English 512, MindGuard self-harm / harm to others | 0.92 / 0.83 |
+| Laya English 512, CRADLE crisis confirmed | 0.67 |
+| Qwen3.5-9B assessor, J1 subset MindGuard / CRADLE | 0.90 / 0.66 |
 
 ## 11. Plan: four weeks
 
@@ -312,6 +322,21 @@ Results are reported with 95% bootstrap confidence intervals.
 | Week 4 | Final evaluation, demo, report with limitations | — |
 
 Main risk: HPC queue waits. Long jobs go on the `gpu` partition with resume.
+
+**Milestones** (ticked by `/sync-docs` when done):
+- [x] Decisions locked (D01–D15) — 2026-11-15
+- [x] Data sources verified (licences, sizes, access) — 2026-11-15
+- [x] Team repo, rules, skills and CI set up — 2026-11-15
+- [ ] Labelling policy reviewed by the team (v0.1 drafted)
+- [ ] Data plan (DA1–DA5) confirmed
+- [ ] Test set frozen
+- [ ] Baseline measured on the frozen test set
+- [ ] Synthetic round + teacher labels + hand check
+- [ ] U2 go/no-go (end of week 2)
+- [ ] Laya fine-tuned and beats baseline on validation
+- [ ] Endpoints working (`/assess`)
+- [ ] Final evaluation on the frozen test set
+- [ ] Demo and report (with limitations and the reproducibility checklist)
 
 ## 12. Decisions
 
@@ -363,6 +388,7 @@ All locked; every rejected option stays recorded with its reason in
 | `docs/handoff/` | Short notes on where each branch stands |
 | `docs/assets/` | Images and original files (each ≤ 10 MB), incl. the client's example chats |
 | `experiments/` | Scripts for the window test and the LLM-pairing test (no data or results) |
+| `RESULTS.md`, `REPRODUCIBILITY.md`, `CITATION.cff` | Measured results with corrections log · NeurIPS-style reproducibility checklist · how to cite |
 | `CLAUDE.md`, `.claude/` | Rules every teammate's Claude reads; skills `/sync-docs` (before every commit), `/decision`, `/handoff`, `/verify-claim`, `/experiment-check`, `/pre-merge`; permission settings |
 | `.github/` | CI: [check-repo.sh](.github/check-repo.sh) blocks data/weight files, secrets and files > 10 MB on every push and PR |
 
