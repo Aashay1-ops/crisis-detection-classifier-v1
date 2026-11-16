@@ -363,6 +363,8 @@ All locked; every rejected option stays recorded with its reason in
 | `docs/handoff/` | Short notes on where each branch stands |
 | `docs/assets/` | Images and original files (each ≤ 10 MB), incl. the client's example chats |
 | `experiments/` | Scripts for the window test and the LLM-pairing test (no data or results) |
+| `CLAUDE.md`, `.claude/` | Rules every teammate's Claude reads; skills `/sync-docs` (before every commit), `/decision`, `/handoff`, `/verify-claim`, `/experiment-check`, `/pre-merge`; permission settings |
+| `.github/` | CI: [check-repo.sh](.github/check-repo.sh) blocks data/weight files, secrets and files > 10 MB on every push and PR |
 
 **Rules**
 - **Never commit** datasets, model weights, real conversations, experiment outputs that contain

@@ -31,6 +31,8 @@ wandb/
 # Secrets and personal settings
 .env
 .env.*
+*.env
+.envrc
 !.env.example
 CLAUDE.local.md
 .claude/settings.local.json

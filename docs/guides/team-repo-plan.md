@@ -2,6 +2,15 @@
 
 Research-only team project (7 members). Everyone uses Claude Code. Docs-only to start.
 
+> **Current state (2026-11-15) — where this plan and the live repo differ, the live repo wins:**
+> repo `Chirag-Mokashi/crisis-detection-classifier`, private, **free plan → no branch protection,
+> no required reviews, no auto-merge**; the checks in `/pre-merge` and CI are the only guardrail.
+> Decisions live in `docs/research/brainstorm.md` §0 (no `decisions.md`). Built: `CLAUDE.md`,
+> `.claude/settings.json`, six skills (`/sync-docs`, `/decision`, `/handoff`, `/verify-claim`,
+> `/experiment-check`, `/pre-merge`), CI repo check (data/weight files, secrets, size, symlinks —
+> **not** links yet). Not built: `/status`, `/review`, STATUS issue, project board, Stop hook.
+> Branches: `type/short-name` (add the issue number when there is one).
+
 ## Principles
 1. **Automatic over manual.** Nobody updates trackers, status files or boards by hand.
 2. **Works on any laptop** with only Claude Code + git (no Ollama, GPUs, Docker or gh CLI required;
@@ -31,8 +40,9 @@ Adding a doc: tell Claude "add this to docs" — it converts, files, dates and o
 
 ## Claude setup (committed)
 - `CLAUDE.md` (short, < 200 lines) + `.claude/settings.json` + `.claude/skills/`.
-- Skills: `/status`, `/handoff`, `/decision`, `/verify-claim`, `/experiment`, `/test-check`,
-  `/pre-merge`, `/licence-check`, `/review`.
+- Skills built 2026-11-15: `/sync-docs`, `/decision`, `/handoff`, `/verify-claim`, `/experiment-check`
+  (replaces `/experiment` + `/test-check`), `/pre-merge`. Later: `/status`, `/review`, `/licence-check`
+  (covered by `/verify-claim` for now). Never anything that needs a powerful laptop.
 - Automatic handoff: `Stop` hook of type `prompt` (verified in docs; no scripts) → Claude writes
   `docs/handoff/<branch>.md`. To test cost/latency on one machine first (fires after every reply).
 - Official plugins: light ones on by default (commit-commands, security-guidance, github, skill-creator);
@@ -51,7 +61,7 @@ Enforced by shared settings: `ask` on `git commit` / `git push`; `deny` on `git 
 | Merge latest main into branch | Claude suggests; member says yes |
 | Commit | Claude prepares review list; member approves |
 | Open PR with "Closes #N" | Claude suggests when "done when" met |
-| CI (secrets, data files, links; tests later) | automatic |
+| CI (secrets, data files, size, symlinks; links and tests later) | automatic |
 | Review | reviewer (see below) with `/review` |
 | Merge | squash; auto-merge once approval + CI + up to date + conversations resolved |
 | After merge | issue closes, board card moves, branch deleted, STATUS rebuilt — automatic |
@@ -73,8 +83,8 @@ Fallback for a free org: GitHub Action that merges once approved + green.
 - **STATUS:** two views from one source — CI updates a pinned "Project status" issue (for people);
   `/status` rebuilds the same picture from git alone (handoff notes on every branch + recent merges),
   so no shared STATUS file to conflict over and no GitHub CLI needed.
-- **Reviewers:** any teammate can approve; 1 approval required; no CODEOWNERS for now (listing all 8
-  would request all 8 on every PR). Author's Claude suggests a reviewer.
+- **Reviewers:** any teammate can approve; 1 approval required; no CODEOWNERS for now (listing all 7
+  would request all 7 on every PR). Author's Claude suggests a reviewer.
 - **No shared drive: all docs live in the repo** so everyone (and every Claude session) can reach them.
   Markdown preferred — Claude converts added Word/PDF/slides to Markdown; originals, images and
   diagrams go in `docs/assets/`, each file ≤ 10 MB (CI-checked; GitHub blocks > 100 MB and history
@@ -129,10 +139,11 @@ Possible later: configs per experiment, CPU smoke tests, `/run-colab` and `/run-
 - [ ] Confirm auto-merge works on the real repo
 
 ### Phase 4 · Onboarding (each teammate, ~10 min)
-- [ ] Accept invite → clone → open in Claude Code → accept folder trust → run `/status`
+- [ ] Accept invite → clone → open in Claude Code → accept folder trust → read `README.md`, then `docs/handoff/` (`/status` not built yet)
 - [ ] Guide in `docs/guides/getting-started.md`
 
 ### Phase 5 · Later, when needed
+- [ ] Release ritual (version, CHANGELOG, docs sync, tag) — once there is a release plan
 - [ ] Folders on demand (`notebooks/`, `hpc/`, `code/`) and their CI rules
 - [ ] Merge-policy details
 - [ ] Optional automatic Claude PR review (spend-capped API key)
