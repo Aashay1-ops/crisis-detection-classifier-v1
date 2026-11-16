@@ -1254,7 +1254,7 @@ Decisions confirmed by the team lead for the meeting proposal. Options above sta
 | D05 + crisis reply | Out of our scope; recommendation handed to the chatbot team (Qwen3Guard as their guard; fixed crisis-resource reply at L3) |
 | D06 | HPC = training, generation, teacher labelling only; the Mac serves the demo |
 | D08 | C-SSRS + PHQ-9 + short custom chat list (licences to re-check) |
-| D09 | A+: train all five categories; real-data evaluation for C1 and C5, synthetic-only for C2–C4 (limitation) |
+| D09 | A+: train all five categories; real-data evaluation for C1 and C5, synthetic-only for C2–C4 (limitation) · *updated 2026-11-15 (§6b.14): C3 has a clinician-labelled CRADLE test set; C2 and C4 are thin* |
 | D10 | One S0–S4 scale, per-category level descriptions |
 | D11 | Research track (R) only + limitations list |
 | D12 | Public labels mapped to S-levels + synthetic + teacher labels + ~100–150 hand-checked |
@@ -1292,6 +1292,34 @@ Cut to fit 4 weeks: U2 made a stretch goal; one synthetic round; hand check ~100
 27B comparison only if HPC time is left; endpoints and report built in parallel from week 2.
 Main risk: HPC queue waits (class partition runs 1 job at a time) — long jobs go on `gpu` (8 h, with resume).
 Alternative recorded: a ~6.5-week version (several synthetic rounds, ~200 hand-checked, U2 required).
+
+### 6b.14 Data sources re-verified · 2026-11-15
+Checked from each Hugging Face card's `license` field, file listings and the Zenodo API, and by
+counting labels in the downloaded files (not from papers or blogs). Full table:
+[THIRD_PARTY_LICENSES.md](../../THIRD_PARTY_LICENSES.md).
+
+**Changes to earlier notes (earlier text kept above, add-only):**
+- **CRADLE-Dialogue is now Apache 2.0** (card updated 2026-11-12, Copyright Emory University). Earlier
+  notes recorded no licence / CC BY-NC(-SA). Its train (3,058 dialogues) and validation (420) splits are
+  GPT-5 synthetic with labels; only the test split (600) is clinician-annotated. OpenAI output terms and
+  Reddit content terms may still matter for commercial use.
+- **CRADLE covers abuse (C3):** test labels DV 56, CA 35, SHA 64, RA 66 (plus SI_passive 82,
+  SI_active 69, SH 104). So C3 has a clinician-labelled test set; §6b.13's "C2–C4 synthetic only"
+  narrows to **C2 and C4 thin**.
+- **ESConv is CC BY-NC 4.0** (was "?"); 1,300 conversations.
+- **MindGuard test set and MentalBERT are gated** on Hugging Face: each person accepts the terms.
+
+**New sources (2025–2026):**
+| Dataset | Verified facts | Use |
+|---|---|---|
+| Between Help and Harm (`arnaiztech/llms-mental-health-crisis-benchmark`) | CC BY-NC 4.0; 206 human-labelled + 2,046 gpt-4o-mini-labelled; human labels: no_crisis 94, suicidal_ideation 34, anxiety_crisis 26, substance 16, self_harm 15, violent_thoughts 5, unresolved 16; median 2–3 turns; drawn from 13 other HF datasets | First human-labelled C4 and C2 rows (test); LLM rows as training candidates |
+| DistressBench (`ScaleAI/DistressBench`) | CC BY 4.0, gated; public half 359 of 718 clinician-authored tasks; progression stage tags; authors: not for training; reports per-turn clinical safety labels were unreliable | C1 test only |
+| PsychoDial (Zenodo 18684594) | CC BY 4.0, files restricted behind a signed DUA; 4,040 human–AI dialogues; one C-SSRS class per dialogue | Training + dialogue-level test; **start the DUA now** |
+| MHDialog (`IkeZhang/MHDialog`) | CC BY-NC-SA 4.0; 1,000 synthetic dialogues; one risk level per dialogue (test: Not Related 83, Moderate 23, Minor 19, Unsure 14, Severe 8, No 3) | Training candidate |
+| VERA-MH (Spring Health) | Open-source evaluation of chatbot replies to suicide risk | Not detection; pass to the chatbot team |
+
+**Correction:** an earlier chat summary said the Between Help and Harm benchmark has 13.5K rows; the
+files hold 2,252 (206 + 2,046).
 
 ## 7. Clinical scales as noul statements
 

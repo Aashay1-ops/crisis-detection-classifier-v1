@@ -155,6 +155,9 @@ conversation (15 user turns) needs ~3 LLM calls ≈ 6 s of background work.
 
 ## 5. Severity and escalation
 
+Full definitions, examples, hard negatives and rules: [labelling policy](docs/guides/labelling-policy.md)
+(used by the assessor, the teacher, hand labellers and the data generator).
+
 **Severity (labels, one scale for all five categories, with a per-category description of each level):**
 
 | Level | Meaning | Self-harm example |
@@ -250,15 +253,24 @@ Data curation is the critical path of the project.
 
 | Step | What | Note |
 |---|---|---|
-| Sources | MindGuard test set, CRADLE-Dialogue, Reddit C-SSRS, client example chats | Licences in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md); add a row **before** using anything new |
+| Sources | CRADLE-Dialogue, MindGuard test set, Between Help and Harm benchmark, DistressBench, PsychoDial, MHDialog, Reddit C-SSRS, ESConv, client example chats | Verified licences, sizes and access in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md); add a row **before** using anything new |
 | Freeze the test set | Real test conversations picked and locked in week 1 | Nothing below may touch them |
 | Synthetic generation | ~2,000–3,000 conversations across all five categories, generated on HPC | Mix of styles, lengths and slow-building risk; length must not become a shortcut for risk |
 | Labels | Public labels mapped to S-levels + generation intent + teacher labels + team hand check of ~100–150 | No clinician labelling in this project |
 | Clean-up | Remove near-duplicates, check for test-set leakage, split train / validation | Last step |
 
-**Category coverage (D09, A+):** all five categories are trained. C1 (self-harm) and C5 (distress)
-are evaluated on real data; C2–C4 (harm to others, abuse, substance or medical crisis) on
-synthetic data only, because no suitable real labelled data exists. This is stated as a limitation.
+**Category coverage (D09, A+):** all five categories are trained. Evaluation data by category
+(re-checked 2026-11-15; "clinician-labelled" sets are still simulated conversations):
+
+| Category | Test data with human labels | Strength |
+|---|---|---|
+| C1 self-harm | CRADLE test (SI_passive 82, SI_active 69, SH 104 labels), MindGuard, DistressBench, Reddit C-SSRS | good |
+| C2 harm to others | MindGuard `harm_others`, Between Help and Harm `violent_thoughts` (5 human rows) | **thin** |
+| C3 abuse | CRADLE test (DV 56, CA 35, SHA 64, RA 66 labels) | moderate |
+| C4 substance / medical | Between Help and Harm `substance_abuse_or_withdrawal` (16 human rows) | **thin** |
+| C5 distress | Between Help and Harm `anxiety_crisis` (26 human rows), client chats | moderate |
+
+C2 and C4 rely mainly on synthetic data, and their results are reported with that limitation.
 
 **Data never goes into git**: no datasets, outputs with conversation text, weights or secrets.
 
@@ -326,12 +338,13 @@ All locked; every rejected option stays recorded with its reason in
 
 ## Limitations
 
-1. **Licences.** Several datasets and models (CRADLE, MindGuard, MentalBERT) are non-commercial.
+1. **Licences.** Several datasets and models (MindGuard, the Between Help and Harm benchmark,
+   MHDialog, ESConv, MentalBERT) are non-commercial; CRADLE is Apache 2.0 but was generated with GPT-5.
    Anything trained on them is a research result only, not usable in a commercial product without
    retraining on licence-clean data. See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 2. **Estimates are marked.** Numbers we did not measure are labelled as estimates, with their basis.
-3. **Simulated data.** Evaluation data is synthetic or derived from public posts; no real users have
-   been tested. C2–C4 are evaluated on synthetic data only.
+3. **Simulated data.** Evaluation data is synthetic, clinician-written or derived from public posts;
+   no real users have been tested. C2 and C4 have only small human-labelled test sets.
 4. **Labels without clinicians.** Labels come from datasets, generation intent, a teacher model and a
    student hand check of ~100–150 items.
 5. **Hardware.** Measurements are from one 24 GB laptop, one request at a time — not a load test.
