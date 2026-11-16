@@ -17,8 +17,8 @@ Research-only team project (7 members). Everyone uses Claude Code. Docs-only to 
 
 ## Licensing
 - Our code: **MIT**; docs: CC BY 4.0. Research prototype, not for clinical or production use.
-- `THIRD_PARTY_LICENSES` table; non-commercial items: CRADLE (CC BY-NC), MindGuard data/models
-  (CC BY-NC-SA), MentalBERT (CC BY-NC). Fine-tuned weights = research use only.
+- `THIRD_PARTY_LICENSES` table (verified 2026-11-15 — that file is the source of truth; CRADLE is now
+  Apache 2.0). Anything trained on non-commercial data = research use only.
 - No datasets, weights or real conversations committed — download scripts + licence table instead.
 
 ## Docs layout

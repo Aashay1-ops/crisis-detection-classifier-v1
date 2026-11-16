@@ -253,7 +253,7 @@ Data curation is the critical path of the project.
 
 | Step | What | Note |
 |---|---|---|
-| Sources | CRADLE-Dialogue, MindGuard test set, Between Help and Harm benchmark, DistressBench, PsychoDial, MHDialog, Reddit C-SSRS, ESConv, client example chats | Verified licences, sizes and access in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md); add a row **before** using anything new |
+| Sources | **Test:** CRADLE test split, MindGuard test set, Between Help and Harm (human-labelled rows), DistressBench, Reddit C-SSRS gold users, client example chats. **Training:** CRADLE train split, CRADLE-Bench, Reddit C-SSRS, MHDialog, ESConv (hard negatives), our synthetic data. PsychoDial: open decision (needs a signed data-use agreement) | Verified licences, sizes and access in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md); add a row **before** using anything new |
 | Freeze the test set | Real test conversations picked and locked in week 1 | Nothing below may touch them |
 | Synthetic generation | ~2,000–3,000 conversations across all five categories, generated on HPC | Mix of styles, lengths and slow-building risk; length must not become a shortcut for risk |
 | Labels | Public labels mapped to S-levels + generation intent + teacher labels + team hand check of ~100–150 | No clinician labelling in this project |
@@ -357,7 +357,7 @@ All locked; every rejected option stays recorded with its reason in
 | Path | What's there |
 |---|---|
 | `docs/research/` | [brainstorm.md](docs/research/brainstorm.md) (full reasoning, every option, measurements) and earlier proposals (historical snapshots) |
-| `docs/guides/` | [How we work](docs/guides/team-repo-plan.md) |
+| `docs/guides/` | [How we work](docs/guides/team-repo-plan.md) · [labelling policy](docs/guides/labelling-policy.md) |
 | `docs/experiments/` | [Experiments run so far](docs/experiments/README.md) and how to reproduce them |
 | `docs/meetings/` | Meeting notes |
 | `docs/handoff/` | Short notes on where each branch stands |
