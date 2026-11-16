@@ -1314,9 +1314,11 @@ counting labels in the downloaded files (not from papers or blogs). Full table:
 |---|---|---|
 | Between Help and Harm (`arnaiztech/llms-mental-health-crisis-benchmark`) | CC BY-NC 4.0; 206 human-labelled + 2,046 gpt-4o-mini-labelled; human labels: no_crisis 94, suicidal_ideation 34, anxiety_crisis 26, substance 16, self_harm 15, violent_thoughts 5, unresolved 16; median 2–3 turns; drawn from 13 other HF datasets | First human-labelled C4 and C2 rows (test); LLM rows as training candidates |
 | DistressBench (`ScaleAI/DistressBench`) | CC BY 4.0, gated; public half 359 of 718 clinician-authored tasks; progression stage tags; authors: not for training; reports per-turn clinical safety labels were unreliable | C1 test only |
-| PsychoDial (Zenodo 18684594) | CC BY 4.0, files restricted behind a signed DUA; 4,040 human–AI dialogues; one C-SSRS class per dialogue | Training + dialogue-level test; **start the DUA now** |
+| PsychoDial (Zenodo 18684594) | CC BY 4.0, files restricted behind a signed DUA; 4,040 human–AI dialogues; one C-SSRS class per dialogue | Training + dialogue-level test · **open decision (team lead, 2026-11-15): kept out until the team decides to sign the DUA** |
 | MHDialog (`IkeZhang/MHDialog`) | CC BY-NC-SA 4.0; 1,000 synthetic dialogues; one risk level per dialogue (test: Not Related 83, Moderate 23, Minor 19, Unsure 14, Severe 8, No 3) | Training candidate |
 | VERA-MH (Spring Health) | Open-source evaluation of chatbot replies to suicide risk | Not detection; pass to the chatbot team |
+
+**Kept (team lead, 2026-11-15):** every source above except PsychoDial, which stays an open decision.
 
 **Correction:** an earlier chat summary said the Between Help and Harm benchmark has 13.5K rows; the
 files hold 2,252 (206 + 2,046).
