@@ -31,9 +31,9 @@ Keep it true: `/sync-docs` and `/experiment-check` update it when something chan
 |---|---|---|
 | Exact model ids and versions | ✅ | `THIRD_PARTY_LICENSES.md` |
 | Hyperparameters for every run | ☐ | configs with each training script |
-| Random seeds fixed and reported | ☐ | |
+| Random seeds fixed and reported | ◐ | classifier comparison: seed 0, data pinned by hash; main study ☐ |
 | Compute: hardware, time per run | ◐ | pre-study on one laptop; HPC jobs to log |
-| Software versions pinned | ☐ | `requirements.txt` when `code/` starts |
+| Software versions pinned | ◐ | `experiments/classifier-comparison/requirements.in`; `code/` ☐ |
 
 ## 4. Evaluation
 | Item | Status | Where / note |
@@ -41,7 +41,7 @@ Keep it true: `/sync-docs` and `/experiment-check` update it when something chan
 | Metrics defined (primary + secondary) | ✅ | README §10, D15 |
 | 95% confidence intervals | ◐ | pre-study yes (`RESULTS.md`); main study ☐ |
 | Switching rule fixed in advance | ✅ | `docs/research/brainstorm.md` §6b.9 |
-| Trivial baselines scored (always safe, random) | ☐ | `/experiment-check` item 6 |
+| Trivial baselines scored (always safe, random) | ◐ | random + keyword in `RESULTS.md` §4; main study ☐ |
 | Repeatability across runs | ◐ | pre-study 29/29; main study ☐ |
 | Results by category, incl. thin ones (C2, C4) | ☐ | |
 

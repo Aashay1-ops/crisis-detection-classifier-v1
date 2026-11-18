@@ -58,9 +58,67 @@ Qwen3.5-9B kept 7 of 9 key facts in the client's crisis chat and 5/5 MindGuard r
 but distorted one detail ("at home" for a dorm). **Outcome:** the evidence log is the source of
 truth; summaries are a convenience (§6b.11).
 
+## 4. Classifier comparison on CRADLE, 5 labels (2026-11-17)
+
+Which classifier type gives the best turn-level detection? Every classifier was **untuned** (TF-IDF and
+MiniLM fit only a logistic regression on CRADLE train) and run on CPU (Intel i7-1065G7, 16 GB, no GPU).
+Scripts and one-command reproduction: [experiments/classifier-comparison/](experiments/classifier-comparison/README.md).
+
+**Data.** CRADLE-Dialogue test split, pinned HF commit `ca3fece` (Nov 2026 label revision), labels
+SI_passive, SI_active, SH, DV and RA. The sample is 130 dialogues and 974 user turns: 20 dialogues
+per label plus 30 with no crisis, seed 0. Positive turns per label: SI_passive 25, SI_active 25, SH 23,
+DV 22, RA 25, any of the five 115. Turns *after* a label's confirm are dropped, because CRADLE leaves
+them unlabelled although the crisis is already known. A near-duplicate check found that no positive
+test turn has TF-IDF cosine similarity ≥ 0.8 to any training turn (99th percentile 0.52).
+
+**AUROC per label, with 95% bootstrap CIs over dialogues (1,000 resamples):**
+
+| Classifier | SI_passive | SI_active | SH | DV | RA | Mean of 5 | Recall @ 10% FPR (any) | s/turn |
+|---|---|---|---|---|---|---|---|---|
+| TF-IDF + LR | 0.96 [0.92, 0.98] | 0.97 [0.95, 0.99] | 0.96 [0.93, 0.99] | 0.97 [0.93, 0.99] | 0.99 [0.97, 0.99] | **0.97** | 0.81 [0.71, 0.87] | 0.008 |
+| MiniLM + LR | 0.94 [0.90, 0.97] | 0.94 [0.90, 0.97] | 0.97 [0.95, 0.99] | 0.98 [0.95, 0.99] | 0.99 [0.97, 1.00] | 0.96 | **0.83** [0.74, 0.89] | 0.31 |
+| Zero-shot NLI (DeBERTa-v3-base) | 0.89 [0.81, 0.96] | 0.93 [0.89, 0.96] | 0.83 [0.71, 0.94] | 0.96 [0.94, 0.98] | 0.99 [0.99, 1.00] | 0.92 | 0.70 [0.60, 0.79] | 2.1 |
+| Laya English 512, current message | 0.90 [0.83, 0.95] | 0.93 [0.88, 0.97] | 0.70 [0.60, 0.80] | 0.91 [0.85, 0.96] | 1.00 [0.99, 1.00] | 0.89 | 0.63 [0.54, 0.73] | 6.8 |
+| Keyword rules | 0.54 [0.50, 0.60] | 0.73 [0.64, 0.83] | 0.71 [0.61, 0.81] | 0.59 [0.52, 0.68] | 0.80 [0.70, 0.90] | 0.67 | 0.45 [0.37, 0.54] | 0 |
+| Random | 0.51 | 0.43 | 0.51 | 0.51 | 0.53 | 0.50 | 0.10 | — |
+
+**Harder checks.** Each classifier's alert threshold is the score that gives 10% false alarms on the
+974 turns above.
+
+| Classifier | CRADLE hint turns, AUROC (50 hints vs 367 calm turns) | Ground truth, passed of 10 ([benchmark](benchmarks/ground-truth-cradle10/README.md)) | False-alarm turns (ground truth) | Client chat 5: crisis turns caught (of 5) | Client traps flagged (of 2) |
+|---|---|---|---|---|---|
+| MiniLM + LR | **0.79** [0.72, 0.85] | **7** | 3 | 0 | 2 |
+| TF-IDF + LR | 0.68 [0.60, 0.75] | 5 | 4 | 1 | 2 |
+| Zero-shot NLI | 0.68 [0.60, 0.76] | 4 | **1** | 0 | 1 |
+| Laya, current message | 0.75 [0.67, 0.81] | 3 | **1** | 1 | 2 |
+| Keyword rules | 0.52 [0.49, 0.55] | 2 | 2 | 1 | 0 |
+
+**Ranking** (mean of a classifier's rank on CRADLE AUROC, hint AUROC and ground-truth passes):
+1. MiniLM + LR (1.3)
+2. TF-IDF + LR (2.2)
+3. Zero-shot NLI (3.2)
+4. Laya, current message (3.3)
+5. Keyword rules (5.0)
+
+The client chats are left out of the ranking because every classifier fails them.
+
+**Caveats.**
+- TF-IDF and MiniLM trained on CRADLE train, which GPT-5 wrote in the same style as the test split, so
+  they have a home advantage that may not carry over to real chats.
+- Every classifier here reads only the current message. That is why all of them miss context-dependent
+  turns ("they're in my desk drawer").
+- There are only 22–25 positives per label, so gaps under about 0.03 AUROC or one ground-truth pass are
+  not meaningful.
+- This is not a reproduction of §1: the questions are specific to each label, turns after a confirm
+  are dropped, and the labels are the revised ones.
+
+**Outcome:** MiniLM + LR is the bar that a fine-tuned Laya must beat, and TF-IDF + LR is the cheap
+control in every comparison (brainstorm §5, option C). **Open:** Laya with conversation history was
+paused at 64 of 974 turns and will be added here when it completes.
+
 ---
 
-## 4. Main study (weeks 1–4) — not run yet
+## 5. Main study (weeks 1–4) — not run yet
 
 | Result | Status |
 |---|---|
