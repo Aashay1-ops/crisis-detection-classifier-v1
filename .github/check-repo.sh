@@ -8,7 +8,7 @@
 set -u
 cd "$(git rev-parse --show-toplevel)" || exit 2
 
-ALLOW='^docs/assets/MindBridgeCare_ChatbotClassifier_5chats_Oct9_2026\.docx$'
+ALLOW='^docs/assets/MindBridgeCare_ChatbotClassifier_5chats_Oct9_2026\.docx$|^benchmarks/ground-truth-cradle10/(ground_truth_turns\.csv|user_turns\.parquet|baselines/[a-z0-9_]+\.csv)$'
 BLOCK_EXT='\.(jsonl|parquet|safetensors|bin|pt|pth|gguf|ckpt|csv|tsv|xlsx|docx|zip|arrow|pkl|npy|onnx|h5)$'
 BLOCK_PATH='(^|/)(data|models|results|outputs|checkpoints)/|^experiments/.*\.(json|txt)$'
 BLOCK_ENV='(^|/)(\.env(\..*)?|[^/]*\.env|\.envrc)$'
