@@ -27,6 +27,10 @@ experiments/**/*.json
 experiments/**/*.txt
 .cache/
 wandb/
+# Named exception (CLAUDE.md rule 1): the 10-conversation CRADLE ground truth (Apache 2.0)
+!benchmarks/ground-truth-cradle10/*.csv
+!benchmarks/ground-truth-cradle10/*.parquet
+!benchmarks/ground-truth-cradle10/baselines/*.csv
 
 # Secrets and personal settings
 .env

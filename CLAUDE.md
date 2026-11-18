@@ -17,8 +17,9 @@ chatbot: Laya classifier + Qwen3.5-9B assessor + evidence log → human reviewer
 
 ## Hard rules
 1. **Never commit** datasets, model weights, conversations other than the client example chats in
-   `docs/assets/`, experiment outputs containing conversation text, or secrets. CI blocks the
-   common cases (`.github/check-repo.sh`); don't rely on it.
+   `docs/assets/` and the 10-conversation CRADLE ground truth in `benchmarks/ground-truth-cradle10/`
+   (Apache 2.0, named exception), experiment outputs containing conversation text, or secrets. CI
+   blocks the common cases (`.github/check-repo.sh`); don't rely on it.
 2. **Stage files by name.** Never `git add -A`, `git add .` or `git add --all`.
 3. **Before every commit run `/sync-docs`**, then show the member the review list and wait for
    approval. Nothing is committed or pushed without the member seeing it.

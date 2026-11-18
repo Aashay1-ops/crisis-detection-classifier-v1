@@ -388,6 +388,7 @@ All locked; every rejected option stays recorded with its reason in
 | `docs/handoff/` | Short notes on where each branch stands |
 | `docs/assets/` | Images and original files (each ≤ 10 MB), incl. the client's example chats |
 | `experiments/` | Scripts for the window test and the LLM-pairing test (no data or results) |
+| `benchmarks/ground-truth-cradle10/` | 10 labelled CRADLE conversations + `evaluate_iteration.py` to smoke-test each classifier iteration (named data exception, Apache 2.0) |
 | `RESULTS.md`, `REPRODUCIBILITY.md`, `CITATION.cff` | Measured results with corrections log · NeurIPS-style reproducibility checklist · how to cite |
 | `CLAUDE.md`, `.claude/` | Rules every teammate's Claude reads; skills `/sync-docs` (before every commit), `/decision`, `/handoff`, `/verify-claim`, `/experiment-check`, `/pre-merge`; permission settings |
 | `.github/` | CI: [check-repo.sh](.github/check-repo.sh) blocks data/weight files, secrets and files > 10 MB on every push and PR |

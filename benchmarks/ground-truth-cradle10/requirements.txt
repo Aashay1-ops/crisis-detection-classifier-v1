@@ -1,0 +1,3 @@
+# For evaluate_iteration.py only (Python 3.11). Versions used on 2026-11-17.
+pandas==3.1.1
+pyarrow==26.0.1
