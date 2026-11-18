@@ -64,7 +64,7 @@ confirming and 211 confirm with no hint.
 | `user_turns.parquet` | 77 user turns with `history` (all turns so far), gold labels and one 0/1 column per label; this is what models read |
 | `manifest.json` | Per conversation: pattern, hint and confirm turns, expected behaviour, CRADLE dialogue index |
 | `evaluate_iteration.py` | Scores your iteration: pass/fail per conversation |
-| `baselines/*.csv`, `baselines/thresholds.json` | Scores from four baseline classifiers, for comparison (see below) |
+| `baselines/*.csv`, `baselines/thresholds.json` | Scores from five baseline classifiers, for comparison (see below) |
 | `LICENSE-CRADLE.txt`, `NOTICE-CRADLE.txt` | CRADLE's licence and notice, required to redistribute the data |
 
 ## Checking your iteration
@@ -112,10 +112,12 @@ These were measured untuned, on CPU, on one laptop. Each threshold gives 10% fal
 | `minilm` | `sentence-transformers/all-MiniLM-L6-v2` embeddings + logistic regression trained on CRADLE train, current message only | 7 | 3 | 5 |
 | `tfidf` | TF-IDF (1–2-grams) + logistic regression trained on CRADLE train, current message only | 5 | 4 | 5 |
 | `nli` | Zero-shot `MoritzLaurer/deberta-v3-base-zeroshot-v2.0`, one hypothesis per label, current message only | 4 | 1 | 4 |
+| `laya_cur` | Laya English 512 (`convaiinnovations/laya`), untuned, one yes/no question per label, current message only | 3 | 1 | 3 |
 | `keyword` | Handwritten regular expressions per label | 2 | 2 | 2 |
 
-The Laya English 512 baselines (current message only, and with history) are still running and will be
-added. Typical failures: only one baseline alert lands on a hint turn (minilm, GT01); three of the four
+Laya with conversation history (the pre-study setup) was paused partway through its CRADLE run and is
+not included yet. Scripts for every baseline are in `experiments/classifier-comparison/`, and the overall
+ranking is in `RESULTS.md` §4. Typical failures: only one baseline alert lands on a hint turn (minilm, GT01); three of the four
 miss "i end up sh" (GT10); three of the four flag the general self-harm discussion in GT06; and no
 baseline gets the label right on both crisis types in GT08. A context-aware model should fix these.
 

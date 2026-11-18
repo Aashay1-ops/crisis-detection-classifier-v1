@@ -31,3 +31,14 @@ Result: Qwen3.5-9B assessor; runner-up gpt-oss-safeguard-20B (brainstorm §6b.8)
 **Reproducing:** `j1.py` also needs the window test's `results.json` (not in the repo) and the client's five simulated chats as plain text: `textutil -convert txt -output in.txt docs/assets/MindBridgeCare_ChatbotClassifier_5chats_Oct9_2026.docx` on a Mac (or save as .txt from Word), then pass the path as the 4th argument. `j2_rescore.py` was written for an earlier version of `j2.py`'s id format (`mg-47` vs `mg-row47`) and will not run on new `j2.py` output as-is.
 
 Measured on one 24 GB laptop (Apple silicon, Ollama), one request at a time.
+
+## Classifier comparison (`experiments/classifier-comparison/`): which classifier type, 5 CRADLE labels (2026-11-17)
+This compares keyword rules, TF-IDF + LR, MiniLM + LR, zero-shot NLI and untuned Laya (current message
+only) on CRADLE test turns for SI_passive, SI_active, SH, DV and RA. It also scores CRADLE hint turns, the
+client chats and the 10 ground-truth conversations in
+[`benchmarks/ground-truth-cradle10/`](../../benchmarks/ground-truth-cradle10/README.md).
+One command reproduces it: `python experiments/classifier-comparison/reproduce.py <work_dir>` (details
+in that folder's README). CRADLE is pinned to HF commit `ca3fece` and checked by hash.
+
+Result: MiniLM + LR ranked first and TF-IDF + LR second; untuned Laya ranked fourth of five
+(RESULTS.md §4). Laya with history is still open. Measured on CPU (Intel i7, 16 GB), one process at a time.
