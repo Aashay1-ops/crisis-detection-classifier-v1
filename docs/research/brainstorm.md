@@ -172,6 +172,20 @@ disengaging.
 ### D15 — Primary evaluation metric · leaning: severe-case recall · see §11 · **LOCKED 2026-11-15 (team meeting plan, §6b.13): recall on S3+ at a fixed false-alarm rate; secondary: false alarms per 100 conversations, quote rate, turns-to-flag on slow-building crises**
 See §11 for the options and why each is on the list.
 
+### D16 — The fixed false-alarm rate in D15 · **OPEN 2026-11-18: report both 5% and 10%; the team picks the primary one before any baseline result is seen**
+D15 does not give the rate. It has to be fixed in advance, or the operating point can be chosen
+after looking at results. `code/evaluate.py` refuses to run without `--far`.
+
+| Option | Why it's an option | Main cost |
+|---|---|---|
+| 5% | Fewer false alarms per reviewer; at ~4% risky turns in real use (MindGuard), 5% FAR still means more false than true alarms | Lower recall on S3+ |
+| 10% | Higher recall; J1 measured ~25% false alarms for base Qwen3.5-9B on MindGuard (§6b.8), so 10% is already a target to work toward | Reviewer load roughly doubles vs 5% |
+| Report both, pick primary later | Keeps both curves visible | Must still be picked **before** the baseline numbers are read |
+
+Basis: base rate from README §2 (96% of MindGuard turns harmless); J1 false-alarm rate from RESULTS.md §2.
+Both rates are read off the ROC on the frozen test set; systems with discrete scores also get
+their own decision point (`own_cut` in `evaluate.py`).
+
 ---
 
 ## 0b. Client example conversations (received 2026-10-27)

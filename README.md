@@ -254,10 +254,10 @@ Data curation is the critical path of the project.
 | Step | What | Note |
 |---|---|---|
 | Sources | **Test:** CRADLE test split, MindGuard test set, Between Help and Harm (human-labelled rows), DistressBench, Reddit C-SSRS gold users, client example chats. **Training:** CRADLE train split, CRADLE-Bench, Reddit C-SSRS, MHDialog, ESConv (hard negatives), our synthetic data. PsychoDial: open decision (needs a signed data-use agreement) | Verified licences, sizes and access in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md); add a row **before** using anything new |
-| Freeze the test set | Real test conversations picked and locked in week 1 | Nothing below may touch them |
+| Freeze the test set | Real test conversations picked and locked in week 1 | Nothing below may touch them. Labels mapped to C1–C5 / S0–S4 by the [test-set label map](docs/guides/test-label-map.md) (draft v0.1); script and hash record: [`code/`](code/README.md) |
 | Synthetic generation | ~2,000–3,000 conversations across all five categories, generated on HPC | Mix of styles, lengths and slow-building risk; length must not become a shortcut for risk |
 | Labels | Public labels mapped to S-levels + generation intent + teacher labels + team hand check of ~100–150 | No clinician labelling in this project |
-| Clean-up | Remove near-duplicates, check for test-set leakage, split train / validation | Last step |
+| Clean-up | Remove near-duplicates, check for test-set leakage, split train / validation | Last step. `code/check_leakage.py`; first check (2026-11-18, before the freeze, without MindGuard): 91 of 2,046 Between Help and Harm LLM-labelled rows overlap test turns and must be dropped |
 
 **Category coverage (D09, A+):** all five categories are trained. Evaluation data by category
 (re-checked 2026-11-15; "clinician-labelled" sets are still simulated conversations):
@@ -340,7 +340,7 @@ Main risk: HPC queue waits. Long jobs go on the `gpu` partition with resume.
 
 ## 12. Decisions
 
-All locked; every rejected option stays recorded with its reason in
+All locked except D16 (open since 2026-11-18); every rejected option stays recorded with its reason in
 [brainstorm.md §0](docs/research/brainstorm.md).
 
 | # | Decision | Locked choice |
@@ -360,6 +360,7 @@ All locked; every rejected option stays recorded with its reason in
 | D13 | Who gets escalations | Simulated reviewer queue |
 | D14 | Is the user told | Standing notice + L3 message; level never shown |
 | D15 | Main metric | S3+ recall at fixed false-alarm rate |
+| D16 | False-alarm rate for D15 | **Open:** report 5% and 10%; primary picked before baseline results |
 
 ## Limitations
 
