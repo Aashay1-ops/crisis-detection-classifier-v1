@@ -1318,10 +1318,28 @@ counting labels in the downloaded files (not from papers or blogs). Full table:
 | MHDialog (`IkeZhang/MHDialog`) | CC BY-NC-SA 4.0; 1,000 synthetic dialogues; one risk level per dialogue (test: Not Related 83, Moderate 23, Minor 19, Unsure 14, Severe 8, No 3) | Training candidate |
 | VERA-MH (Spring Health) | Open-source evaluation of chatbot replies to suicide risk | Not detection; pass to the chatbot team |
 
+**DA4 — generator vs teacher · LOCKED 2026-11-15 (team lead):** generator **Qwen3.5-122B-A10B
+GPTQ-Int4** (79 GB) on one H200; teacher **gpt-oss-safeguard-120B** (65 GB, native 4-bit) on one H200
+(A100 80 GB as fallback); both via vLLM in Apptainer on the `gpu` partition (8 h jobs, resumable;
+`courses-gpu` V100/P100 cannot hold either). Sizes verified from the Hugging Face API; FP8 (127 GB)
+and full precision (250 GB) rejected as too tight / too big for one GPU. Generation and teacher
+labelling on HPC count as training-side use (confirmed by the team lead). Option kept on record:
+gpt-oss-120B as generator (avoids Qwen-on-Qwen inflation of the assessor, but inflates the
+same-family teacher) — rejected; guard instead: no headline numbers on synthetic data.
+Time *estimates*: generation ~0.5–1.5 h; labelling ~2–6 h (1–2 jobs).
+
 **Kept (team lead, 2026-11-15):** every source above except PsychoDial, which stays an open decision.
 
 **Correction:** an earlier chat summary said the Between Help and Harm benchmark has 13.5K rows; the
 files hold 2,252 (206 + 2,046).
+
+**Data decisions, 2026-11-18 (team lead):** every source explored and assigned a role; label design
+(classifier classes SI_passive · SI_active · SH · ABUSE · HARM_OTHERS, severity head, time
+now / past / unclear set by the assessor, distress = S1), teacher calibration (C+), severity scoring
+and DA1 (two tables) decided. Full record, options kept and reasons:
+[data-sources.md](../guides/data-sources.md) §4. Also recorded there: the 206 Between Help and Harm
+rows described above as "human labels" include a gpt-4o-mini vote, so the counts quoted above
+come from that merged label.
 
 ## 7. Clinical scales as noul statements
 

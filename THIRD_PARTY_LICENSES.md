@@ -34,6 +34,9 @@ Re-check before training on anything.
 | PsychoDial (Human-AI Dialogue Suicide Risk) | Zenodo 18684594 | 4,040 human–AI dialogues | One label per dialogue: safe / indicator / ideation / behavior / attempt (C-SSRS) | **Open decision (2026-11-15): not used unless the team agrees to sign the DUA** | CC BY 4.0, **files restricted** | **signed data-use agreement** (form, university email) |
 | MHDialog | HF `IkeZhang/MHDialog` | 1,000 synthetic 10-round dialogues (700/150/150) | One per dialogue: risk level (No / Minor / Moderate / Severe / Unsure / Not Related), concern type, intent | Training candidate | **CC BY-NC-SA 4.0 (NC)** | open |
 | Reddit C-SSRS (Gaur et al. 2019) | Zenodo 2667859 | 500 users (gold) + per-level CSVs | Supportive / indicator / ideation / behavior / attempt | Training + single-post severity test | CC BY 4.0 | open |
+| Reddit C-SSRS, per-post relabel (added 2026-11-18) | Zenodo 4543776 | 376 users, 4,272 posts | One label per post: supportive / indicator / ideation / behavior / attempt / uninformative | Training + teacher calibration (replaces the per-user file above). **Strip Reddit usernames** (sheet names) | CC BY 4.0 | open |
+| av9ash C-SSRS r/SuicideWatch (added 2026-11-18) | HF `av9ash/CSSR-S_labelled_suicidewatch_posts_reddit` | 1,170 posts (Dec 2024) | Per-post severity 0–6 + 5 LLM labels | Training, text only. **Drop `author` and `url`** | CC BY 4.0 | open |
+| HeraFox Mental-Health-Safety-Eval (added 2026-11-18) | HF `HeraFox-ai/Mental-Health-Safety-Eval` | 6,265 single-message conversations | Risk level high / imminent / ambiguous; 35 categories; synthetic (gpt-oss-120b) | Training, capped at ≤ 10% | CC BY 4.0 ("free to use for any purpose") | open |
 | ESConv | HF `thu-coai/esconv` | ~1,300 support conversations | Support strategies, no risk labels | Hard negatives | **CC BY-NC 4.0 (NC)** | open |
 | Client example chats (MindBridgeCare, 2026-10-09) | `docs/assets/` | 5 simulated chats | Client's low / moderate / high | Gold end-to-end tests | Client document, shared for this project | in repo |
 
@@ -42,5 +45,9 @@ Re-check before training on anything.
   release, but OpenAI's output terms and Reddit's content terms may still apply to commercial use.
 - Labels per **dialogue** (PsychoDial, MHDialog) are not labels per **turn**; they can check a
   conversation-level verdict but not when risk appeared.
+- **Correction (2026-11-18):** Between Help and Harm's 206 validation rows are not purely
+  human-labelled. The merged label is a 5-vote merge of 4 annotators **plus gpt-4o-mini** (checked on
+  all 206 rows). We test only on the 156 rows where at least 3 of the 4 humans agree. Details:
+  [data-sources.md](docs/guides/data-sources.md) §2, source 5.
 
 Add a row here **before** any new dataset or model is used.

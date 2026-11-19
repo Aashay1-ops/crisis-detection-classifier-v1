@@ -19,9 +19,9 @@ Keep it true: `/sync-docs` and `/experiment-check` update it when something chan
 |---|---|---|
 | Every dataset: source, size, licence, access | ✅ | `THIRD_PARTY_LICENSES.md` (verified 2026-11-15) |
 | Frozen test set defined and never trained on | ☐ | week 1 (DA2) |
-| Train / validation / test split method stated | ☐ | data plan |
+| Train / validation / test split method stated | ◐ | role of every source decided: `docs/guides/data-sources.md` §4; freeze (DA2) open |
 | Leakage check (ids and near-duplicates) | ☐ | `/experiment-check` item 3 |
-| Label source per row (dataset, generation intent, teacher, hand) | ☐ | DA1 format, D12 |
+| Label source per row (dataset, generation intent, teacher, hand) | ◐ | DA1 decided (`labels.jsonl` with `label_source`, data-sources.md §8); field list to confirm |
 | Labelling policy versioned | ✅ | `docs/guides/labelling-policy.md` |
 | Hand-label agreement reported (κ) | ☐ | DA5 |
 | Synthetic data: generator, prompts, scenario grid | ☐ | week 1–2 |

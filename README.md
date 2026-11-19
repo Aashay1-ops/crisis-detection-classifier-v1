@@ -382,7 +382,7 @@ All locked; every rejected option stays recorded with its reason in
 | Path | What's there |
 |---|---|
 | `docs/research/` | [brainstorm.md](docs/research/brainstorm.md) (full reasoning, every option, measurements) and earlier proposals (historical snapshots) |
-| `docs/guides/` | [How we work](docs/guides/team-repo-plan.md) · [labelling policy](docs/guides/labelling-policy.md) |
+| `docs/guides/` | [How we work](docs/guides/team-repo-plan.md) · [labelling policy](docs/guides/labelling-policy.md) · [data sources and data decisions](docs/guides/data-sources.md) |
 | `docs/experiments/` | [Experiments run so far](docs/experiments/README.md) and how to reproduce them |
 | `docs/meetings/` | Meeting notes |
 | `docs/handoff/` | Short notes on where each branch stands |
