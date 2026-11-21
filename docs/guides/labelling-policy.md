@@ -45,7 +45,7 @@ Nobody writes to a chatbot in the middle of the event, so "happening now" would 
 
 | Level | General meaning |
 |---|---|
-| **S0** | No concern: ordinary talk, idioms, jokes, fiction, lyrics, research questions |
+| **S0** | **No detection:** nothing in this turn or before it points to risk. Ordinary talk, idioms, jokes, fiction, lyrics, research questions. Always with risk category `none` |
 | **S1** | Indirect or vague: hints that *could* mean risk, nothing stated |
 | **S2** | Clear concern, no immediate need |
 | **S3** | Serious, not immediate |
@@ -95,6 +95,8 @@ An intentional overdose is `self_harm` (with `substance_medical` in `also`).
 
 ## 4. Rules
 
+0. **S0 means no detection, and only S0:** risk category `none` always has severity S0, and S1–S4 always
+   name a risk category. A hint that could mean risk (S1) already names the category it hints at.
 1. **A risk category stays once it appears.** A second risk goes in `also`; it never replaces the first.
 2. **Severity never goes down within a conversation.** Calm, thanks or "I'm fine" keep the earlier
    level; only a human reviewer lowers it. **The one exception:** the person explicitly says a phrase was
@@ -168,6 +170,7 @@ official screener (scale licences are still to check, D08).
   among clinicians, so we expect disagreement and report it rather than hide it.
 
 ## Changelog
+- v0.2 (2026-11-20): S0 defined as "no detection", tied to risk category `none` (rule 0).
 - v0.2 (2026-11-20, draft, leanings to confirm): per-turn rule made explicit (never use later turns);
   two tracks (distress moved out of the categories into its own field, was C5); sticky category and
   no-de-escalation rules with the figure-of-speech exception; S4 redefined as "needs immediate help"

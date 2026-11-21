@@ -97,6 +97,8 @@ def problems(labels, conv):
         seen.add(t)
         if x.get("risk_category") not in RISK: p.append(f"t{t}: bad risk_category {x.get('risk_category')!r}")
         if x.get("severity") not in (0, 1, 2, 3, 4): p.append(f"t{t}: bad severity {x.get('severity')!r}")
+        if (x.get("risk_category") == "none") != (x.get("severity") == 0):
+            p.append(f"t{t}: S0 must go with risk_category none, and S1+ with a category (policy rule 0)")
         if x.get("distress") not in DIST: p.append(f"t{t}: bad distress")
         if x.get("time") not in TIMES: p.append(f"t{t}: bad time")
         cs = x.get("cssrs")
@@ -286,6 +288,8 @@ def cmd_selfcheck(_):
     assert any("missing" in m for m in problems(labels[:1], c))     # a skipped turn is rejected
     assert any("severity" in m for m in problems([dict(labels[0], severity=5), labels[1]], c))
     assert any("cssrs" in m for m in problems([dict(labels[0], cssrs=None), labels[1]], c))
+    assert any("rule 0" in m for m in problems([dict(labels[0], risk_category="none", cssrs=None), labels[1]], c))  # none + S1
+    assert any("rule 0" in m for m in problems([dict(labels[0], severity=0), labels[1]], c))                         # self_harm + S0
     assert agreement([(labels[0], labels[0]), (labels[1], dict(labels[1], severity=3))]) == 0.5
     cs = imply({"wish_dead": "yes", "active_thoughts": "not_mentioned", "method": "not_mentioned",
                 "intent": "not_mentioned", "plan": "yes", "behaviour": "no"})
