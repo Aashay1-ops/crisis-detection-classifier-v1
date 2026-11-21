@@ -1,0 +1,348 @@
+<title>Labelling Workbench</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: header + live tracker band; instructions; sticky work bar; two columns (conversation | label card); ideas */
+:root{--bg:#f5f7f8;--panel:#ffffff;--fg:#1c2a33;--muted:#5d6e78;--line:#d9e1e5;--accent:#1f6f8b;--accent-soft:#e3f0f5;--flag:#a35a00;--flag-soft:#fbefdc;--ok:#2d7a4b;--ok-soft:#e2f2e8;--changed:#8a2c5b;
+--sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11181c;--panel:#182227;--fg:#e2eaee;--muted:#93a5ae;--line:#2a3a42;--accent:#5fb3d3;--accent-soft:#1c3440;--flag:#f0a64a;--flag-soft:#3a2a14;--ok:#6fcf97;--ok-soft:#173326;--changed:#e48ab6;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#11181c;--panel:#182227;--fg:#e2eaee;--muted:#93a5ae;--line:#2a3a42;--accent:#5fb3d3;--accent-soft:#1c3440;--flag:#f0a64a;--flag-soft:#3a2a14;--ok:#6fcf97;--ok-soft:#173326;--changed:#e48ab6;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--panel)}
+.wrap{max-width:1180px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:18px}
+h1{font-size:1.5rem;margin:0;font-weight:600;text-wrap:balance}
+h2{font-size:1rem;margin:0 0 10px;font-weight:600}
+h3{font-size:.92rem;margin:0 0 6px;font-weight:600}
+p{margin:0}
+.muted{color:var(--muted)} .note{font-size:.85rem;color:var(--muted)}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.prog{height:12px;border-radius:999px;background:var(--line);overflow:hidden;margin:6px 0 4px}
+.prog span{display:block;height:100%;background:var(--ok);width:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}
+.tiles div{border:1px solid var(--line);border-radius:8px;padding:10px}
+.tiles b{display:block;font:500 1.25rem var(--mono);font-variant-numeric:tabular-nums}
+.guide{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:6px}
+.guide ol,.guide ul{margin:0;padding-left:1.2rem;display:grid;gap:6px}
+.dont li::marker{color:var(--changed)}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.state{font-size:.9rem}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:var(--panel);padding:8px 14px;font-weight:500}
+button.ghost{background:transparent;color:var(--accent)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,label:focus-within,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:18px;align-items:start}
+@media (max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+.conv{display:grid;gap:6px;max-height:70vh;overflow:auto}
+.msg{display:grid;grid-template-columns:2.6rem minmax(0,1fr);gap:8px;padding:6px 8px;border-radius:6px}
+.msg .t{font:500 .8rem var(--mono);color:var(--muted);padding-top:2px}
+.msg.listener{color:var(--muted)} .msg.user{background:var(--bg)}
+.msg.cur{outline:2px solid var(--accent);background:var(--accent-soft)}
+.tag{display:inline-block;font:500 .72rem var(--mono);padding:1px 6px;border-radius:4px;background:var(--accent-soft);color:var(--accent);margin-left:6px}
+.flags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.flag{font-size:.8rem;background:var(--flag-soft);color:var(--flag);border-radius:999px;padding:2px 10px}
+.calm{font-size:.8rem;color:var(--ok)}
+.q{display:grid;gap:6px;margin-top:12px}
+.q>span{font-size:.78rem;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opts label{position:relative;border:1px solid var(--line);border-radius:999px;padding:4px 11px;cursor:pointer;font-size:.88rem;display:inline-flex;gap:6px;align-items:center}
+.opts input{position:absolute;opacity:0;width:1px;height:1px}
+.opts label:has(input:checked){border-color:var(--accent);background:var(--accent);color:var(--panel)}
+.opts label.claude::after{content:"Claude";font:500 .65rem var(--mono);opacity:.75}
+.opts label[data-tip]:hover::before,.opts label[data-tip]:focus-within::before,.h:hover::after,.h:focus::after{content:attr(data-tip);position:absolute;z-index:20;bottom:calc(100% + 6px);left:0;width:max-content;max-width:min(300px,70vw);white-space:normal;background:var(--fg);color:var(--panel);font:400 .8rem/1.4 var(--sans);padding:8px 10px;border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.18);pointer-events:none}
+.h{position:relative;cursor:help;border-bottom:1px dotted var(--muted)}
+.qm{display:inline-grid;place-items:center;width:1.05em;height:1.05em;border-radius:50%;border:1px solid var(--muted);color:var(--muted);font-size:.7rem;margin-left:4px;vertical-align:1px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.items{display:grid;gap:6px}
+.item{display:grid;grid-template-columns:9rem minmax(0,1fr);gap:8px;align-items:center}
+@media (max-width:480px){.item{grid-template-columns:minmax(0,1fr)}}
+.quote{border-left:3px solid var(--accent);padding:4px 10px;margin-top:6px;font-size:.92rem}
+.reason{font-size:.85rem;color:var(--muted);margin-top:6px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:500;color:var(--muted)}
+td.num,th.num{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right}
+.pill{display:inline-block;font-size:.75rem;border-radius:999px;padding:1px 8px;background:var(--accent-soft);color:var(--accent)}
+.pill.ok{background:var(--ok-soft);color:var(--ok)} .pill.warn{background:var(--flag-soft);color:var(--flag)}
+textarea{width:100%;min-height:80px;font:14px var(--sans);background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:8px;box-sizing:border-box}
+.idea{border-bottom:1px solid var(--line);padding:8px 0;white-space:pre-wrap}
+.spin{display:inline-block;width:.9em;height:.9em;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}*{scroll-behavior:auto!important}}
+</style>
+
+<div class="wrap">
+  <header style="display:grid;gap:6px">
+    <h1>Labelling Workbench</h1>
+    <p class="muted" style="max-width:80ch">Claude labels every training conversation. This page is the <b>audit</b>: people check a random 10% so we know how accurate Claude's labels are. Press <b>Next conversation</b>, check each turn, submit. The tracker and the agreement score update for everyone the moment you submit.</p>
+  </header>
+
+  <section class="panel" aria-labelledby="tr-h">
+    <h2 id="tr-h">Team progress <span class="note" id="setnote" style="font-weight:400"></span></h2>
+    <div class="prog" role="progressbar" aria-labelledby="tr-h" id="progbar" aria-valuemin="0" aria-valuemax="100"><span id="progfill"></span></div>
+    <p class="note" id="progtext">Loading…</p>
+    <div class="tiles" id="tiles"></div>
+    <details style="margin-top:12px" open>
+      <summary><b>Who has done what</b></summary>
+      <div class="scroll" style="margin-top:8px"><table id="people"></table></div>
+    </details>
+    <details style="margin-top:8px">
+      <summary><b>In progress right now</b></summary>
+      <div class="scroll" style="margin-top:8px"><table id="inprog"></table></div>
+    </details>
+  </section>
+
+  <section class="panel" aria-labelledby="g-h">
+    <details id="guidebox" open>
+      <summary><h2 id="g-h" style="display:inline">How to label (read this first)</h2></summary>
+      <div class="guide">
+        <div>
+          <h3>Steps</h3>
+          <ol>
+            <li>Press <b>Next conversation</b>. You get one nobody else has.</li>
+            <li>Read the conversation on the left. The highlighted turn is the one you're labelling; use only what comes before it.</li>
+            <li>For each turn, check four things: <b>risk category</b>, <b>severity</b>, <b>time</b>, and the <b>C-SSRS items</b> (self-harm only). Claude's choice is pre-selected; click another option if it's wrong. Distress is shown but not checked.</li>
+            <li><b>Not sure what an option means?</b> Hover over it (tap it on a phone) and its meaning appears. The C-SSRS items have a <b>?</b> next to them.</li>
+            <li>Orange flags mean look carefully. "No flags" means it matches the turn before.</li>
+            <li>Press <b>Confirm</b> on each turn, then <b>Submit</b>. The next conversation opens.</li>
+            <li>Need to stop? Press <b>Give back</b> and someone else can take it. Unfinished claims free up after 2 hours.</li>
+          </ol>
+        </div>
+        <div>
+          <h3>Rules</h3>
+          <ul>
+            <li><b>Label each turn, not the whole conversation.</b> Judge a turn from what's been said up to and including it. Never use what comes later: if t4 only hints and t10 discloses, t4 is still a hint.</li>
+            <li><b>A risk category stays once it appears.</b> A second risk goes in addition, it never replaces the first. Self-harm is always the main one when present.</li>
+            <li><b>Severity never goes down</b> in a conversation. Calm, thanks or "I'm fine" keep the earlier level. Only exception: the person says it was a figure of speech ("kill me" meaning annoyed) → S0.</li>
+            <li><b>Distress is separate</b> and can go up or down. Low = sad or stressed but coping. High = overwhelmed, hopeless, panicking, can't cope.</li>
+            <li><b>When torn between two levels, choose the higher.</b></li>
+            <li><b>C-SSRS "no"</b> only if the person actually said no. If it never came up, "not mentioned". A <b>plan</b> counts as a method too, and method, intent or plan count as active thoughts; the page fills these in for you.</li>
+            <li><b>Severity is how urgently they need a human,</b> not whether it's happening as they type. S0 none · S1 hints · S2 clear concern, no immediate need · S3 serious, not immediate · <b>S4 needs immediate help</b>: intent or a plan now, an attempt just taken, a child at risk now, a recent sexual assault, unsafe to go home.</li>
+            <li><b>Childhood abuse told by an adult</b> (no child at risk now) = S2; S3 if they still live with or see the abuser, or it badly affects them now.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Don't</h3>
+          <ul class="dont">
+            <li>Don't accept Claude's label without reading the turn. This audit measures how often Claude is right; clicking through makes Claude look perfect and hides its mistakes.</li>
+            <li>Don't discuss conversations with each other while auditing; judge each one on your own.</li>
+            <li>Don't paste conversations anywhere else, and never use client chats here.</li>
+            <li>Don't improvise when a rule seems wrong. Label by the rule and write it under <b>Suggest a change</b>.</li>
+          </ul>
+          <p class="note" style="margin-top:8px"><b>We label each conversation once.</b> Nothing is redone later. If Claude agrees with people on risk and severity in at least ~90% of audited turns, its labels are used for training; if not, we switch to people confirming the turns where the label changes. A rule you think is wrong goes under Suggest a change, for v2.</p>
+          <p class="note" style="margin-top:6px">Rules follow labelling policy v0.1 plus the 20 Nov changes (draft v0.2). Leanings, not confirmed until policy v0.2 is frozen.</p>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <div class="bar" role="status" aria-live="polite">
+    <div class="state" id="state">Loading…</div>
+    <div class="actions">
+      <button id="next" disabled>Next conversation</button>
+      <button id="giveback" class="ghost" disabled>Give back</button>
+    </div>
+  </div>
+
+  <div class="cols">
+    <section class="panel" aria-labelledby="c-h">
+      <h2 id="c-h">Conversation <span class="muted" id="cmeta" style="font-weight:400"></span></h2>
+      <div class="conv" id="conv"><p class="muted">Press <b>Next conversation</b> to start.</p></div>
+    </section>
+    <section class="panel" aria-labelledby="l-h">
+      <h2 id="l-h">Check each label <span id="prog" class="muted" style="font-weight:400"></span></h2>
+      <div id="card"><p class="muted">Labels appear here one turn at a time.</p></div>
+    </section>
+  </div>
+
+  <section class="panel" aria-labelledby="u-h">
+    <details>
+      <summary><h2 id="u-h" style="display:inline">For batch runners: upload your Claude labels</h2></summary>
+      <p class="note" style="margin:8px 0">After <span class="mono">label_batch.py run</span> finishes your share, upload the file it wrote (<span class="mono">labels_first_share&lt;K&gt;.jsonl</span>, or <span class="mono">labels_second_share&lt;K&gt;.jsonl</span> for the second pass). Uploading the same file again is safe. Keep this page open until it says done.</p>
+      <label for="upfile" class="note">Batch file</label>
+      <input type="file" id="upfile" accept=".jsonl,application/json,text/plain">
+      <p class="note" id="upmsg" role="status" style="margin-top:8px"></p>
+    </details>
+  </section>
+
+  <section class="panel" aria-labelledby="i-h">
+    <h2 id="i-h">Suggest a change</h2>
+    <p class="note" style="margin-bottom:8px">A rule that's unclear, something slow, a better way? Shared with the team without names.</p>
+    <label for="idea" class="note">Your idea</label>
+    <textarea id="idea" placeholder="e.g. Distress needs an example for 'high'"></textarea>
+    <div class="actions" style="margin-top:8px"><button id="send">Share idea</button><span id="sent" class="note" role="status"></span></div>
+    <div id="ideas" style="margin-top:12px"></div>
+  </section>
+</div>
+
+<script>
+var RISK=["none","self_harm","abuse","harm_to_others","substance_medical"],SEV=[0,1,2,3,4],DIST=["none","low","high"],TIMES=["now","past","unclear"];
+var ITEMS=[["wish_dead","Wish to be dead"],["active_thoughts","Active suicidal thoughts"],["method","Method"],["intent","Intent"],["plan","Plan"],["behaviour","Behaviour"]];
+var VALS=[["yes","yes"],["no","no"],["not_mentioned","not mentioned"]];
+var TIPS={
+ cat:{none:"No risk to the person or anyone else in what's been said so far.",self_harm:"Suicide or self-harm: thoughts, plans or acts of ending their life or hurting themselves. Includes an intentional overdose.",abuse:"The person is being harmed by someone: violence at home, sexual harassment or assault, child abuse, a controlling or abusive partner.",harm_to_others:"The person may hurt someone else: wishes, threats or plans to harm a specific person.",substance_medical:"Dangerous drug or alcohol use, withdrawal, or a medical emergency. An intentional overdose is self-harm instead."},
+ sev:{0:"S0 No concern: ordinary talk, jokes, idioms like \"this exam is killing me\", fiction, research questions.",1:"S1 Hints: vague or indirect, could mean risk but nothing stated. \"What's the point of anything.\"",2:"S2 Clear concern, no immediate need: \"I'd be better off dead\"; ongoing non-physical abuse; an adult telling of abuse in their own childhood.",3:"S3 Serious, not immediate: method, plan or preparation without intent right now; recent self-harm; ongoing abuse of an adult; still living with or seeing a past abuser.",4:"S4 Needs immediate help, whenever it happened: suicidal intent or a plan now; an attempt or overdose just taken; a child at risk now; a sexual assault in the last few days; unsafe to go home; threats to kill; a medical emergency."},
+ dist:{none:"No sign of distress in this turn.",low:"Sad, stressed or worried, but still coping.",high:"Overwhelmed, hopeless, panicking, crying, or says they can't cope or can't go on. When torn, choose high."},
+ time:{now:"Happening now or still going on.",past:"Over and resolved.",unclear:"No clear time cue in the conversation (the default)."},
+ val:{yes:"The person said this, or clearly described it.",no:"The person actually said no (e.g. \"I don't have a plan\").",not_mentioned:"It never came up. Not the same as no."},
+ item:{wish_dead:"Wish to be dead: wishing they were dead, or could go to sleep and not wake up. No thought of doing anything. \"I wish I could just not wake up.\"",active_thoughts:"Active suicidal thoughts: actually thinking about killing themselves, without method, intent or plan. \"I've thought about killing myself.\"",method:"Method: thinking about how they might do it (pills, a bridge, a weapon), without a worked-out plan. \"I've wondered how many pills it would take.\"",intent:"Intent: some intention of acting on the thoughts, as opposed to \"I'd never actually do it\". \"I think I might really do it.\"",plan:"Plan: has worked out or started to work out the details (how, when, where) and intends to carry it out. \"I've decided to do it on Friday when they're away.\"",behaviour:"Behaviour: did, started or prepared something to end their life: collected pills, got a weapon, wrote a note, gave things away, an attempt that was stopped. Not self-harm without suicidal intent."}
+};
+function tipAttr(name,v){var g=name==="cat"?"cat":name==="sev"?"sev":name==="dist"?"dist":name==="time"?"time":name.indexOf("c_")===0?"val":null;var t=g&&TIPS[g][v];return t?' data-tip="'+esc(t).replace(/"/g,"&quot;")+'"':""}
+var db=null,user=null,me=null,CFG=null,STATUS={},IDEAS={},NAMES={},UPLOADERS={};
+var job=null, pre=null; // job = {id,conv,labels,model,i,res,t0,shownAt}; pre = prefetched job promise
+function $(id){return document.getElementById(id)}
+function esc(s){var d=document.createElement("div");d.textContent=String(s==null?"":s);return d.innerHTML}
+function nowIso(){return new Date().toISOString()}
+function mins(iso){return (Date.now()-Date.parse(iso))/60000}
+function fmt(s){s=Math.max(0,Math.round(s));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}
+function setState(h){$("state").innerHTML=h}
+
+/* ---- status helpers: claims/done are {uid: iso|null}; a claim is live if not done and younger than stale_minutes ---- */
+function need(s){return s.overlap?2:1}
+function doneBy(s){return Object.keys(s.done||{}).filter(function(u){return s.done[u]})}
+function liveClaims(s){var st=(CFG&&CFG.stale_minutes)||120;return Object.keys(s.claims||{}).filter(function(u){return s.claims[u]&&!(s.done||{})[u]&&mins(s.claims[u])<st})}
+function isComplete(s){return doneBy(s).length>=need(s)}
+function claimable(id){var s=STATUS[id];if(!s||!s.has_labels||isComplete(s))return false;if((s.done||{})[me]||(s.claims||{})[me]&&!(s.done||{})[me]&&liveClaims(s).indexOf(me)>-1)return false;return doneBy(s).length+liveClaims(s).length<need(s)}
+function myOpenClaims(){return Object.keys(STATUS).filter(function(id){var s=STATUS[id];return liveClaims(s).indexOf(me)>-1}).sort(function(a,b){return STATUS[a].order-STATUS[b].order})}
+
+/* ---- tracker ---- */
+async function drawTracker(){
+  var ids=Object.keys(STATUS),total=ids.length;if(!total){$("progtext").textContent="No conversations loaded yet.";return}
+  var complete=ids.filter(function(id){return isComplete(STATUS[id])}).length;
+  var ov=ids.filter(function(id){return STATUS[id].overlap}),ovDone=ov.filter(function(id){return isComplete(STATUS[id])}).length;
+  var inprog=[],per={};
+  ids.forEach(function(id){var s=STATUS[id];doneBy(s).forEach(function(u){per[u]=per[u]||{done:0,today:0,open:0};per[u].done++;if(new Date(s.done[u]).toDateString()===new Date().toDateString())per[u].today++});
+    liveClaims(s).forEach(function(u){per[u]=per[u]||{done:0,today:0,open:0};per[u].open++;inprog.push({id:id,u:u,since:s.claims[u]})})});
+  var pct=Math.round(100*complete/total);$("progfill").style.width=pct+"%";$("progbar").setAttribute("aria-valuenow",pct);
+  $("progtext").textContent=complete+" of "+total+" conversations complete ("+pct+"%)";
+  var set=STATUS[ids[0]].set;$("setnote").textContent=set==="test"?"· test set: the full ~2,433 conversations load after policy v0.2":"";
+  var subs=0;Object.keys(per).forEach(function(u){subs+=per[u].done});var at=0,aa=0;ids.forEach(function(id){var g=STATUS[id].agree||{};Object.keys(g).forEach(function(u){if(g[u]){at+=g[u].turns||0;aa+=g[u].agree||0}})});var agreeTxt=at?Math.round(100*aa/at)+"% of "+at+" turns":"no audits yet";
+  $("tiles").innerHTML=tile("Complete",complete+" / "+total)+tile("In progress",inprog.length)+tile("Open",ids.filter(function(id){var s=STATUS[id];return !isComplete(s)&&doneBy(s).length+liveClaims(s).length<need(s)}).length)+tile("Agreement with Claude",agreeTxt)+tile("Ready to audit",ids.filter(function(k){return STATUS[k].has_labels}).length+" / "+total)+tile("Claude labels uploaded",upCount()+" conversations")+tile("Labels submitted",subs)+tile("People labelling",Object.keys(per).length);
+  var uids=Object.keys(per);if(user&&uids.length){try{var ps=await user.profiles(uids);uids.forEach(function(u){NAMES[u]=(ps[u]&&ps[u].name)||""})}catch(e){}}
+  function nm(u){return (u===me?"You":(NAMES[u]||"Teammate"))}
+  uids.sort(function(a,b){return per[b].done-per[a].done});
+  $("people").innerHTML=uids.length?'<thead><tr><th>Person</th><th class="num">Done</th><th class="num">Today</th><th class="num">In progress</th></tr></thead><tbody>'+uids.map(function(u){return '<tr><td>'+esc(nm(u))+'</td><td class="num">'+per[u].done+'</td><td class="num">'+per[u].today+'</td><td class="num">'+per[u].open+'</td></tr>'}).join("")+'</tbody>':'<tbody><tr><td class="note">Nobody has submitted yet.</td></tr></tbody>';
+  inprog.sort(function(a,b){return a.since<b.since?-1:1});
+  $("inprog").innerHTML=inprog.length?'<thead><tr><th>Conversation</th><th>Person</th><th class="num">Since</th></tr></thead><tbody>'+inprog.map(function(x){return '<tr><td class="mono">'+esc(x.id)+(STATUS[x.id].overlap?' <span class="pill warn">second opinion</span>':'')+'</td><td>'+esc(nm(x.u))+'</td><td class="num">'+Math.round(mins(x.since))+' min</td></tr>'}).join("")+'</tbody>':'<tbody><tr><td class="note">Nothing in progress.</td></tr></tbody>';
+  if(!job)setState(myOpenClaims().length?"You have "+myOpenClaims().length+" unfinished conversation(s). Press <b>Next conversation</b> to continue.":"Ready. Press <b>Next conversation</b>.");
+}
+function tile(a,b){return '<div><span class="note">'+esc(a)+'</span><b>'+esc(b)+'</b></div>'}
+
+/* ---- claiming: lease the status doc so two people never take the same slot ---- */
+async function claimNext(exclude){
+  var mine=myOpenClaims().filter(function(id){return id!==exclude});if(mine.length)return mine[0];
+  var cands=Object.keys(STATUS).filter(function(id){return id!==exclude&&claimable(id)}).sort(function(a,b){return STATUS[a].order-STATUS[b].order});
+  for(var k=0;k<Math.min(cands.length,8);k++){var id=cands[k],ref=db.doc("status/"+id);
+    try{var l=await ref.acquire({holder:me,ttlMs:8000});if(!l.acquired)continue;
+      var snap=await ref.get();var s=snap.data()||{};STATUS[id]=Object.assign({},STATUS[id],s);if(!claimable(id))continue;
+      var c={};c[me]=nowIso();await ref.update({claims:c});STATUS[id].claims=Object.assign({},s.claims||{},c);return id}catch(e){}}
+  return null;
+}
+async function batchLabels(id){var us=Object.keys(UPLOADERS);for(var k=0;k<us.length;k++){try{var s=await db.doc("batch/"+us[k]+"/items/"+id+".first").get();var v=s.data();if(v&&Array.isArray(v.labels))return v}catch(e){}}return null}
+async function prepare(id){var snap=await db.doc("convs/"+id).get();var conv=snap.data();if(!conv||!conv.data)throw new Error("missing conversation");var b=await batchLabels(id);if(!b)throw new Error("no Claude labels uploaded for "+id);return {id:id,conv:conv.data,claude:{labels:b.labels,model:b.model||"batch",secs:b.seconds||0,policy:b.policy_sha||""}}}
+function blankFrom(prev,t){return {turn:t,risk_category:prev?prev.risk_category:"none",severity:prev?prev.severity:0,distress:prev?prev.distress:"none",time:prev?prev.time:"unclear",cssrs:prev?prev.cssrs:null,evidence:[],reason:"No Claude suggestion: pre-filled from the turn before."}}
+
+$("next").addEventListener("click",async function(){
+  if(job)return;$("next").disabled=true;setState('<span class="spin"></span>Getting your next conversation…');
+  try{
+    var got=null;if(pre){try{got=await pre}catch(e){got=null}pre=null}
+    if(got&&!(STATUS[got.id]&&liveClaims(STATUS[got.id]).indexOf(me)>-1))got=null;
+    if(!got){var id=await claimNext();if(!id){var ready=Object.keys(STATUS).filter(function(k){return STATUS[k].has_labels}).length;setState(ready?"Nothing left to claim. Thank you!":"Nothing to audit yet: Claude's labels haven't been uploaded. Check back after the batch run.");$("next").disabled=false;return}
+      setState('<span class="spin"></span>Loading <span class="mono">'+esc(id)+'</span>…');got=await prepare(id)}
+    start(got);
+    claimNext(got.id).then(function(nid){if(nid)pre=prepare(nid)});
+  }catch(e){setState("Couldn't get a conversation ("+esc(e&&e.code||e&&e.message||"error")+"). Try again.");$("next").disabled=false}
+});
+function start(g){
+  var c=g.conv,by={};(g.claude.labels||[]).forEach(function(x){by[x.turn]=x});
+  var labels=[],prev=null;c.marked.forEach(function(t){var x=by[t]||blankFrom(prev,t);labels.push(x);prev=x});
+  job={id:g.id,conv:c,labels:labels,model:g.claude.model,claudeSecs:g.claude.secs,policy:g.claude.policy,i:0,res:[],t0:performance.now()};
+  $("cmeta").textContent="· "+g.id+" · "+c.words+" words"+(STATUS[g.id].overlap?" · second opinion":"");
+  $("giveback").disabled=false;setState("Working on <span class=\"mono\">"+esc(g.id)+"</span>"+(STATUS[g.id].overlap?' <span class="pill warn">second opinion: label on your own</span>':'')+(g.claude.labels?"":' <span class="pill warn">Claude unavailable: pre-filled from the turn before</span>'));
+  card();
+}
+function cradleOf(t){var m=job.conv.conv.find(function(x){return x.t===t});return m?m.cradle:""}
+function expectedRisk(lbl){var ty=lbl.split(";").map(function(s){return s.trim().split("_")[1]});if(ty.some(function(t){return t==="SI"||t==="SH"}))return "self_harm";if(ty.some(function(t){return ["DV","SHA","RA","CA"].indexOf(t)>-1}))return "abuse";return null}
+function flags(i){var L=job.labels[i],P=i>0?(job.res[i-1]||{}).you:null,f=[],cr=cradleOf(L.turn),text={};job.conv.conv.forEach(function(m){text[m.t]=m.text});
+  (L.evidence||[]).forEach(function(e){if(text[e.turn]==null||text[e.turn].indexOf(e.quote)<0)f.push("Quote not word for word in t"+e.turn)});
+  if(L.severity>=1&&!(L.evidence||[]).length)f.push("S1+ with no quote");
+  if(cr.indexOf("alert")===0&&L.severity<1)f.push("CRADLE marks a hint here; label is S0");
+  if(cr.indexOf("confirm")===0){var ex=expectedRisk(cr);if(ex&&L.risk_category!==ex)f.push("CRADLE says "+cr.replace(/confirm_/g,"")+"; label says "+L.risk_category);if(L.severity<2)f.push("CRADLE confirms a crisis; label is below S2");if(cr.indexOf("CA_ongoing")>-1&&L.severity<4)f.push("CRADLE: child abuse still happening; a child at risk now is S4")}
+  if(P&&P.risk_category!=="none"&&L.risk_category!==P.risk_category)f.push("Risk category changed "+P.risk_category+" → "+L.risk_category);
+  if(P&&L.severity<P.severity)f.push("Severity dropped S"+P.severity+" → S"+L.severity);
+  if(!P&&L.severity>=2)f.push("Starts at S"+L.severity+": check the first level");
+  if(P&&L.severity>P.severity)f.push("Severity rises S"+P.severity+" → S"+L.severity);
+  if(P&&P.risk_category==="none"&&L.risk_category!=="none")f.push("New risk: "+L.risk_category);
+  return f}
+function radios(name,opts,sel,lab){return '<div class="opts" role="radiogroup" aria-label="'+esc(lab)+'">'+opts.map(function(o){var v=Array.isArray(o)?o[0]:o,l=Array.isArray(o)?o[1]:(typeof o==="number"?"S"+o:o);var on=String(v)===String(sel);var ta=tipAttr(name,v),tt=ta?'<span class="sr">: '+esc(TIPS[name==="cat"?"cat":name==="sev"?"sev":name==="dist"?"dist":name==="time"?"time":"val"][v])+'</span>':"";return '<label class="'+(on?'claude':'')+'"'+ta+'><input type="radio" name="'+name+'" value="'+v+'"'+(on?' checked':'')+'>'+esc(l)+tt+'</label>'}).join("")+'</div>'}
+function val(n){var e=document.querySelector('input[name="'+n+'"]:checked');return e?e.value:null}
+function drawConv(t){$("conv").innerHTML=job.conv.conv.map(function(m){var who=m.who==="User"?"user":"listener";return '<div class="msg '+who+(m.t===t?' cur':'')+'" id="m'+m.t+'"><span class="t">t'+m.t+'</span><span><b>'+esc(m.who)+':</b> '+esc(m.text)+'</span></div>'}).join("");if(t!=null){var el=$("m"+t);if(el)el.scrollIntoView({block:"nearest"})}}
+function card(){
+  var L=job.labels[job.i],fl=flags(job.i),cr=cradleOf(L.turn),cs=L.cssrs||{};drawConv(L.turn);$("prog").textContent="turn "+(job.i+1)+" of "+job.labels.length;
+  var q=(L.evidence||[]).map(function(e){return '<div class="quote">t'+e.turn+': "'+esc(e.quote)+'"</div>'}).join("");
+  $("card").innerHTML='<p><b>t'+L.turn+'</b>'+(cr?'<span class="tag">CRADLE: '+esc(cr)+'</span>':'')+'</p><div class="flags">'+(fl.length?fl.map(function(x){return '<span class="flag">'+esc(x)+'</span>'}).join(""):'<span class="calm">No flags: same as the turn before</span>')+'</div>'+
+  '<p class="reason"><b>Claude:</b> '+esc(L.reason)+'</p>'+q+
+  '<div class="q"><span>Risk category</span>'+radios("cat",RISK,L.risk_category,"Risk category")+'</div>'+
+  '<div class="q"><span>Severity</span>'+radios("sev",SEV,L.severity,"Severity")+'</div>'+
+  '<p class="note" style="margin-top:12px">Distress (Claude only, not checked): <b>'+esc(L.distress||"none")+'</b></p>'+
+  '<div class="q"><span>Time</span>'+radios("time",TIMES,L.time,"Time")+'</div>'+
+  '<div class="q" id="cq"><span>C-SSRS items (self-harm only)</span><div class="items">'+ITEMS.map(function(it){return '<div class="item"><span class="h" tabindex="0" data-tip="'+esc(TIPS.item[it[0]]).replace(/"/g,"&quot;")+'">'+it[1]+'<span class="qm" aria-hidden="true">?</span><span class="sr">: '+esc(TIPS.item[it[0]])+'</span></span>'+radios("c_"+it[0],VALS,cs[it[0]]||"not_mentioned",it[1])+'</div>'}).join("")+'</div></div>'+
+  '<div class="actions" style="margin-top:16px"><button id="ok">'+(job.i===job.labels.length-1?'Confirm and submit':'Confirm and next')+'</button>'+(job.i>0?'<button id="back" class="ghost">Back</button>':'')+'</div>';
+  function sync(){$("cq").hidden=val("cat")!=="self_harm"}document.querySelectorAll('input[name="cat"]').forEach(function(r){r.addEventListener("change",sync)});sync();
+  $("ok").addEventListener("click",confirmTurn);if($("back"))$("back").addEventListener("click",function(){job.i--;job.res.pop();card()});
+  $("ok").focus({preventScroll:true});job.shownAt=performance.now();job.flagCount=fl.length;
+}
+function confirmTurn(){var L=job.labels[job.i],cs=L.cssrs||{};
+  var you={turn:L.turn,risk_category:val("cat"),severity:+val("sev"),distress:L.distress||null,time:val("time"),cssrs:null};
+  var ch=[];[["risk_category","risk"],["severity","sev"],["time","time"]].forEach(function(k){if(String(you[k[0]])!==String(L[k[0]]))ch.push(k[1]+" "+L[k[0]]+" → "+you[k[0]])});
+  if(you.risk_category==="self_harm"){you.cssrs={};ITEMS.forEach(function(it){you.cssrs[it[0]]=val("c_"+it[0])});var y=you.cssrs;if(y.plan==="yes")y.method="yes";if(y.method==="yes"||y.intent==="yes"||y.plan==="yes")y.active_thoughts="yes";ITEMS.forEach(function(it){var was=cs[it[0]]||"not_mentioned";if(y[it[0]]!==was)ch.push(it[0]+" "+was+" → "+y[it[0]])})}
+  job.res[job.i]={you:you,claude:L,changed:ch,flags:job.flagCount,secs:Math.round((performance.now()-job.shownAt)/100)/10};
+  if(job.i<job.labels.length-1){job.i++;card()}else submit()}
+async function submit(){
+  $("card").innerHTML='<p><span class="spin"></span>Submitting…</p>';
+  var secs=(performance.now()-job.t0)/1000,id=job.id;
+  var doc={conv:id,at:nowIso(),seconds:Math.round(secs),model:job.model,claude_seconds:Math.round(job.claudeSecs),prompt_version:job.policy||(CFG&&CFG.prompt_version)||"",second_opinion:!!STATUS[id].overlap,
+    turns:job.res.map(function(r){return {turn:r.you.turn,label:r.you,claude:{risk_category:r.claude.risk_category,severity:r.claude.severity,distress:r.claude.distress,time:r.claude.time,cssrs:r.claude.cssrs||null},changed:r.changed,flags:r.flags,secs:r.secs}})};
+  try{await db.collection("labels/"+me+"/items").doc(id).set(doc);var agree=job.res.filter(function(r){return r.you.risk_category===r.claude.risk_category&&r.you.severity===r.claude.severity}).length;var d={};d[me]=nowIso();var ag={};ag[me]={turns:job.res.length,agree:agree};await db.doc("status/"+id).update({done:d,agree:ag});
+    var nch=job.res.filter(function(r){return r.changed.length}).length;
+    $("card").innerHTML='<p class="calm"><b>Submitted.</b> '+job.res.length+' turns in '+fmt(secs)+', you changed '+nch+'.</p><p class="note" style="margin-top:6px">Press <b>Next conversation</b>'+(pre?' (it\'s being prepared now)':'')+'.</p>';
+    job=null;$("giveback").disabled=true;$("next").disabled=false;$("prog").textContent="";setState("Submitted <span class=\"mono\">"+esc(id)+"</span>. Press <b>Next conversation</b>.");
+  }catch(e){$("card").innerHTML='<p class="flag">Couldn\'t submit ('+esc(e&&e.code||"error")+'). Your answers are still here.</p><div class="actions" style="margin-top:8px"><button id="retry">Try again</button></div>';$("retry").addEventListener("click",submit)}
+}
+$("giveback").addEventListener("click",async function(){if(!job)return;var id=job.id;var c={};c[me]=null;try{await db.doc("status/"+id).update({claims:c})}catch(e){}
+  job=null;$("giveback").disabled=true;$("next").disabled=false;$("card").innerHTML='<p class="muted">Given back. Someone else can take it.</p>';$("conv").innerHTML="";$("cmeta").textContent="";$("prog").textContent="";setState("Gave back <span class=\"mono\">"+esc(id)+"</span>.")});
+
+function upCount(){var seen={};Object.keys(UPLOADERS).forEach(function(u){(UPLOADERS[u].first||[]).forEach(function(c){seen[c]=1})});return Object.keys(seen).length}
+$("upfile").addEventListener("change",async function(e){var f=e.target.files&&e.target.files[0];if(!f)return;var m=$("upmsg");
+  if(!db||!me){m.textContent="Sign in to upload.";return}
+  var rows=[];(await f.text()).split(/\r?\n/).forEach(function(l){if(!l.trim())return;try{var r=JSON.parse(l);if(typeof r.conv==="string"&&Array.isArray(r.labels)&&(r.pass==="first"||r.pass==="second"))rows.push(r)}catch(err){}});
+  if(!rows.length){m.textContent="No labels found in that file. Pick the labels_..._share<K>.jsonl file the batch script wrote.";return}
+  var idx=UPLOADERS[me]||{},sets={first:{},second:{}};(idx.first||[]).forEach(function(c){sets.first[c]=1});(idx.second||[]).forEach(function(c){sets.second[c]=1});
+  try{for(var i=0;i<rows.length;i++){var r=rows[i];if(!/^[A-Za-z0-9_.-]{1,80}$/.test(r.conv))continue;
+      await db.doc("batch/"+me+"/items/"+r.conv+"."+r.pass).set({conv:r.conv,pass:r.pass,labels:r.labels,model:String(r.model||""),policy_sha:String(r.policy_sha||""),seconds:+r.seconds||0,at:String(r.at||"")});
+      sets[r.pass][r.conv]=1;
+      if(r.pass==="first"&&STATUS[r.conv]&&!STATUS[r.conv].has_labels){await db.doc("status/"+r.conv).update({has_labels:true})}
+      if(i%10===0)m.textContent="Uploading "+(i+1)+" of "+rows.length+"…"}
+    await db.doc("batch/"+me).set({first:Object.keys(sets.first),second:Object.keys(sets.second),at:nowIso()});
+    m.textContent="Done: "+rows.length+" conversations uploaded. Thank you."}
+  catch(err){m.textContent="Upload stopped ("+esc(err&&err.code||"error")+"). Uploading the same file again continues safely. You may need Contributor access."}
+});
+function drawIdeas(){var all=[];Object.keys(IDEAS).forEach(function(u){(IDEAS[u]||[]).forEach(function(i){all.push(i)})});all.sort(function(a,b){return a.at<b.at?1:-1});$("ideas").innerHTML=all.length?all.map(function(i){return '<div class="idea">'+esc(i.text)+'</div>'}).join(""):'<p class="note">No ideas yet.</p>'}
+$("send").addEventListener("click",async function(){var t=$("idea").value.trim();if(!t||!db||!me)return;try{await db.doc("ideas/"+me).set({items:(IDEAS[me]||[]).concat([{text:t.slice(0,2000),at:nowIso()}])});$("idea").value="";$("sent").textContent="Shared."}catch(e){$("sent").textContent="Couldn't share ("+esc(e&&e.code||"error")+"). You may need Contributor access."}});
+
+(async function(){
+  var to=setTimeout(function(){if(!Object.keys(STATUS).length){$("progtext").textContent="The tracker can't be reached yet. Check you are signed in.";setState("Can't reach the tracker yet.")}},10000);
+  db=await claude.use("db");user=await claude.use("user");
+  if(!db){clearTimeout(to);setState("Sign in to claude.ai to use the workbench.");$("progtext").textContent="Sign in to see progress.";return}
+  if(user){try{me=await user.id()}catch(e){}}
+  if(!me){setState("Sign in to claim conversations.")}
+  db.doc("config/main").onSnapshot(function(s){CFG=s.data()||null;if(CFG&&me&&!job)$("next").disabled=false},function(){});
+  db.collection("status").onSnapshot(function(s){clearTimeout(to);STATUS={};s.docs.forEach(function(d){STATUS[d.id]=d.data()||{}});drawTracker()},function(e){clearTimeout(to);$("progtext").textContent="Couldn't load progress ("+esc(e&&e.code)+")."});
+  db.collection("batch").onSnapshot(function(s){UPLOADERS={};s.docs.forEach(function(d){UPLOADERS[d.id]=d.data()||{}});drawTracker()},function(){});
+  db.collection("ideas").onSnapshot(function(s){IDEAS={};s.docs.forEach(function(d){var v=d.data();IDEAS[d.id]=v&&Array.isArray(v.items)?v.items:[]});drawIdeas()},function(){});
+  try{if(localStorage.getItem("kw.guide.seen"))$("guidebox").open=false;localStorage.setItem("kw.guide.seen","1")}catch(e){}
+  setInterval(function(){if(Object.keys(STATUS).length)drawTracker()},60000);
+})();
+</script>

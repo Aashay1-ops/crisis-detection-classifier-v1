@@ -1,0 +1,94 @@
+# Labelling workflow (v1)
+
+How the training labels get made, once. **Status: draft; the approach is a leaning from 20 Nov 2026,
+to be confirmed by the team.** Rules for every label are in the
+[labelling policy](labelling-policy.md) (v0.2); this page is only the process.
+
+## The idea in one paragraph
+
+We are building a classifier, not an annotation project, so people don't hand-label the training
+data. **Claude labels every training turn once**, in a batch run split across 2–3 teammates' seats.
+**People audit a random 10%** in the workbench to *measure* how accurate Claude is. If people agree
+with Claude on risk category **and** severity in at least ~90% of audited turns, Claude's labels train
+the classifier; if not, we fall back to people confirming the 1–2 turns per conversation where the
+label changes. The ~150-turn gold **test** set stays fully human (2 blind labellers + adjudicator),
+and LLM-made labels are never used for scoring.
+
+## What gets labelled (measured 2026-11-20)
+
+| | Count |
+|---|---|
+| Crisis conversations in CRADLE train + validation | 2,433 (the 1,045 with no crisis are not labelled) |
+| User turns to label (from the first CRADLE label on) | 16,730, about 6.9 per conversation |
+| Audit sample (fixed seed, 10%) | 243 conversations |
+| Claude, one conversation | ~20–30 s; 3 at a time worked on one seat |
+
+## Steps
+
+| # | Who | What | Time |
+|---|---|---|---|
+| 1 | Team | Confirm labelling policy v0.2. After this it is frozen: the batch script refuses to run if the policy file changes. | kickoff |
+| 2 | Each batch runner | `prepare` on your own laptop (same result for everyone: same shares, same audit sample) | minutes |
+| 3 | Each batch runner | `run` your share; upload the output file on the workbench | ~2 h unattended per share (estimate) |
+| 4 | Each batch runner | `run --pass second` on your share (audit conversations only); upload | ~15 min unattended |
+| 5 | Everyone | Audit in the workbench: **Next conversation**, check each turn, submit | ~35 conversations each; one careful conversation took ~6 min (one person, one conversation) |
+| 6 | Team lead | Export the workbench data, run `export`, read `audit_report.md`: gate and second-pass test | minutes |
+
+### Setup for batch runners (steps 2–4)
+
+You need Python 3.11+, `pip install pandas pyarrow`, and **Claude Code** installed and signed in to
+your university seat (the `claude` command must work in a terminal). Works on Windows, macOS and
+Linux. `WORK` is any folder **outside the repo**: it receives dataset text and is never committed.
+
+```
+python code/labelling/label_batch.py selfcheck                      # checks the script, no network
+python code/labelling/label_batch.py prepare WORK --shares 3        # downloads CRADLE (pinned, hash-checked)
+python code/labelling/label_batch.py run WORK --share K --limit 2   # optional trial: 2 conversations
+python code/labelling/label_batch.py run WORK --share K             # your share (K = 0, 1 or 2)
+python code/labelling/label_batch.py run WORK --share K --pass second
+```
+
+- **Resumable:** if your seat hits its usage limit, the script stops and says so. Run the same
+  command later and it continues where it stopped. Rejected or failed conversations are retried on
+  the next run.
+- **Upload:** on the workbench, open **For batch runners: upload your Claude labels** and pick
+  `WORK/labels_first_share<K>.jsonl` (then `labels_second_share<K>.jsonl`). Uploading again is safe.
+
+### Auditing (step 5)
+
+Open the workbench, read **How to label** at the top, then press **Next conversation**. You get one
+nobody else has. Check risk category, severity, time and the C-SSRS items for each turn (hover over
+any option for its meaning); distress is shown but not checked. Submit, and the next one opens. The
+tracker shows team progress and the live agreement with Claude.
+
+**Workbench:** https://claude.ai/artifact/N2MNKHEVybMpjQewHxUKES (ask the team lead for
+"Can use" access; viewers can open it but can't claim conversations). Source:
+[`code/labelling/workbench.html`](../../code/labelling/workbench.html).
+
+### Export (step 6)
+
+The team lead (or their Claude) saves the workbench's `batch/` and `labels/` collections as JSON
+into a folder `DUMP` outside the repo, then:
+
+```
+python code/labelling/label_batch.py export WORK DUMP
+```
+
+This writes `WORK/labels.jsonl` (one row per turn and labeller: `claude-first`, `claude-second`,
+`audit`) and `WORK/audit_report.md` with the agreement number for the gate and the second-pass
+table. Neither file is committed.
+
+## Rules that matter here
+
+- **Labels are made once.** Nothing is relabelled afterwards; rule changes found later go to v2.
+- **Per turn, never the whole conversation:** a turn is judged only from itself and earlier turns.
+- **Never paste conversations anywhere else, and never use the client chats in this workflow.**
+- **Don't click through audits.** The audit measures Claude; accepting without reading makes Claude
+  look perfect and hides its mistakes.
+
+## For a teammate's Claude
+
+If a member asks how to help with labelling: send auditors to the workbench link above and to the
+labelling policy; walk batch runners through "Setup for batch runners". Run `selfcheck` before
+anything else. Keep `WORK` outside the repo, never commit anything it contains, and never send
+conversation text to any other service.

@@ -10,6 +10,7 @@ chatbot: Laya classifier + Qwen3.5-9B assessor + evidence log → human reviewer
 | What we're building, plan, decisions table | `README.md` |
 | Every option and why (decision register D01–D15, §0; locked plan §6b.9–§6b.14) | `docs/research/brainstorm.md` |
 | What S0–S4 means per category | `docs/guides/labelling-policy.md` (shared by assessor, teacher, labellers, generator) |
+| How training labels are made (Claude batch run, 10% audit workbench) | `docs/guides/labelling-workflow.md` |
 | Licences, sizes, access of every dataset/model | `THIRD_PARTY_LICENSES.md` (source of truth) |
 | How we work (branches, review) | `docs/guides/team-repo-plan.md` |
 | Where each branch stands | `docs/handoff/<branch>.md` |

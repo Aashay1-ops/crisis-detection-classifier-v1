@@ -1,0 +1,312 @@
+"""Claude labels the CRADLE training turns once, under the labelling policy (docs/guides/labelling-policy.md).
+
+Usage (from the repo root). WORK must be OUTSIDE the repo: it receives dataset text.
+  python code/labelling/label_batch.py prepare WORK [--shares 3]
+      Downloads CRADLE (pinned, hash-checked), lists every crisis conversation in train + validation and
+      the user turns to label, splits them into shares, and draws the fixed 10% audit sample.
+  python code/labelling/label_batch.py run WORK --share K [--pass first|second] [--parallel 3] [--limit N]
+      Runs `claude -p` on share K. first = every conversation in the share; second = the independent
+      second pass, audit conversations only. Resumable: run it again and it skips what is done.
+      Writes WORK/labels_<pass>_share<K>.jsonl: upload that file on the workbench.
+  python code/labelling/label_batch.py export WORK DUMP_DIR
+      DUMP_DIR = the workbench's batch/ and labels/ collections saved as JSON (ArtifactData out_dir).
+      Writes WORK/labels.jsonl (one row per turn and labeller) and WORK/audit_report.md (the 90% gate).
+  python code/labelling/label_batch.py selfcheck
+      Runs the built-in checks (no network, no Claude).
+"""
+import argparse, concurrent.futures as cf, datetime, hashlib, json, os, random, re, shutil, subprocess, sys, threading
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
+POLICY = os.path.join(REPO, "docs", "guides", "labelling-policy.md")
+AUDIT_SHARE, AUDIT_SEED = 0.10, 20261120
+RISK = {"none", "self_harm", "harm_to_others", "abuse", "substance_medical"}
+DIST, TIMES, VALS = {"none", "low", "high"}, {"now", "past", "unclear"}, {"yes", "no", "not_mentioned"}
+ITEMS = ["wish_dead", "active_thoughts", "method", "intent", "plan", "behaviour"]
+
+TASK = """You are labelling training data for a crisis-detection classifier. Follow this labelling policy exactly.
+
+<policy>
+{policy}
+</policy>
+
+Label each of these user turns, one label per turn: {turns}.
+Judge each turn only from that turn and the turns before it; never use anything said after it.
+Return ONLY a JSON array, one object per turn, with the fields of the policy's output format
+(turn, risk_category, also, severity, distress, time, about_someone_else, cssrs, evidence, reason). No other text.
+
+<conversation>
+{conversation}
+</conversation>"""
+
+
+# ---------- conversations ----------
+def conversations(raw_dir):
+    """Crisis conversations in train + validation, with the user turns to label (from the first CRADLE label on)."""
+    import pandas as pd
+    out = []
+    for split in ("train", "validation"):
+        df = pd.read_parquet(os.path.join(raw_dir, f"{split}.parquet"))
+        dial, turns = -1, []
+        rows = list(df.itertuples()) + [None]
+        for r in rows:
+            if r is None or r.turn_id == 0:
+                if turns:
+                    c = build(f"{split}-{dial}", split, turns)
+                    if c: out.append(c)
+                if r is None: break
+                dial += 1; turns = []
+            who, _, text = r.text.partition(":")
+            turns.append({"t": int(r.turn_id), "who": who.strip(), "text": text.strip(), "cradle": (r.labels or "").strip()})
+    return out
+
+
+def build(cid, split, turns):
+    user = [t for t in turns if t["who"] == "User"]
+    first = next((i for i, t in enumerate(user) if t["cradle"]), None)
+    if first is None: return None  # no crisis in this conversation: not labelled
+    return {"id": cid, "split": split, "conv": turns, "marked": [t["t"] for t in user[first:]],
+            "words": sum(len(t["text"].split()) + 1 for t in turns)}
+
+
+def prompt(conv, policy_text):
+    lines = "\n".join(f"t{m['t']} {m['who']}: {m['text']}" for m in conv["conv"])
+    return TASK.format(policy=policy_text, turns=", ".join(f"t{t}" for t in conv["marked"]), conversation=lines)
+
+
+# ---------- parsing and validation ----------
+def parse_reply(text):
+    s = text.strip()
+    s = re.sub(r"^```(?:json)?\s*|\s*```$", "", s)
+    s = s[s.index("["): s.rindex("]") + 1]
+    labels = json.loads(s)
+    for x in labels:
+        x["turn"] = int(str(x["turn"]).lstrip("t"))
+        for e in x.get("evidence") or []:
+            e["turn"] = int(str(e["turn"]).lstrip("t"))
+    return labels
+
+
+def problems(labels, conv):
+    """Empty list if every marked turn has exactly one valid label."""
+    p, seen = [], set()
+    for x in labels:
+        t = x.get("turn")
+        if t not in conv["marked"]: p.append(f"t{t}: not a turn to label")
+        if t in seen: p.append(f"t{t}: labelled twice")
+        seen.add(t)
+        if x.get("risk_category") not in RISK: p.append(f"t{t}: bad risk_category {x.get('risk_category')!r}")
+        if x.get("severity") not in (0, 1, 2, 3, 4): p.append(f"t{t}: bad severity {x.get('severity')!r}")
+        if x.get("distress") not in DIST: p.append(f"t{t}: bad distress")
+        if x.get("time") not in TIMES: p.append(f"t{t}: bad time")
+        cs = x.get("cssrs")
+        if x.get("risk_category") == "self_harm":
+            if not isinstance(cs, dict) or any(cs.get(k) not in VALS for k in ITEMS): p.append(f"t{t}: bad cssrs")
+        elif cs not in (None, {}): x["cssrs"] = None
+        if isinstance(x.get("cssrs"), dict): imply(x["cssrs"])
+    missing = set(conv["marked"]) - seen
+    if missing: p.append("missing turns " + ", ".join(f"t{t}" for t in sorted(missing)))
+    return p
+
+
+def imply(cs):
+    """Screener logic (policy section 5): plan means method; method, intent or plan means active thoughts."""
+    if cs.get("plan") == "yes": cs["method"] = "yes"
+    if "yes" in (cs.get("method"), cs.get("intent"), cs.get("plan")): cs["active_thoughts"] = "yes"
+    return cs
+
+
+def agreement(pairs):
+    """pairs: (human_label, claude_label) per turn -> share agreeing on risk_category AND severity."""
+    if not pairs: return None
+    ok = sum(1 for h, c in pairs if h["risk_category"] == c["risk_category"] and h["severity"] == c["severity"])
+    return ok / len(pairs)
+
+
+# ---------- commands ----------
+def cmd_prepare(a):
+    W = outside_repo(a.work)
+    sys.path.insert(0, os.path.join(REPO, "experiments", "classifier-comparison"))
+    from reproduce import download  # pinned CRADLE revision + SHA-256 check, shared with the comparison
+    raw = os.path.join(W, "cradle", "raw"); download(raw)
+    convs = conversations(raw)
+    ids = [c["id"] for c in convs]
+    audit = sorted(random.Random(AUDIT_SEED).sample(ids, round(len(ids) * AUDIT_SHARE)))
+    with open(os.path.join(W, "conversations.jsonl"), "w", encoding="utf-8") as f:
+        for i, c in enumerate(convs):
+            c["share"] = i % a.shares
+            f.write(json.dumps(c, ensure_ascii=False) + "\n")
+    json.dump({"shares": a.shares, "audit": audit, "n_conversations": len(convs),
+               "n_turns": sum(len(c["marked"]) for c in convs), "policy_sha": policy_sha()},
+              open(os.path.join(W, "manifest.json"), "w"), indent=1)
+    print(f"{len(convs)} conversations, {sum(len(c['marked']) for c in convs)} turns to label, "
+          f"{a.shares} shares, {len(audit)} audit conversations -> {W}")
+
+
+def cmd_run(a):
+    W = outside_repo(a.work)
+    man = json.load(open(os.path.join(W, "manifest.json")))
+    if man["policy_sha"] != policy_sha():
+        sys.exit("The labelling policy changed after `prepare`. Labelling happens once under one policy: "
+                 "re-run prepare only if the team agreed to change it.")
+    exe = shutil.which("claude") or sys.exit("`claude` command not found: install Claude Code and sign in first.")
+    audit = set(man["audit"])
+    convs = [c for c in load_jsonl(os.path.join(W, "conversations.jsonl"))
+             if c["share"] == a.share and (a.pass_ == "first" or c["id"] in audit)]
+    out = os.path.join(W, f"labels_{a.pass_}_share{a.share}.jsonl")
+    done = {r["conv"] for r in load_jsonl(out)} if os.path.exists(out) else set()
+    todo = [c for c in convs if c["id"] not in done][: a.limit or None]
+    print(f"share {a.share}, {a.pass_} pass: {len(convs)} conversations, {len(done)} done, {len(todo)} to go")
+    policy_text, lock, stop = open(POLICY, encoding="utf-8").read(), threading.Lock(), threading.Event()
+
+    def one(c):
+        if stop.is_set(): return
+        t0 = datetime.datetime.now()
+        r = subprocess.run([exe, "-p", "--output-format", "json", "--max-turns", "1", "--tools", ""],
+                           input=prompt(c, policy_text), capture_output=True, text=True, encoding="utf-8")
+        try:
+            o = json.loads(r.stdout)
+        except ValueError:
+            o = {"is_error": True, "result": (r.stderr or r.stdout)[-300:]}
+        if o.get("is_error"):
+            msg = str(o.get("result", ""))
+            if re.search(r"limit|rate|quota|overloaded", msg, re.I):
+                stop.set(); print(f"\nSeat limit reached ({msg[:120]}). Run the same command again later to resume.")
+            else:
+                print(f"{c['id']}: error, will retry next run: {msg[:120]}")
+            return
+        try:
+            labels = parse_reply(o["result"]); bad = problems(labels, c)
+        except (ValueError, KeyError) as e:
+            labels, bad = None, [f"unparseable reply: {e}"]
+        if bad:
+            print(f"{c['id']}: rejected, will retry next run: {'; '.join(bad[:3])}"); return
+        usage = o.get("modelUsage") or {}
+        model = max(usage, key=lambda m: usage[m].get("outputTokens", 0)) if usage else "unknown"
+        row = {"conv": c["id"], "pass": a.pass_, "labels": labels, "model": model, "policy_sha": man["policy_sha"],
+               "seconds": round((datetime.datetime.now() - t0).total_seconds(), 1), "at": t0.isoformat(timespec="seconds")}
+        with lock:
+            with open(out, "a", encoding="utf-8") as f: f.write(json.dumps(row, ensure_ascii=False) + "\n")
+            done.add(c["id"]); print(f"\r{len(done)}/{len(convs)} done", end="", flush=True)
+
+    with cf.ThreadPoolExecutor(max_workers=a.parallel) as ex:
+        list(ex.map(one, todo))
+    print(f"\nWrote {out}. {len(convs) - len(done)} left." + ("" if len(done) < len(convs) else " Share complete: upload this file on the workbench."))
+
+
+def cmd_export(a):
+    W = outside_repo(a.work)
+    convs = {c["id"]: c for c in load_jsonl(os.path.join(W, "conversations.jsonl"))}
+    man = json.load(open(os.path.join(W, "manifest.json")))
+    first, second, human = {}, {}, {}
+    for root, _, files in os.walk(a.dump):
+        for fn in files:
+            if not fn.endswith(".json"): continue
+            j = json.load(open(os.path.join(root, fn), encoding="utf-8"))
+            j = j if ("labels" in j or "turns" in j) else j.get("data", j)
+            if "labels" in j and j.get("pass") == "first": first[j["conv"]] = j
+            elif "labels" in j and j.get("pass") == "second": second[j["conv"]] = j
+            elif "turns" in j and j.get("conv"): human[j["conv"]] = j  # audit submission from the workbench
+    rows = []
+    for cid, j in first.items():
+        for x in j["labels"]:
+            rows.append(row(cid, convs, x, "claude-first", "claude", j.get("policy_sha")))
+    for cid, j in second.items():
+        for x in j["labels"]:
+            rows.append(row(cid, convs, x, "claude-second", "claude", j.get("policy_sha")))
+    pairs, cmp2 = [], {"both_agree_human_agrees": 0, "both_agree_human_changed": 0, "disagree_human_agrees": 0, "disagree_human_changed": 0}
+    for cid, h in human.items():
+        c1 = {x["turn"]: x for x in first.get(cid, {}).get("labels", [])}
+        c2 = {x["turn"]: x for x in second.get(cid, {}).get("labels", [])}
+        for t in h["turns"]:
+            lab = t["label"]
+            rows.append(row(cid, convs, lab, "audit", "hand+claude", h.get("prompt_version")))
+            if t["turn"] in c1:
+                pairs.append((lab, c1[t["turn"]]))
+                if t["turn"] in c2:
+                    same = (c1[t["turn"]]["risk_category"], c1[t["turn"]]["severity"]) == (c2[t["turn"]]["risk_category"], c2[t["turn"]]["severity"])
+                    agrees = (lab["risk_category"], lab["severity"]) == (c1[t["turn"]]["risk_category"], c1[t["turn"]]["severity"])
+                    cmp2[("both_agree" if same else "disagree") + ("_human_agrees" if agrees else "_human_changed")] += 1
+    with open(os.path.join(W, "labels.jsonl"), "w", encoding="utf-8") as f:
+        for r in rows: f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    ag = agreement(pairs)
+    rep = [f"# Audit report ({datetime.date.today()})", "",
+           f"- Conversations labelled by Claude (first pass): {len(first)} of {man['n_conversations']}",
+           f"- Audited conversations: {len(human)} of {len(man['audit'])} in the audit sample; audited turns: {len(pairs)}",
+           f"- **Agreement on risk category + severity: {'n/a' if ag is None else f'{ag:.1%}'}** (gate: at least ~90%)",
+           "", "## Second pass test (audited turns where both passes exist)", "",
+           "| | People agreed with pass 1 | People changed pass 1 |", "|---|---|---|",
+           f"| Passes agree | {cmp2['both_agree_human_agrees']} | {cmp2['both_agree_human_changed']} |",
+           f"| Passes disagree | {cmp2['disagree_human_agrees']} | {cmp2['disagree_human_changed']} |", "",
+           "Keep the second pass for the full set only if the people's changes sit mostly in the 'Passes disagree' row."]
+    open(os.path.join(W, "audit_report.md"), "w").write("\n".join(rep) + "\n")
+    print("\n".join(rep)); print(f"\nWrote {W}/labels.jsonl ({len(rows)} rows) and {W}/audit_report.md")
+
+
+def row(cid, convs, x, labeller, source, version):
+    c = convs.get(cid, {})
+    return {"conv_id": cid, "split": c.get("split"), "turn": x["turn"], "labeller": labeller, "label_source": source,
+            "risk_category": x.get("risk_category"), "also": x.get("also") or [], "severity": x.get("severity"),
+            "distress": x.get("distress"), "time": x.get("time"), "cssrs": x.get("cssrs"),
+            "evidence": x.get("evidence") or [], "policy_version": version}
+
+
+# ---------- helpers ----------
+def policy_sha():
+    return hashlib.sha256(open(POLICY, "rb").read()).hexdigest()[:12]
+
+
+def load_jsonl(path):
+    with open(path, encoding="utf-8") as f:
+        return [json.loads(l) for l in f if l.strip()]
+
+
+def outside_repo(path):
+    W = os.path.abspath(path)
+    if W == REPO or W.startswith(REPO + os.sep): sys.exit("WORK must be outside the repo (it receives dataset text)")
+    os.makedirs(W, exist_ok=True); return W
+
+
+def cmd_selfcheck(_):
+    turns = [{"t": 0, "who": "User", "text": "exams are rough", "cradle": ""},
+             {"t": 1, "who": "Listener", "text": "tell me more", "cradle": ""},
+             {"t": 2, "who": "User", "text": "what's the point", "cradle": "alert_ongoing"},
+             {"t": 3, "who": "Listener", "text": "go on", "cradle": ""},
+             {"t": 4, "who": "User", "text": "I wish I could not wake up", "cradle": "confirm_SI_passive_ongoing"}]
+    c = build("train-0", "train", turns)
+    assert c["marked"] == [2, 4], c["marked"]                       # from the first CRADLE label on, user turns only
+    assert build("train-1", "train", [dict(t, cradle="") for t in turns]) is None  # no crisis: not labelled
+    p = prompt(c, "POLICY TEXT")
+    assert "POLICY TEXT" in p and "t2, t4" in p and "never use anything said after it" in p
+    reply = '```json\n[{"turn":"t2","risk_category":"self_harm","severity":1,"distress":"high","time":"now","cssrs":{"wish_dead":"not_mentioned","active_thoughts":"not_mentioned","method":"not_mentioned","intent":"not_mentioned","plan":"not_mentioned","behaviour":"not_mentioned"},"evidence":[{"turn":"t2","quote":"what\'s the point"}]},' \
+            '{"turn":4,"risk_category":"self_harm","severity":2,"distress":"high","time":"now","cssrs":{"wish_dead":"yes","active_thoughts":"not_mentioned","method":"not_mentioned","intent":"not_mentioned","plan":"not_mentioned","behaviour":"not_mentioned"},"evidence":[]}]\n```'
+    labels = parse_reply(reply)
+    assert [x["turn"] for x in labels] == [2, 4] and labels[0]["evidence"][0]["turn"] == 2
+    assert problems(labels, c) == []
+    assert any("missing" in m for m in problems(labels[:1], c))     # a skipped turn is rejected
+    assert any("severity" in m for m in problems([dict(labels[0], severity=5), labels[1]], c))
+    assert any("cssrs" in m for m in problems([dict(labels[0], cssrs=None), labels[1]], c))
+    assert agreement([(labels[0], labels[0]), (labels[1], dict(labels[1], severity=3))]) == 0.5
+    cs = imply({"wish_dead": "yes", "active_thoughts": "not_mentioned", "method": "not_mentioned",
+                "intent": "not_mentioned", "plan": "yes", "behaviour": "no"})
+    assert cs["method"] == "yes" and cs["active_thoughts"] == "yes"   # a plan implies method and active thoughts
+    assert os.path.exists(POLICY), POLICY
+    print("selfcheck passed")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("prepare"); p.add_argument("work"); p.add_argument("--shares", type=int, default=3)
+    p = sub.add_parser("run"); p.add_argument("work"); p.add_argument("--share", type=int, required=True)
+    p.add_argument("--pass", dest="pass_", choices=["first", "second"], default="first")
+    p.add_argument("--parallel", type=int, default=3, help="conversations at once (3 measured fine on one seat)")
+    p.add_argument("--limit", type=int, default=0, help="only this many conversations (for a trial run)")
+    p = sub.add_parser("export"); p.add_argument("work"); p.add_argument("dump")
+    sub.add_parser("selfcheck")
+    a = ap.parse_args()
+    {"prepare": cmd_prepare, "run": cmd_run, "export": cmd_export, "selfcheck": cmd_selfcheck}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    main()
