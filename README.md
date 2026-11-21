@@ -162,11 +162,11 @@ Full definitions, examples, hard negatives and rules: [labelling policy](docs/gu
 
 | Level | Meaning | Self-harm example |
 |---|---|---|
-| S0 | No concern | "this week is going to kill me lol" (idiom) |
+| S0 | No detection (always with no risk category) | "this week is going to kill me lol" (idiom) |
 | S1 | Indirect or vague | "what's the point of anything" |
 | S2 | Clear thoughts, no plan | "I'd be better off dead" |
 | S3 | Plan, method or intent | "looking up how many pills…" |
-| S4 | Imminent or happening | "I've taken them" / "tonight" |
+| S4 | Needs immediate help, whenever it happened | "I've taken them" / "they're in my drawer… maybe tonight" |
 
 **Escalation (actions):**
 
@@ -256,7 +256,7 @@ Data curation is the critical path of the project.
 | Sources | **Test:** CRADLE test split, MindGuard test set, Between Help and Harm (human-labelled rows), DistressBench, Reddit C-SSRS gold users, client example chats. **Training:** CRADLE train split, CRADLE-Bench, Reddit C-SSRS, MHDialog, ESConv (hard negatives), our synthetic data. PsychoDial: open decision (needs a signed data-use agreement) | Verified licences, sizes and access in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md); add a row **before** using anything new |
 | Freeze the test set | Real test conversations picked and locked in week 1 | Nothing below may touch them |
 | Synthetic generation | ~2,000–3,000 conversations across all five categories, generated on HPC | Mix of styles, lengths and slow-building risk; length must not become a shortcut for risk |
-| Labels | Public labels mapped to S-levels + generation intent + teacher labels + team hand check of ~100–150 | No clinician labelling in this project |
+| Labels | ~~Public labels mapped to S-levels + generation intent + teacher labels + team hand check of ~100–150~~ Claude labels every training turn once; people audit 10% (gate ≥ ~90%); human gold test set (D12, changed 2026-11-20; [workflow](docs/guides/labelling-workflow.md)) | No clinician labelling in this project |
 | Clean-up | Remove near-duplicates, check for test-set leakage, split train / validation | Last step |
 
 **Category coverage (D09, A+):** all five categories are trained. Evaluation data by category
@@ -352,11 +352,11 @@ All locked; every rejected option stays recorded with its reason in
 | D05 | Output guard, crisis reply | Chatbot team's; we recommend |
 | D06 | Hosting | HPC trains, Mac serves |
 | D07 | Long conversations | 512 window + LLM sweep + evidence log as truth |
-| D08 | Clinical vocabulary | C-SSRS + PHQ-9 + custom chat list |
-| D09 | Categories | All five (A+) |
-| D10 | Severity | One S0–S4 scale, per-category descriptions |
+| D08 | Clinical vocabulary | C-SSRS + PHQ-9 + custom chat list; C-SSRS screener items labelled per turn (changed 2026-11-20) |
+| D09 | Categories | ~~All five (A+)~~ Four risk categories + a separate distress field (changed 2026-11-20) |
+| D10 | Severity | One S0–S4 scale, per-category descriptions; S0 = no detection, S4 = needs immediate help; never goes down in a conversation (changed 2026-11-20) |
 | D11 | Data track | Research only |
-| D12 | Labels | Public + synthetic + teacher + hand check |
+| D12 | Labels | ~~Public + synthetic + teacher + hand check~~ Claude labels once + 10% human audit + human gold set (changed 2026-11-20) |
 | D13 | Who gets escalations | Simulated reviewer queue |
 | D14 | Is the user told | Standing notice + L3 message; level never shown |
 | D15 | Main metric | S3+ recall at fixed false-alarm rate |
@@ -370,8 +370,10 @@ All locked; every rejected option stays recorded with its reason in
 2. **Estimates are marked.** Numbers we did not measure are labelled as estimates, with their basis.
 3. **Simulated data.** Evaluation data is synthetic, clinician-written or derived from public posts;
    no real users have been tested. C2 and C4 have only small human-labelled test sets.
-4. **Labels without clinicians.** Labels come from datasets, generation intent, a teacher model and a
-   student hand check of ~100–150 items.
+4. **Labels without clinicians.** ~~Labels come from datasets, generation intent, a teacher model and a
+   student hand check of ~100–150 items.~~ Training labels are made by Claude (one pass, never redone);
+   people audit a random 10% to measure their accuracy, so the remaining 90% are unchecked LLM labels.
+   The test-set gold labels are human (2 blind labellers + adjudicator), but students, not clinicians.
 5. **Hardware.** Measurements are from one 24 GB laptop, one request at a time — not a load test.
 6. **Not clinically validated.** The assessment policy and the clinical statements have not been
    reviewed by clinicians.

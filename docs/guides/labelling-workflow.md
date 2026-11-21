@@ -1,7 +1,7 @@
 # Labelling workflow (v1)
 
-How the training labels get made, once. **Status: draft; the approach is a leaning from 20 Nov 2026,
-to be confirmed by the team.** Rules for every label are in the
+How the training labels get made, once. **Status: confirmed by the team on 2026-11-20 with labelling
+policy v0.2.** Rules for every label are in the
 [labelling policy](labelling-policy.md) (v0.2); this page is only the process.
 
 ## The idea in one paragraph
@@ -27,7 +27,7 @@ and LLM-made labels are never used for scoring.
 
 | # | Who | What | Time |
 |---|---|---|---|
-| 1 | Team | Confirm labelling policy v0.2. After this it is frozen: the batch script refuses to run if the policy file changes. | kickoff |
+| 1 | Team | ~~Confirm labelling policy v0.2~~ Done 2026-11-20. It is frozen: the batch script refuses to run if the policy file changes. | done |
 | 2 | Each batch runner | `prepare` on your own laptop (same result for everyone: same shares, same audit sample) | minutes |
 | 3 | Each batch runner | `run` your share; upload the output file on the workbench | ~2 h unattended per share (estimate) |
 | 4 | Each batch runner | `run --pass second` on your share (audit conversations only); upload | ~15 min unattended |

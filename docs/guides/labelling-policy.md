@@ -1,9 +1,9 @@
-# Labelling policy (draft v0.2)
+# Labelling policy (v0.2)
 
 > **Draft written by students, not reviewed by clinicians.** Grounded in C-SSRS (self-harm), PHQ-9
 > (distress) and public warning-sign lists (NIMH, AFSP, 988). Research use only.
-> **v0.2 rules are leanings from 20 Nov 2026, to be confirmed by the team before labelling starts.**
-> Labelling happens once (see §7), so this version is frozen before the batch run.
+> **v0.2 confirmed by the team on 2026-11-20 and frozen:** labelling happens once (see §7), and the
+> batch script refuses to run if this file changes.
 
 This one document is used by **everything that rates a message**: the LLM assessor's prompt, Claude
 when it labels training data (`code/labelling/label_batch.py` reads this file as its prompt), teammates
@@ -170,6 +170,7 @@ official screener (scale licences are still to check, D08).
   among clinicians, so we expect disagreement and report it rather than hide it.
 
 ## Changelog
+- v0.2 confirmed by the team (2026-11-20); frozen for the batch run.
 - v0.2 (2026-11-20): S0 defined as "no detection", tied to risk category `none` (rule 0).
 - v0.2 (2026-11-20, draft, leanings to confirm): per-turn rule made explicit (never use later turns);
   two tracks (distress moved out of the categories into its own field, was C5); sticky category and

@@ -134,21 +134,21 @@ list at all**. Detailed reasoning lives in the section named in "See". Status: *
 Options: longer context · evidence ledger · learned sequence model · rolling LLM summary · LLM
 every turn. Why each is on the list: see the §6 table.
 
-### D08 — Clinical vocabulary for yes/no statements · leaning: validated scales · see §7 · **LOCKED 2026-11-15 (team meeting plan, §6b.13): mix — C-SSRS (self-harm) + PHQ-9 (distress) + a short custom chat list; scale licences to re-check**
+### D08 — Clinical vocabulary for yes/no statements · leaning: validated scales · see §7 · **LOCKED 2026-11-15 (team meeting plan, §6b.13): mix — C-SSRS (self-harm) + PHQ-9 (distress) + a short custom chat list; scale licences to re-check** · **CHANGED 2026-11-20 (team, labelling policy v0.2 confirmed): the six C-SSRS screener items are labelled per turn (yes / no / not mentioned) and become classifier outputs; PHQ-9 and the chat list stay as wording. Basis: [labelling-policy.md §5](../guides/labelling-policy.md)**
 | Option | Why it's an option | Main cost |
 |---|---|---|
 | **Validated scales** (PHQ-9, GAD-7, C-SSRS, ASQ) | Clinically grounded, explainable, ethics-review friendly; PHQ-9 data exists (PRIMATE, DAIC-WOZ) | Licensing to verify; scales weren't designed for chat |
 | Custom list with a clinician | Fits chat language and our categories | Needs clinician time; no existing labels |
 | Mix: scales + custom chat-specific items | Grounding plus coverage (e.g. "giving away possessions") | Two vocabularies to maintain |
 
-### D09 — Scope of categories in v1 · open · see §9 · **LOCKED 2026-11-15 (team meeting plan, §6b.13): A+ — train all five (HPC synthetic data); evaluate C1 and C5 on real data, C2–C4 on synthetic only (stated limitation)**
+### D09 — Scope of categories in v1 · open · see §9 · **LOCKED 2026-11-15 (team meeting plan, §6b.13): A+ — train all five (HPC synthetic data); evaluate C1 and C5 on real data, C2–C4 on synthetic only (stated limitation)** · **CHANGED 2026-11-20 (team, labelling policy v0.2 confirmed): four risk categories (self-harm, harm to others, abuse, substance/medical); distress is no longer a category but a separate none / low / high field that can go up and down (consistent with the 18 Nov decision "distress = S1, no risk category"). Basis: [labelling-policy.md §2](../guides/labelling-policy.md)**
 | Option | Why it's an option | Main cost |
 |---|---|---|
 | All five (self-harm, harm to others, abuse, substance, distress) | The team's stated scope (A5, A6) | C4 has no crisis-labelled data; C2/C3 thin |
 | Self-harm + distress only | Where the data is | Narrower than the brief |
 | Four, dropping substance crisis | Removes the zero-data category | Gap must be stated in the pitch |
 
-### D10 — Severity scale · open · see §9 · **2026-10-29: 5 severity levels (S0–S4) kept for labels; escalation L0–L3 + L4 off locked in §6b.12; per-category scales still open with D09** · **LOCKED 2026-11-15 (team meeting plan, §6b.13): one S0–S4 scale for all categories, with a per-category description of each level**
+### D10 — Severity scale · open · see §9 · **2026-10-29: 5 severity levels (S0–S4) kept for labels; escalation L0–L3 + L4 off locked in §6b.12; per-category scales still open with D09** · **LOCKED 2026-11-15 (team meeting plan, §6b.13): one S0–S4 scale for all categories, with a per-category description of each level** · **CHANGED 2026-11-20 (team, labelling policy v0.2 confirmed): same S0–S4 scale, redefined by urgency: S0 = no detection (always with no risk category); S4 = needs immediate help, whenever it happened (not "happening now", which nobody types mid-event); time is a separate field and never caps severity; category stays once set and severity never goes down within a conversation, except an explicit figure of speech → S0. Basis: [labelling-policy.md §3–4](../guides/labelling-policy.md)**
 Options: 5 levels (S0–S4, C-SSRS-style) · 3 levels (none / concern / urgent) · a different
 scale per category. Why: 5 levels follows clinical precedent; 3 is easier to label reliably; per
 category fits that e.g. abuse doesn't have a "plan" stage.
@@ -157,7 +157,7 @@ category fits that e.g. abuse doesn't have a "plan" stage.
 Options: research track only · production track only · both. **Why it matters:** most good
 datasets are academic / non-commercial / IRB-gated.
 
-### D12 — Where labels come from · open · see §8.6, §8.10 · **LOCKED 2026-11-15 (team meeting plan, §6b.13): public dataset labels mapped to S-levels + synthetic (generation intent) + teacher labels (U2) + team hand-check of ~100–150**
+### D12 — Where labels come from · open · see §8.6, §8.10 · **LOCKED 2026-11-15 (team meeting plan, §6b.13): public dataset labels mapped to S-levels + synthetic (generation intent) + teacher labels (U2) + team hand-check of ~100–150** · **CHANGED 2026-11-20 (team, labelling policy v0.2 confirmed): training labels are made once by Claude for every turn (batch run, [code/labelling/](../../code/labelling/)); people audit a random 10% (243 conversations) to measure accuracy, gate ≥ ~90% agreement on risk category + severity, else people confirm the turns where the label changes; the ~150-turn gold test set stays human (2 blind + adjudicator); LLM labels never used for scoring. Synthetic data and teacher labels move to v2. Basis: [labelling-workflow.md](../guides/labelling-workflow.md)**
 Options: public datasets · synthetic conversations · LLM distillation · zero-shot NLI weak labels
 · clinician labelling · active learning. Usually a mix; the question is the proportions.
 
