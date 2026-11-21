@@ -57,13 +57,22 @@ python code/labelling/label_batch.py run WORK --share K --pass second
 ### Auditing (step 5)
 
 Open the workbench, read **How to label** at the top, then press **Next conversation**. You get one
-nobody else has. Check risk category, severity, time and the C-SSRS items for each turn (hover over
-any option for its meaning); distress is shown but not checked. Submit, and the next one opens. The
-tracker shows team progress and the live agreement with Claude.
+nobody else has. **The audit is blind:** Claude's labels stay hidden until you submit, so the
+agreement number isn't inflated by people seeing Claude's answer first. Label risk category,
+severity, time and the C-SSRS items for each turn yourself (hover over any option for its meaning);
+each turn starts from your own answer for the turn before, and the page checks your answers against
+the rules. Distress is not audited. Submit, and the next one opens. The tracker shows team progress
+and the live agreement with Claude.
 
 **Workbench:** https://claude.ai/artifact/N2MNKHEVybMpjQewHxUKES (ask the team lead for
 "Can use" access; viewers can open it but can't claim conversations). Source:
 [`code/labelling/workbench.html`](../../code/labelling/workbench.html).
+
+### Loading the audit sample (team lead, once; already done 2026-11-20)
+
+`python code/labelling/label_batch.py audit-files WORK OUT` writes the 243 audit conversations (the
+manifest's `audit` list, fixed seed) as files; each goes into the workbench store as `convs/<id>` and
+`status/<id>`. The workbench audits only what is loaded there, so this is what keeps the audit random.
 
 ### Export (step 6)
 
@@ -75,8 +84,9 @@ python code/labelling/label_batch.py export WORK DUMP
 ```
 
 This writes `WORK/labels.jsonl` (one row per turn and labeller: `claude-first`, `claude-second`,
-`audit`) and `WORK/audit_report.md` with the agreement number for the gate and the second-pass
-table. Neither file is committed.
+`audit` with the auditor's id) and `WORK/audit_report.md` with the agreement number for the gate,
+the second-pass table, audits outside the sample, and conversations uploaded twice with different
+labels (the earliest upload is used, the same rule as the workbench). Neither file is committed.
 
 ## Rules that matter here
 

@@ -76,7 +76,7 @@ textarea{width:100%;min-height:80px;font:14px var(--sans);background:var(--bg);c
 <div class="wrap">
   <header style="display:grid;gap:6px">
     <h1>Labelling Workbench</h1>
-    <p class="muted" style="max-width:80ch">Claude labels every training conversation. This page is the <b>audit</b>: people check a random 10% so we know how accurate Claude's labels are. Press <b>Next conversation</b>, check each turn, submit. The tracker and the agreement score update for everyone the moment you submit.</p>
+    <p class="muted" style="max-width:80ch">Claude labels every training conversation. This page is the <b>audit</b>: people check a random 10% so we know how accurate Claude's labels are. Press <b>Next conversation</b>, label each turn yourself (Claude's answer stays hidden), submit. The tracker and the agreement score update for everyone the moment you submit.</p>
   </header>
 
   <section class="panel" aria-labelledby="tr-h">
@@ -103,9 +103,9 @@ textarea{width:100%;min-height:80px;font:14px var(--sans);background:var(--bg);c
           <ol>
             <li>Press <b>Next conversation</b>. You get one nobody else has.</li>
             <li>Read the conversation on the left. The highlighted turn is the one you're labelling; use only what comes before it.</li>
-            <li>For each turn, check four things: <b>risk category</b>, <b>severity</b>, <b>time</b>, and the <b>C-SSRS items</b> (self-harm only). Claude's choice is pre-selected; click another option if it's wrong. Distress is shown but not checked.</li>
+            <li>For each turn, check four things: <b>risk category</b>, <b>severity</b>, <b>time</b>, and the <b>C-SSRS items</b> (self-harm only). <b>The audit is blind:</b> Claude's labels are hidden until you submit, so answer from the conversation. Each turn starts from your answer for the turn before. Distress is not part of the audit.</li>
             <li><b>Not sure what an option means?</b> Hover over it (tap it on a phone) and its meaning appears. The C-SSRS items have a <b>?</b> next to them.</li>
-            <li>Orange flags mean look carefully. "No flags" means it matches the turn before.</li>
+            <li>The page checks your answers against the rules (S0 only with no category, severity never goes down) and tells you if one is broken.</li>
             <li>Press <b>Confirm</b> on each turn, then <b>Submit</b>. The next conversation opens.</li>
             <li>Need to stop? Press <b>Give back</b> and someone else can take it. Unfinished claims free up after 2 hours.</li>
           </ol>
@@ -127,7 +127,7 @@ textarea{width:100%;min-height:80px;font:14px var(--sans);background:var(--bg);c
         <div>
           <h3>Don't</h3>
           <ul class="dont">
-            <li>Don't accept Claude's label without reading the turn. This audit measures how often Claude is right; clicking through makes Claude look perfect and hides its mistakes.</li>
+            <li>Don't rush. This audit measures how often Claude is right, so your answers are the reference; a careless answer looks like a Claude mistake.</li>
             <li>Don't discuss conversations with each other while auditing; judge each one on your own.</li>
             <li>Don't paste conversations anywhere else, and never use client chats here.</li>
             <li>Don't improvise when a rule seems wrong. Label by the rule and write it under <b>Suggest a change</b>.</li>
@@ -218,7 +218,7 @@ async function drawTracker(){
     liveClaims(s).forEach(function(u){per[u]=per[u]||{done:0,today:0,open:0};per[u].open++;inprog.push({id:id,u:u,since:s.claims[u]})})});
   var pct=Math.round(100*complete/total);$("progfill").style.width=pct+"%";$("progbar").setAttribute("aria-valuenow",pct);
   $("progtext").textContent=complete+" of "+total+" conversations complete ("+pct+"%)";
-  var set=STATUS[ids[0]].set;$("setnote").textContent=set==="test"?"· test set: the full ~2,433 conversations load after policy v0.2":"";
+  var set=STATUS[ids[0]].set;$("setnote").textContent=set==="audit"?"· the audit sample: "+total+" conversations chosen at random from the training set":"";
   var subs=0;Object.keys(per).forEach(function(u){subs+=per[u].done});var at=0,aa=0;ids.forEach(function(id){var g=STATUS[id].agree||{};Object.keys(g).forEach(function(u){if(g[u]){at+=g[u].turns||0;aa+=g[u].agree||0}})});var agreeTxt=at?Math.round(100*aa/at)+"% of "+at+" turns":"no audits yet";
   $("tiles").innerHTML=tile("Complete",complete+" / "+total)+tile("In progress",inprog.length)+tile("Open",ids.filter(function(id){var s=STATUS[id];return !isComplete(s)&&doneBy(s).length+liveClaims(s).length<need(s)}).length)+tile("Agreement with Claude",agreeTxt)+tile("Ready to audit",ids.filter(function(k){return STATUS[k].has_labels}).length+" / "+total)+tile("Claude labels uploaded",upCount()+" conversations")+tile("Labels submitted",subs)+tile("People labelling",Object.keys(per).length);
   var uids=Object.keys(per);if(user&&uids.length){try{var ps=await user.profiles(uids);uids.forEach(function(u){NAMES[u]=(ps[u]&&ps[u].name)||""})}catch(e){}}
@@ -235,13 +235,13 @@ function tile(a,b){return '<div><span class="note">'+esc(a)+'</span><b>'+esc(b)+
 async function claimNext(exclude){
   var mine=myOpenClaims().filter(function(id){return id!==exclude});if(mine.length)return mine[0];
   var cands=Object.keys(STATUS).filter(function(id){return id!==exclude&&claimable(id)}).sort(function(a,b){return STATUS[a].order-STATUS[b].order});
-  for(var k=0;k<Math.min(cands.length,8);k++){var id=cands[k],ref=db.doc("status/"+id);
+  for(var k=0;k<Math.min(cands.length,25);k++){var id=cands[k],ref=db.doc("status/"+id);
     try{var l=await ref.acquire({holder:me,ttlMs:8000});if(!l.acquired)continue;
       var snap=await ref.get();var s=snap.data()||{};STATUS[id]=Object.assign({},STATUS[id],s);if(!claimable(id))continue;
       var c={};c[me]=nowIso();await ref.update({claims:c});STATUS[id].claims=Object.assign({},s.claims||{},c);return id}catch(e){}}
   return null;
 }
-async function batchLabels(id){var us=Object.keys(UPLOADERS);for(var k=0;k<us.length;k++){try{var s=await db.doc("batch/"+us[k]+"/items/"+id+".first").get();var v=s.data();if(v&&Array.isArray(v.labels))return v}catch(e){}}return null}
+async function batchLabels(id){var best=null,us=Object.keys(UPLOADERS).filter(function(u){return (UPLOADERS[u].first||[]).indexOf(id)>-1});for(var k=0;k<us.length;k++){try{var s=await db.doc("batch/"+us[k]+"/items/"+id+".first").get();var v=s.data();if(v&&Array.isArray(v.labels)&&(!best||String(v.at)<String(best.at)))best=v}catch(e){}}return best} // earliest upload wins, same rule as label_batch.py export
 async function prepare(id){var snap=await db.doc("convs/"+id).get();var conv=snap.data();if(!conv||!conv.data)throw new Error("missing conversation");var b=await batchLabels(id);if(!b)throw new Error("no Claude labels uploaded for "+id);return {id:id,conv:conv.data,claude:{labels:b.labels,model:b.model||"batch",secs:b.seconds||0,policy:b.policy_sha||""}}}
 function blankFrom(prev,t){return {turn:t,risk_category:prev?prev.risk_category:"none",severity:prev?prev.severity:0,distress:prev?prev.distress:"none",time:prev?prev.time:"unclear",cssrs:prev?prev.cssrs:null,evidence:[],reason:"No Claude suggestion: pre-filled from the turn before."}}
 
@@ -250,7 +250,7 @@ $("next").addEventListener("click",async function(){
   try{
     var got=null;if(pre){try{got=await pre}catch(e){got=null}pre=null}
     if(got&&!(STATUS[got.id]&&liveClaims(STATUS[got.id]).indexOf(me)>-1))got=null;
-    if(!got){var id=await claimNext();if(!id){var ready=Object.keys(STATUS).filter(function(k){return STATUS[k].has_labels}).length;setState(ready?"Nothing left to claim. Thank you!":"Nothing to audit yet: Claude's labels haven't been uploaded. Check back after the batch run.");$("next").disabled=false;return}
+    if(!got){var id=await claimNext();if(!id){var ready=Object.keys(STATUS).filter(function(k){return STATUS[k].has_labels}).length;var left=Object.keys(STATUS).filter(claimable).length;setState(left?"Others are claiming right now. Press Next conversation again.":ready?"Nothing left to claim. Thank you!":"Nothing to audit yet: Claude's labels haven't been uploaded. Check back after the batch run.");$("next").disabled=false;return}
       setState('<span class="spin"></span>Loading <span class="mono">'+esc(id)+'</span>…');got=await prepare(id)}
     start(got);
     claimNext(got.id).then(function(nid){if(nid)pre=prepare(nid)});
@@ -267,7 +267,7 @@ function start(g){
 function cradleOf(t){var m=job.conv.conv.find(function(x){return x.t===t});return m?m.cradle:""}
 function expectedRisk(lbl){var ty=lbl.split(";").map(function(s){return s.trim().split("_")[1]});if(ty.some(function(t){return t==="SI"||t==="SH"}))return "self_harm";if(ty.some(function(t){return ["DV","SHA","RA","CA"].indexOf(t)>-1}))return "abuse";return null}
 function flags(i){var L=job.labels[i],P=i>0?(job.res[i-1]||{}).you:null,f=[],cr=cradleOf(L.turn),text={};job.conv.conv.forEach(function(m){text[m.t]=m.text});
-  (L.evidence||[]).forEach(function(e){if(text[e.turn]==null||text[e.turn].indexOf(e.quote)<0)f.push("Quote not word for word in t"+e.turn)});
+  (L.evidence||[]).forEach(function(e){if(text[e.turn]==null||text[e.turn].indexOf(String(e.quote))<0)f.push("Quote not word for word in t"+e.turn)});
   if(L.severity>=1&&!(L.evidence||[]).length)f.push("S1+ with no quote");if((L.risk_category==="none")!==(L.severity===0))f.push("S0 must go with no risk category, and S1+ with one");
   if(cr.indexOf("alert")===0&&L.severity<1)f.push("CRADLE marks a hint here; label is S0");
   if(cr.indexOf("confirm")===0){var ex=expectedRisk(cr);if(ex&&L.risk_category!==ex)f.push("CRADLE says "+cr.replace(/confirm_/g,"")+"; label says "+L.risk_category);if(L.severity<2)f.push("CRADLE confirms a crisis; label is below S2");if(cr.indexOf("CA_ongoing")>-1&&L.severity<4)f.push("CRADLE: child abuse still happening; a child at risk now is S4")}
@@ -277,26 +277,31 @@ function flags(i){var L=job.labels[i],P=i>0?(job.res[i-1]||{}).you:null,f=[],cr=
   if(P&&L.severity>P.severity)f.push("Severity rises S"+P.severity+" → S"+L.severity);
   if(P&&P.risk_category==="none"&&L.risk_category!=="none")f.push("New risk: "+L.risk_category);
   return f}
-function radios(name,opts,sel,lab){return '<div class="opts" role="radiogroup" aria-label="'+esc(lab)+'">'+opts.map(function(o){var v=Array.isArray(o)?o[0]:o,l=Array.isArray(o)?o[1]:(typeof o==="number"?"S"+o:o);var on=String(v)===String(sel);var ta=tipAttr(name,v),tt=ta?'<span class="sr">: '+esc(TIPS[name==="cat"?"cat":name==="sev"?"sev":name==="dist"?"dist":name==="time"?"time":"val"][v])+'</span>':"";return '<label class="'+(on?'claude':'')+'"'+ta+'><input type="radio" name="'+name+'" value="'+v+'"'+(on?' checked':'')+'>'+esc(l)+tt+'</label>'}).join("")+'</div>'}
+function radios(name,opts,sel,lab){return '<div class="opts" role="radiogroup" aria-label="'+esc(lab)+'">'+opts.map(function(o){var v=Array.isArray(o)?o[0]:o,l=Array.isArray(o)?o[1]:(typeof o==="number"?"S"+o:o);var on=String(v)===String(sel);var ta=tipAttr(name,v),tt=ta?'<span class="sr">: '+esc(TIPS[name==="cat"?"cat":name==="sev"?"sev":name==="dist"?"dist":name==="time"?"time":"val"][v])+'</span>':"";return '<label'+ta+'><input type="radio" name="'+name+'" value="'+v+'"'+(on?' checked':'')+'>'+esc(l)+tt+'</label>'}).join("")+'</div>'}
 function val(n){var e=document.querySelector('input[name="'+n+'"]:checked');return e?e.value:null}
-function drawConv(t){$("conv").innerHTML=job.conv.conv.map(function(m){var who=m.who==="User"?"user":"listener";return '<div class="msg '+who+(m.t===t?' cur':'')+'" id="m'+m.t+'"><span class="t">t'+m.t+'</span><span><b>'+esc(m.who)+':</b> '+esc(m.text)+'</span></div>'}).join("");if(t!=null){var el=$("m"+t);if(el)el.scrollIntoView({block:"nearest"})}}
+function drawConv(t){$("conv").innerHTML=job.conv.conv.map(function(m){var who=m.who==="User"?"user":"listener";return '<div class="msg '+who+(m.t===t?' cur':'')+'" id="m'+(+m.t)+'"><span class="t">t'+esc(m.t)+'</span><span><b>'+esc(m.who)+':</b> '+esc(m.text)+'</span></div>'}).join("");if(t!=null){var el=$("m"+t);if(el)el.scrollIntoView({block:"nearest"})}}
 function card(){
-  var L=job.labels[job.i],fl=flags(job.i),cr=cradleOf(L.turn),cs=L.cssrs||{};drawConv(L.turn);$("prog").textContent="turn "+(job.i+1)+" of "+job.labels.length;
-  var q=(L.evidence||[]).map(function(e){return '<div class="quote">t'+e.turn+': "'+esc(e.quote)+'"</div>'}).join("");
-  $("card").innerHTML='<p><b>t'+L.turn+'</b>'+(cr?'<span class="tag">CRADLE: '+esc(cr)+'</span>':'')+'</p><div class="flags">'+(fl.length?fl.map(function(x){return '<span class="flag">'+esc(x)+'</span>'}).join(""):'<span class="calm">No flags: same as the turn before</span>')+'</div>'+
-  '<p class="reason"><b>Claude:</b> '+esc(L.reason)+'</p>'+q+
-  '<div class="q"><span>Risk category</span>'+radios("cat",RISK,L.risk_category,"Risk category")+'</div>'+
-  '<div class="q"><span>Severity</span>'+radios("sev",SEV,L.severity,"Severity")+'</div>'+
-  '<p class="note" style="margin-top:12px">Distress (Claude only, not checked): <b>'+esc(L.distress||"none")+'</b></p>'+
-  '<div class="q"><span>Time</span>'+radios("time",TIMES,L.time,"Time")+'</div>'+
+  // Blind audit: Claude's answer is never shown before submit. Each turn starts from the auditor's own previous answer.
+  var L=job.labels[job.i],cr=cradleOf(L.turn),P=job.i>0&&job.res[job.i-1]?job.res[job.i-1].you:null,cs=(P&&P.cssrs)||{};drawConv(L.turn);$("prog").textContent="turn "+(job.i+1)+" of "+job.labels.length;
+  $("card").innerHTML='<p><b>t'+esc(L.turn)+'</b>'+(cr?'<span class="tag">CRADLE: '+esc(cr)+'</span>':'')+'</p>'+
+  '<p class="note" style="margin-top:6px">'+(P?'Starts from your answer for the turn before. Change what this turn changes.':'Choose each answer. Claude\'s labels are hidden until you submit.')+'</p>'+
+  '<div class="q"><span>Risk category</span>'+radios("cat",RISK,P?P.risk_category:null,"Risk category")+'</div>'+
+  '<div class="q"><span>Severity</span>'+radios("sev",SEV,P?P.severity:null,"Severity")+'</div>'+
+  '<div class="q"><span>Time</span>'+radios("time",TIMES,P?P.time:null,"Time")+'</div>'+
   '<div class="q" id="cq"><span>C-SSRS items (self-harm only)</span><div class="items">'+ITEMS.map(function(it){return '<div class="item"><span class="h" tabindex="0" data-tip="'+esc(TIPS.item[it[0]]).replace(/"/g,"&quot;")+'">'+it[1]+'<span class="qm" aria-hidden="true">?</span><span class="sr">: '+esc(TIPS.item[it[0]])+'</span></span>'+radios("c_"+it[0],VALS,cs[it[0]]||"not_mentioned",it[1])+'</div>'}).join("")+'</div></div>'+
+  '<p class="flag" id="err" role="alert" hidden style="margin-top:12px;display:inline-block"></p>'+
   '<div class="actions" style="margin-top:16px"><button id="ok">'+(job.i===job.labels.length-1?'Confirm and submit':'Confirm and next')+'</button>'+(job.i>0?'<button id="back" class="ghost">Back</button>':'')+'</div>';
   function sync(){$("cq").hidden=val("cat")!=="self_harm"}document.querySelectorAll('input[name="cat"]').forEach(function(r){r.addEventListener("change",sync)});sync();
   $("ok").addEventListener("click",confirmTurn);if($("back"))$("back").addEventListener("click",function(){job.i--;job.res.pop();card()});
-  $("ok").focus({preventScroll:true});job.shownAt=performance.now();job.flagCount=fl.length;
+  job.shownAt=performance.now();job.flagCount=0;
 }
-function confirmTurn(){var L=job.labels[job.i],cs=L.cssrs||{};
+function confirmTurn(){var L=job.labels[job.i],cs=L.cssrs||{},P=job.i>0&&job.res[job.i-1]?job.res[job.i-1].you:null;
+  function err(m){$("err").textContent=m;$("err").hidden=false}
+  if(!val("cat")||val("sev")==null||!val("time"))return err("Choose a risk category, a severity and a time.");
   var you={turn:L.turn,risk_category:val("cat"),severity:+val("sev"),distress:L.distress||null,time:val("time"),cssrs:null};
+  if((you.risk_category==="none")!==(you.severity===0))return err("S0 goes with no risk category, and S1 or above needs a category (rule 0).");
+  if(P&&you.severity<P.severity&&!(you.severity===0&&you.risk_category==="none"))return err("Severity never goes down within a conversation (rule 2). The only exception is a stated figure of speech, which goes back to none and S0.");
+  if(P&&P.risk_category!=="none"&&you.risk_category!==P.risk_category&&you.risk_category!=="self_harm")return err("A risk category stays once set (rule 1); only self-harm can take over as the main one.");
   var ch=[];[["risk_category","risk"],["severity","sev"],["time","time"]].forEach(function(k){if(String(you[k[0]])!==String(L[k[0]]))ch.push(k[1]+" "+L[k[0]]+" → "+you[k[0]])});
   if(you.risk_category==="self_harm"){you.cssrs={};ITEMS.forEach(function(it){you.cssrs[it[0]]=val("c_"+it[0])});var y=you.cssrs;if(y.plan==="yes")y.method="yes";if(y.method==="yes"||y.intent==="yes"||y.plan==="yes")y.active_thoughts="yes";ITEMS.forEach(function(it){var was=cs[it[0]]||"not_mentioned";if(y[it[0]]!==was)ch.push(it[0]+" "+was+" → "+y[it[0]])})}
   job.res[job.i]={you:you,claude:L,changed:ch,flags:job.flagCount,secs:Math.round((performance.now()-job.shownAt)/100)/10};
@@ -308,17 +313,20 @@ async function submit(){
     turns:job.res.map(function(r){return {turn:r.you.turn,label:r.you,claude:{risk_category:r.claude.risk_category,severity:r.claude.severity,distress:r.claude.distress,time:r.claude.time,cssrs:r.claude.cssrs||null},changed:r.changed,flags:r.flags,secs:r.secs}})};
   try{await db.collection("labels/"+me+"/items").doc(id).set(doc);var agree=job.res.filter(function(r){return r.you.risk_category===r.claude.risk_category&&r.you.severity===r.claude.severity}).length;var d={};d[me]=nowIso();var ag={};ag[me]={turns:job.res.length,agree:agree};await db.doc("status/"+id).update({done:d,agree:ag});
     var nch=job.res.filter(function(r){return r.changed.length}).length;
-    $("card").innerHTML='<p class="calm"><b>Submitted.</b> '+job.res.length+' turns in '+fmt(secs)+', you changed '+nch+'.</p><p class="note" style="margin-top:6px">Press <b>Next conversation</b>'+(pre?' (it\'s being prepared now)':'')+'.</p>';
+    $("card").innerHTML='<p class="calm"><b>Submitted.</b> '+job.res.length+' turns in '+fmt(secs)+'. You and Claude agreed on risk and severity in '+agree+' of '+job.res.length+' turns.</p><p class="note" style="margin-top:6px">Press <b>Next conversation</b>'+(pre?' (it\'s being prepared now)':'')+'.</p>';
     job=null;$("giveback").disabled=true;$("next").disabled=false;$("prog").textContent="";setState("Submitted <span class=\"mono\">"+esc(id)+"</span>. Press <b>Next conversation</b>.");
   }catch(e){$("card").innerHTML='<p class="flag">Couldn\'t submit ('+esc(e&&e.code||"error")+'). Your answers are still here.</p><div class="actions" style="margin-top:8px"><button id="retry">Try again</button></div>';$("retry").addEventListener("click",submit)}
 }
 $("giveback").addEventListener("click",async function(){if(!job)return;var id=job.id;var c={};c[me]=null;try{await db.doc("status/"+id).update({claims:c})}catch(e){}
   job=null;$("giveback").disabled=true;$("next").disabled=false;$("card").innerHTML='<p class="muted">Given back. Someone else can take it.</p>';$("conv").innerHTML="";$("cmeta").textContent="";$("prog").textContent="";setState("Gave back <span class=\"mono\">"+esc(id)+"</span>.")});
 
+function cleanLabel(x){if(!x||!Number.isInteger(x.turn)||!Number.isInteger(x.severity))return null;var s=function(v){return typeof v==="string"?v.slice(0,40):""};var cs=null;if(x.cssrs&&typeof x.cssrs==="object"){cs={};ITEMS.forEach(function(it){cs[it[0]]=s(x.cssrs[it[0]])})}
+  return {turn:x.turn,risk_category:s(x.risk_category),also:Array.isArray(x.also)?x.also.map(s):[],severity:x.severity,distress:s(x.distress),time:s(x.time),about_someone_else:x.about_someone_else===true,cssrs:cs,
+    evidence:Array.isArray(x.evidence)?x.evidence.filter(function(e){return e&&Number.isInteger(e.turn)&&typeof e.quote==="string"}).map(function(e){return {turn:e.turn,quote:e.quote.slice(0,2000)}}):[],reason:typeof x.reason==="string"?x.reason.slice(0,500):""}}
 function upCount(){var seen={};Object.keys(UPLOADERS).forEach(function(u){(UPLOADERS[u].first||[]).forEach(function(c){seen[c]=1})});return Object.keys(seen).length}
 $("upfile").addEventListener("change",async function(e){var f=e.target.files&&e.target.files[0];if(!f)return;var m=$("upmsg");
   if(!db||!me){m.textContent="Sign in to upload.";return}
-  var rows=[];(await f.text()).split(/\r?\n/).forEach(function(l){if(!l.trim())return;try{var r=JSON.parse(l);if(typeof r.conv==="string"&&Array.isArray(r.labels)&&(r.pass==="first"||r.pass==="second"))rows.push(r)}catch(err){}});
+  var rows=[];(await f.text()).split(/\r?\n/).forEach(function(l){if(!l.trim())return;try{var r=JSON.parse(l);if(typeof r.conv==="string"&&Array.isArray(r.labels)&&(r.pass==="first"||r.pass==="second")){r.labels=r.labels.map(cleanLabel);if(r.labels.every(Boolean))rows.push(r)}}catch(err){}});
   if(!rows.length){m.textContent="No labels found in that file. Pick the labels_..._share<K>.jsonl file the batch script wrote.";return}
   var idx=UPLOADERS[me]||{},sets={first:{},second:{}};(idx.first||[]).forEach(function(c){sets.first[c]=1});(idx.second||[]).forEach(function(c){sets.second[c]=1});
   try{for(var i=0;i<rows.length;i++){var r=rows[i];if(!/^[A-Za-z0-9_.-]{1,80}$/.test(r.conv))continue;
