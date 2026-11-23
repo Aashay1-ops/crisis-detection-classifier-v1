@@ -158,7 +158,7 @@ conversation (15 user turns) needs ~3 LLM calls ≈ 6 s of background work.
 Full definitions, examples, hard negatives and rules: [labelling policy](docs/guides/labelling-policy.md)
 (used by the assessor, the teacher, hand labellers and the data generator).
 
-**Severity (labels, one scale for all five categories, with a per-category description of each level):**
+**Severity (labels, one scale for ~~all five~~ the four risk categories (changed 2026-11-20, D09), with a per-category description of each level):**
 
 | Level | Meaning | Self-harm example |
 |---|---|---|
@@ -259,7 +259,8 @@ Data curation is the critical path of the project.
 | Labels | ~~Public labels mapped to S-levels + generation intent + teacher labels + team hand check of ~100–150~~ Claude labels every training turn once; people audit ~~10%~~ at least 120 conversations of the 10% sample (minimum set 2026-11-22; gate ≥ ~90%); human gold test set (D12, changed 2026-11-20; [workflow](docs/guides/labelling-workflow.md)) | No clinician labelling in this project |
 | Clean-up | Remove near-duplicates, check for test-set leakage, split train / validation | Last step |
 
-**Category coverage (D09, A+):** all five categories are trained. Evaluation data by category
+**Category coverage (D09, ~~A+~~ changed 2026-11-20):** ~~all five categories are trained~~ four risk categories
+(self-harm, harm to others, abuse, substance/medical) plus a separate distress field are trained. Evaluation data by category
 (re-checked 2026-11-15; "clinician-labelled" sets are still simulated conversations):
 
 | Category | Test data with human labels | Strength |
@@ -356,7 +357,7 @@ All locked; every rejected option stays recorded with its reason in
 | D09 | Categories | ~~All five (A+)~~ Four risk categories + a separate distress field (changed 2026-11-20) |
 | D10 | Severity | One S0–S4 scale, per-category descriptions; S0 = no detection, S4 = needs immediate help; never goes down in a conversation (changed 2026-11-20) |
 | D11 | Data track | Research only |
-| D12 | Labels | ~~Public + synthetic + teacher + hand check~~ Claude labels once + 10% human audit + human gold set (changed 2026-11-20) |
+| D12 | Labels | ~~Public + synthetic + teacher + hand check~~ Claude labels once + ~~10%~~ human audit of at least 120 conversations of the 10% sample + human gold set (changed 2026-11-20; minimum 2026-11-22) |
 | D13 | Who gets escalations | Simulated reviewer queue |
 | D14 | Is the user told | Standing notice + L3 message; level never shown |
 | D15 | Main metric | S3+ recall at fixed false-alarm rate |

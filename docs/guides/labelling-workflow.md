@@ -21,7 +21,7 @@ and LLM-made labels are never used for scoring.
 | Crisis conversations in CRADLE train + validation | 2,433 (the 1,045 with no crisis are not labelled) |
 | User turns to label (from the first CRADLE label on) | 16,730, about 6.9 per conversation |
 | Audit sample (fixed seed, 10%) | 243 conversations |
-| Claude, one conversation | ~20–30 s; 3 at a time worked on one seat |
+| Claude, one conversation | ~47–56 s each (Opus, measured by a batch runner on share 2, 2026-11-23); with 3 at a time about 4 conversations a minute. An earlier ~20–30 s figure came from a short pilot |
 
 ## Steps
 
@@ -29,12 +29,18 @@ and LLM-made labels are never used for scoring.
 |---|---|---|---|
 | 1 | Team | ~~Confirm labelling policy v0.2~~ Done 2026-11-20. It is frozen: the batch script refuses to run if the policy file changes. | done |
 | 2 | Each batch runner | `prepare` on your own laptop (same result for everyone: same shares, same audit sample) | minutes |
-| 3 | Each batch runner | `run` your share; upload the output file on the workbench | ~2 h unattended per share (estimate) |
+| 3 | Each batch runner | `run` your share; upload the output file on the workbench | ~3–4 h of running per share, usually spread over **two** 5-hour usage windows (measured on share 2: stopped at 433/811, finished in the next window) |
 | 4 | Each batch runner | `run --pass second` on your share (audit conversations only); upload | ~15 min unattended |
 | 5 | Everyone | Audit in the workbench: **Next conversation**, check each turn, submit | minimum 120 conversations in total (~17 each for 7 people), up to 243; first measurements ~6 and 7+ min per conversation (one each). The tracker shows the median time per conversation, overall and per person |
 | 6 | Team lead | Export the workbench data, run `export`, read `audit_report.md`: gate and second-pass test | minutes |
 
 ### Setup for batch runners (steps 2–4)
+
+**Model: Opus, for every share.** The script pins it (`--model opus`), so a seat with a different default
+model can't mix models; `audit_report.md` lists the models per share. **Pull the latest script before
+retrying:** it now accepts quotes that differ from the turn only in curly vs straight punctuation
+(’ “ ” – — …), which caused most "quote not word for word" rejections; rerunning the same `run` command
+retries the rejected conversations.
 
 You need Python 3.11+, `pip install pandas pyarrow`, and **Claude Code** installed and signed in to
 your university seat (the `claude` command must work in a terminal). Works on Windows, macOS and

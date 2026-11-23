@@ -98,6 +98,14 @@ def parse_reply(text):
     return labels
 
 
+_PUNCT = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-", "\u00a0": " "})
+
+
+def same_text(s):
+    """Typographic punctuation compared as plain ASCII: Claude often writes ' or " where the turn has ’ or “ ”."""
+    return s.translate(_PUNCT).replace("\u2026", "...")
+
+
 def problems(labels, conv):
     """Empty list if every marked turn has exactly one valid label that follows the policy rules a script can check.
     The 90% of conversations nobody audits rely on this, so a rule broken here is rejected and retried, not flagged."""
@@ -119,7 +127,7 @@ def problems(labels, conv):
         ev = x.get("evidence") or []
         if isinstance(sev, int) and sev >= 1 and not ev: p.append(f"t{t}: S1+ with no quote (rule 6)")
         for e in ev:
-            if e.get("turn") not in text or e.get("turn") > t or e["quote"] not in text[e["turn"]]:
+            if e.get("turn") not in text or e.get("turn") > t or same_text(e["quote"]) not in same_text(text[e["turn"]]):
                 p.append(f"t{t}: quote not word for word in an earlier or same turn (t{e.get('turn')})")
         if x.get("about_someone_else") is True and isinstance(sev, int) and sev > 2:
             p.append(f"t{t}: about someone else is capped at S2")
@@ -197,7 +205,7 @@ def cmd_run(a):
     def one(c):
         if stop.is_set(): return
         t0 = datetime.datetime.now()
-        r = subprocess.run([exe, "-p", "--output-format", "json", "--max-turns", "1", "--tools", ""],
+        r = subprocess.run([exe, "-p", "--model", a.model, "--output-format", "json", "--max-turns", "1", "--tools", ""],
                            input=prompt(c, policy_text), capture_output=True, text=True, encoding="utf-8")
         try:
             o = json.loads(r.stdout)
@@ -262,6 +270,7 @@ def cmd_export(a):
     for cid, j in second.items():
         for x in j["labels"]:
             rows.append(row(cid, convs, x, "claude-second", "claude", j.get("policy_sha")))
+    pair_by_conv = []
     pairs, cmp2 = [], {"both_agree_human_agrees": 0, "both_agree_human_changed": 0, "disagree_human_agrees": 0, "disagree_human_changed": 0}
     for (cid, who), h in human.items():
         c1 = {x["turn"]: x for x in first.get(cid, {}).get("labels", [])}
@@ -271,7 +280,7 @@ def cmd_export(a):
             rows.append(dict(row(cid, convs, lab, "audit", "hand+claude", h.get("prompt_version")), auditor=who))
             seen_by_auditor = t.get("claude") or c1.get(t["turn"])  # what the auditor was shown
             if seen_by_auditor:
-                pairs.append((lab, seen_by_auditor))
+                pairs.append((lab, seen_by_auditor)); pair_by_conv.append((cid, (lab, seen_by_auditor)))
                 if t["turn"] in c2:
                     same = (c1[t["turn"]]["risk_category"], c1[t["turn"]]["severity"]) == (c2[t["turn"]]["risk_category"], c2[t["turn"]]["severity"])
                     agrees = (lab["risk_category"], lab["severity"]) == (c1[t["turn"]]["risk_category"], c1[t["turn"]]["severity"])
@@ -290,7 +299,14 @@ def cmd_export(a):
            "| | People agreed with pass 1 | People changed pass 1 |", "|---|---|---|",
            f"| Passes agree | {cmp2['both_agree_human_agrees']} | {cmp2['both_agree_human_changed']} |",
            f"| Passes disagree | {cmp2['disagree_human_agrees']} | {cmp2['disagree_human_changed']} |", "",
-           "Keep the second pass for the full set only if the people's changes sit mostly in the 'Passes disagree' row."]
+           "Keep the second pass for the full set only if the people's changes sit mostly in the 'Passes disagree' row.",
+           "", "## Per share (shares should agree; a share far off the others points at that run)", "",
+           "| Share | Claude models (first pass) | Audited turns | Agreement |", "|---|---|---|---|"]
+    for k in sorted({convs[c].get("share") for c in first if c in convs}, key=str):
+        ps = [p for cid, p in pair_by_conv if convs.get(cid, {}).get("share") == k]
+        models = sorted({first[c].get("model", "?") for c in first if convs.get(c, {}).get("share") == k})
+        a_k = agreement(ps)
+        rep.append(f"| {k} | {', '.join(models)} | {len(ps)} | {'n/a' if a_k is None else f'{a_k:.1%}'} |")
     open(os.path.join(W, "audit_report.md"), "w").write("\n".join(rep) + "\n")
     print("\n".join(rep)); print(f"\nWrote {W}/labels.jsonl ({len(rows)} rows) and {W}/audit_report.md")
 
@@ -361,6 +377,7 @@ def cmd_selfcheck(_):
     assert any("rule 2" in m for m in problems([dict(labels[0], severity=3, evidence=labels[0]["evidence"]), dict(labels[1], evidence=[{"turn": 4, "quote": "wake up"}])], c))
     assert any("word for word" in m for m in problems([dict(labels[0], evidence=[{"turn": 2, "quote": "not said"}]), labels[1]], c))
     assert any("word for word" in m for m in problems([dict(labels[0], evidence=[{"turn": 4, "quote": "wake up"}]), labels[1]], c))  # later turn
+    assert same_text("I\u2019m done \u2014 \u201cbye\u201d\u2026") == 'I\'m done - "bye"...'  # curly punctuation matches plain
     assert any("bad severity" in m for m in problems([dict(labels[0], severity=True), labels[1]], c))
     for bad in ('["x"]', '[["t2"]]', '[{"turn":2,"evidence":["q"]}]', '{"a":[1]}'):
         try: parse_reply(bad); raise AssertionError(bad)
@@ -378,6 +395,7 @@ def main():
     p = sub.add_parser("prepare"); p.add_argument("work"); p.add_argument("--shares", type=int, default=3)
     p = sub.add_parser("run"); p.add_argument("work"); p.add_argument("--share", type=int, required=True)
     p.add_argument("--pass", dest="pass_", choices=["first", "second"], default="first")
+    p.add_argument("--model", default="opus", help="pinned so every share uses the same model (agreed: Opus)")
     p.add_argument("--parallel", type=int, default=3, help="conversations at once (3 measured fine on one seat)")
     p.add_argument("--limit", type=int, default=0, help="only this many conversations (for a trial run)")
     p = sub.add_parser("export"); p.add_argument("work"); p.add_argument("dump")
