@@ -22,6 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 POLICY = os.path.join(REPO, "docs", "guides", "labelling-policy.md")
 AUDIT_SHARE, AUDIT_SEED = 0.10, 20261120
+AUDIT_MIN = 120  # audited conversations needed before the gate number counts (set 2026-11-22)
 RISK = {"none", "self_harm", "harm_to_others", "abuse", "substance_medical"}
 DIST, TIMES, VALS = {"none", "low", "high"}, {"now", "past", "unclear"}, {"yes", "no", "not_mentioned"}
 ITEMS = ["wish_dead", "active_thoughts", "method", "intent", "plan", "behaviour"]
@@ -217,7 +218,7 @@ def cmd_run(a):
             print(f"{c['id']}: rejected, will retry next run: {'; '.join(bad[:3])}"); return
         usage = o.get("modelUsage") or {}
         model = max(usage, key=lambda m: usage[m].get("outputTokens", 0)) if usage else "unknown"
-        row = {"conv": c["id"], "pass": a.pass_, "labels": labels, "model": model, "policy_sha": man["policy_sha"],
+        row = {"conv": c["id"], "pass": a.pass_, "share": a.share, "labels": labels, "model": model, "policy_sha": man["policy_sha"],
                "seconds": round((datetime.datetime.now() - t0).total_seconds(), 1), "at": t0.isoformat(timespec="seconds")}
         with lock:
             with open(out, "a", encoding="utf-8") as f: f.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -280,7 +281,8 @@ def cmd_export(a):
     ag = agreement(pairs)
     rep = [f"# Audit report ({datetime.date.today()})", "",
            f"- Conversations labelled by Claude (first pass): {len(first)} of {man['n_conversations']}",
-           f"- Audited conversations: {len({c for c, _ in human})} of {len(man['audit'])} in the audit sample; audited turns: {len(pairs)}",
+           f"- Audited conversations: {len({c for c, _ in human})} of {len(man['audit'])} in the audit sample; audited turns: {len(pairs)}"
+           + ("" if len({c for c, _ in human}) >= AUDIT_MIN else f" -- **below the minimum of {AUDIT_MIN}: the agreement below is not yet a gate result**"),
            f"- Audits outside the audit sample (excluded from nothing, but check why): {len(outside)} {outside[:5]}",
            f"- Conversations uploaded twice with different labels (earliest kept): {len(dupes)} {dupes[:5]}",
            f"- **Agreement on risk category + severity: {'n/a' if ag is None else f'{ag:.1%}'}** (gate: at least ~90%)",

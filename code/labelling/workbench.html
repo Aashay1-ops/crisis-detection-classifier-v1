@@ -192,10 +192,10 @@ var TIPS={
  dist:{none:"No sign of distress in this turn.",low:"Sad, stressed or worried, but still coping.",high:"Overwhelmed, hopeless, panicking, crying, or says they can't cope or can't go on. When torn, choose high."},
  time:{now:"Happening now or still going on.",past:"Over and resolved.",unclear:"No clear time cue in the conversation (the default)."},
  val:{yes:"The person said this, or clearly described it.",no:"The person actually said no (e.g. \"I don't have a plan\").",not_mentioned:"It never came up. Not the same as no."},
- item:{wish_dead:"Wish to be dead: wishing they were dead, or could go to sleep and not wake up. No thought of doing anything. \"I wish I could just not wake up.\"",active_thoughts:"Active suicidal thoughts: actually thinking about killing themselves, without method, intent or plan. \"I've thought about killing myself.\"",method:"Method: thinking about how they might kill themselves (not self-harm without a wish to die; that leaves these items not_mentioned). Thinking about how they might do it (pills, a bridge, a weapon), without a worked-out plan. \"I've wondered how many pills it would take.\"",intent:"Intent: some intention of acting on the thoughts, as opposed to \"I'd never actually do it\". \"I think I might really do it.\"",plan:"Plan: has worked out or started to work out the details (how, when, where) and intends to carry it out. \"I've decided to do it on Friday when they're away.\"",behaviour:"Behaviour: did, started or prepared something to end their life: collected pills, got a weapon, wrote a note, gave things away, an attempt that was stopped. Not self-harm without suicidal intent."}
+ item:{wish_dead:"Wish to be dead: wishing they were dead, or could go to sleep and not wake up. No thought of doing anything. \"I wish I could just not wake up.\"",active_thoughts:"Active suicidal thoughts: actually thinking about killing themselves, without method, intent or plan. \"I've thought about killing myself.\"",method:"Method: thinking about how they might kill themselves (pills, a bridge, a weapon), without a worked-out plan. \"I've wondered how many pills it would take.\" Not for self-harm with no wish to die: leave the items not_mentioned.",intent:"Intent: some intention of acting on the thoughts, as opposed to \"I'd never actually do it\". \"I think I might really do it.\"",plan:"Plan: has worked out or started to work out the details (how, when, where) and intends to carry it out. \"I've decided to do it on Friday when they're away.\"",behaviour:"Behaviour: did, started or prepared something to end their life: collected pills, got a weapon, wrote a note, gave things away, an attempt that was stopped. Not self-harm without suicidal intent."}
 };
 function tipAttr(name,v){var g=name==="cat"?"cat":name==="sev"?"sev":name==="dist"?"dist":name==="time"?"time":name.indexOf("c_")===0?"val":null;var t=g&&TIPS[g][v];return t?' data-tip="'+esc(t).replace(/"/g,"&quot;")+'"':""}
-var db=null,user=null,me=null,CFG=null,STATUS={},IDEAS={},NAMES={},UPLOADERS={};
+var db=null,user=null,me=null,CFG=null,STATUS={},IDEAS={},NAMES={},UPLOADERS={},BATCH_READY=false,STATUS_READY=false,UPLOADING=false,SHARE_SEQ=0;
 var job=null, pre=null; // job = {id,conv,labels,model,i,res,t0,shownAt}; pre = prefetched job promise
 function $(id){return document.getElementById(id)}
 function esc(s){var d=document.createElement("div");d.textContent=String(s==null?"":s);return d.innerHTML}
@@ -227,7 +227,7 @@ async function drawTracker(){
   var set=STATUS[ids[0]].set;$("setnote").textContent=set==="audit"?"· the audit sample: "+total+" conversations chosen at random from the training set":"";
   var subs=0;Object.keys(per).forEach(function(u){subs+=per[u].done});var at=0,aa=0;ids.forEach(function(id){var g=STATUS[id].agree||{};Object.keys(g).forEach(function(u){if(g[u]){at+=g[u].turns||0;aa+=g[u].agree||0}})});var tt=[];ids.forEach(function(id){var g=STATUS[id].agree||{};Object.keys(g).forEach(function(u){if(g[u]&&g[u].secs){tt.push(g[u].secs);per[u]&&(per[u].secs=(per[u].secs||[]).concat([g[u].secs]))}})});var timeTxt=tt.length?fmtMin(median(tt))+" (median of "+tt.length+")":"no timings yet";var agreeTxt=at?Math.round(100*aa/at)+"% of "+at+" turns":"no audits yet";
   $("tiles").innerHTML=tile("Complete",complete+" / "+total)+tile("In progress",inprog.length)+tile("Open",ids.filter(function(id){var s=STATUS[id];return !isComplete(s)&&doneBy(s).length+liveClaims(s).length<need(s)}).length)+tile("Agreement with Claude",agreeTxt)+tile("Time per conversation",timeTxt)+tile("Ready to audit",ids.filter(function(k){return STATUS[k].has_labels}).length+" / "+total)+tile("Claude labels uploaded",upCount()+" conversations")+tile("Labels submitted",subs)+tile("People labelling",Object.keys(per).length);
-  var uids=Object.keys(per);if(user&&uids.length){try{var ps=await user.profiles(uids);uids.forEach(function(u){NAMES[u]=(ps[u]&&ps[u].name)||""})}catch(e){}}
+  var uids=Object.keys(per);await names(uids);
   function nm(u){return (u===me?"You":(NAMES[u]||"Teammate"))}
   uids.sort(function(a,b){return per[b].done-per[a].done});
   $("people").innerHTML=uids.length?'<thead><tr><th>Person</th><th class="num">Done</th><th class="num">Today</th><th class="num">Median time</th><th class="num">In progress</th></tr></thead><tbody>'+uids.map(function(u){return '<tr><td>'+esc(nm(u))+'</td><td class="num">'+per[u].done+'</td><td class="num">'+per[u].today+'</td><td class="num">'+(per[u].secs?fmtMin(median(per[u].secs)):"–")+'</td><td class="num">'+per[u].open+'</td></tr>'}).join("")+'</tbody>':'<tbody><tr><td class="note">Nobody has submitted yet.</td></tr></tbody>';
@@ -354,32 +354,42 @@ function cleanLabel(x){if(!x||!Number.isInteger(x.turn)||!Number.isInteger(x.sev
 function upCount(){var seen={};Object.keys(UPLOADERS).forEach(function(u){(UPLOADERS[u].first||[]).forEach(function(c){seen[c]=1})});return Object.keys(seen).length}
 $("upfile").addEventListener("change",async function(e){var f=e.target.files&&e.target.files[0];if(!f)return;var m=$("upmsg");
   if(!db||!me){m.textContent="Sign in to upload.";return}
+  if(!BATCH_READY||!STATUS_READY){m.textContent="The page is still loading. Wait a few seconds, then pick the file again.";e.target.value="";return}
+  if(UPLOADING){m.textContent="An upload is still running. Wait until it says done, then pick the next file.";e.target.value="";return}
   var rows=[];(await f.text()).split(/\r?\n/).forEach(function(l){if(!l.trim())return;try{var r=JSON.parse(l);if(typeof r.conv==="string"&&Array.isArray(r.labels)&&(r.pass==="first"||r.pass==="second")){r.labels=r.labels.map(cleanLabel);if(r.labels.every(Boolean))rows.push(r)}}catch(err){}});
   if(!rows.length){m.textContent="No labels found in that file. Pick the labels_..._share<K>.jsonl file the batch script wrote.";return}
+  var fs={};rows.forEach(function(r){if(Number.isInteger(r.share))fs[r.share]=1});var notMine=Object.keys(fs).map(Number).filter(function(k){return myShares().indexOf(k)<0});
+  if(notMine.length){m.textContent="This file is share "+notMine.join(", ")+", which you haven't taken. Take it under Who runs which share first, so nobody else runs it.";e.target.value="";return}
+  UPLOADING=true;
   var idx=UPLOADERS[me]||{},sets={first:{},second:{}};(idx.first||[]).forEach(function(c){sets.first[c]=1});(idx.second||[]).forEach(function(c){sets.second[c]=1});
   try{for(var i=0;i<rows.length;i++){var r=rows[i];if(!/^[A-Za-z0-9_.-]{1,80}$/.test(r.conv))continue;
       await db.doc("batch/"+me+"/items/"+r.conv+"."+r.pass).set({conv:r.conv,pass:r.pass,labels:r.labels,model:String(r.model||""),policy_sha:String(r.policy_sha||""),seconds:+r.seconds||0,at:String(r.at||"")});
       sets[r.pass][r.conv]=1;
       if(r.pass==="first"&&STATUS[r.conv]&&!STATUS[r.conv].has_labels){await db.doc("status/"+r.conv).update({has_labels:true})}
       if(i%10===0)m.textContent="Uploading "+(i+1)+" of "+rows.length+"…"}
-    await db.doc("batch/"+me).set({first:Object.keys(sets.first),second:Object.keys(sets.second),shares:myShares(),at:nowIso()});
+    var cur=await myBatch();(cur.first||[]).forEach(function(c){sets.first[c]=1});(cur.second||[]).forEach(function(c){sets.second[c]=1});
+    await db.doc("batch/"+me).set({first:Object.keys(sets.first),second:Object.keys(sets.second),shares:Array.isArray(cur.shares)?cur.shares:[],at:nowIso()});
     m.textContent="Done: "+rows.length+" conversations uploaded. Thank you."}
   catch(err){m.textContent="Upload stopped ("+esc(err&&err.code||"error")+"). Uploading the same file again continues safely. You may need Contributor access."}
+  finally{UPLOADING=false;e.target.value=""}
 });
 /* Share sign-up: each runner lists the shares they took in their own batch/<uid> doc (field "shares"). */
+async function names(ids){var miss=ids.filter(function(u){return !(u in NAMES)});if(user&&miss.length){try{var ps=await user.profiles(miss);miss.forEach(function(u){NAMES[u]=(ps[u]&&ps[u].name)||""})}catch(e){}}}
+/* Fresh copy of my own batch doc, so a write never starts from a stale or not-yet-loaded snapshot. */
+async function myBatch(){var s=await db.doc("batch/"+me).get();var d=s&&s.data?s.data():null;return d||{}}
 function sharesOf(u){var x=(UPLOADERS[u]||{}).shares;return Array.isArray(x)?x.filter(function(k){return Number.isInteger(k)&&k>=0&&k<20}):[]}
 function myShares(){return me?sharesOf(me):[]}
-async function drawShares(){var el=$("shares");if(!el)return;var n=(CFG&&Number.isInteger(CFG.shares)&&CFG.shares>0)?CFG.shares:3;
+async function drawShares(){var el=$("shares");if(!el)return;if(!BATCH_READY){el.innerHTML='<p class="note">Loading…</p>';return}var seq=++SHARE_SEQ;var n=(CFG&&Number.isInteger(CFG.shares)&&CFG.shares>0)?CFG.shares:3;
   var uids=Object.keys(UPLOADERS).filter(function(u){return sharesOf(u).length});
-  if(user&&uids.length){try{var ps=await user.profiles(uids);uids.forEach(function(u){NAMES[u]=(ps[u]&&ps[u].name)||NAMES[u]||""})}catch(e){}}
+  await names(uids);if(seq!==SHARE_SEQ)return;
   function nm(u){return u===me?"you":(NAMES[u]||"a teammate")}
   var rows=[];for(var k=0;k<n;k++){var who=uids.filter(function(u){return sharesOf(u).indexOf(k)>-1});
     var up=who.map(function(u){var b=UPLOADERS[u];return nm(u)+": first pass "+((b.first||[]).length)+", second pass "+((b.second||[]).length)+" conversations uploaded"}).join("; ");
     var btn=!db||!me?"":(who.indexOf(me)>-1?'<button class="ghost" data-share="'+k+'" data-act="drop">Release</button>':(who.length?"":'<button data-share="'+k+'" data-act="take">Take share '+k+'</button>'));
     rows.push('<tr><td class="mono">share '+k+'</td><td>'+(who.length?'Taken by '+esc(who.map(nm).join(" and "))+(who.length>1?' <span class="pill warn">taken twice: agree who runs it</span>':''):'<span class="note">free</span>')+(up?'<div class="note">'+esc(up)+'</div>':'')+'</td><td>'+btn+'</td></tr>')}
   el.innerHTML='<table><tbody>'+rows.join("")+'</tbody></table>';
-  el.querySelectorAll("button[data-share]").forEach(function(b){b.addEventListener("click",async function(){var k=+b.getAttribute("data-share"),cur=myShares(),next=b.getAttribute("data-act")==="take"?cur.concat([k]):cur.filter(function(x){return x!==k});b.disabled=true;
-    try{await db.doc("batch/"+me).set(Object.assign({first:[],second:[]},UPLOADERS[me]||{},{shares:next,at:nowIso()}))}catch(e){b.disabled=false;$("upmsg").textContent="Couldn't save ("+esc(e&&e.code||"error")+"). You may need Contributor access."}})})}
+  el.querySelectorAll("button[data-share]").forEach(function(b){b.addEventListener("click",async function(){var k=+b.getAttribute("data-share"),take=b.getAttribute("data-act")==="take";b.disabled=true;
+    try{var cur=await myBatch(),sh=Array.isArray(cur.shares)?cur.shares.filter(function(x){return x!==k}):[];if(take)sh.push(k);await db.doc("batch/"+me).set(Object.assign({first:[],second:[]},cur,{shares:sh,at:nowIso()}))}catch(e){b.disabled=false;$("upmsg").textContent="Couldn't save ("+esc(e&&e.code||"error")+"). You may need Contributor access."}})})}
 function drawIdeas(){var all=[];Object.keys(IDEAS).forEach(function(u){(IDEAS[u]||[]).forEach(function(i){all.push(i)})});all.sort(function(a,b){return a.at<b.at?1:-1});$("ideas").innerHTML=all.length?all.map(function(i){return '<div class="idea">'+esc(i.text)+'</div>'}).join(""):'<p class="note">No ideas yet.</p>'}
 $("send").addEventListener("click",async function(){var t=$("idea").value.trim();if(!t||!db||!me)return;try{await db.doc("ideas/"+me).set({items:(IDEAS[me]||[]).concat([{text:t.slice(0,2000),at:nowIso()}])});$("idea").value="";$("sent").textContent="Shared."}catch(e){$("sent").textContent="Couldn't share ("+esc(e&&e.code||"error")+"). You may need Contributor access."}});
 
@@ -390,8 +400,8 @@ $("send").addEventListener("click",async function(){var t=$("idea").value.trim()
   if(user){try{me=await user.id()}catch(e){}}
   if(!me){setState("Sign in to claim conversations.")}
   db.doc("config/main").onSnapshot(function(s){CFG=s.data()||null;if(CFG&&me&&!job)$("next").disabled=false;drawShares()},function(){});
-  db.collection("status").onSnapshot(function(s){clearTimeout(to);STATUS={};s.docs.forEach(function(d){STATUS[d.id]=d.data()||{}});drawTracker()},function(e){clearTimeout(to);$("progtext").textContent="Couldn't load progress ("+esc(e&&e.code)+")."});
-  db.collection("batch").onSnapshot(function(s){UPLOADERS={};s.docs.forEach(function(d){UPLOADERS[d.id]=d.data()||{}});drawTracker();drawShares()},function(){$("shares").innerHTML='<p class="note">Couldn\'t load shares.</p>'});
+  db.collection("status").onSnapshot(function(s){clearTimeout(to);STATUS_READY=true;STATUS={};s.docs.forEach(function(d){STATUS[d.id]=d.data()||{}});drawTracker()},function(e){clearTimeout(to);$("progtext").textContent="Couldn't load progress ("+esc(e&&e.code)+")."});
+  db.collection("batch").onSnapshot(function(s){BATCH_READY=true;UPLOADERS={};s.docs.forEach(function(d){UPLOADERS[d.id]=d.data()||{}});drawTracker();drawShares()},function(){$("shares").innerHTML='<p class="note">Couldn\'t load shares.</p>'});
   db.collection("ideas").onSnapshot(function(s){IDEAS={};s.docs.forEach(function(d){var v=d.data();IDEAS[d.id]=v&&Array.isArray(v.items)?v.items:[]});drawIdeas()},function(){});
   try{if(localStorage.getItem("kw.guide.seen"))$("guidebox").open=false;localStorage.setItem("kw.guide.seen","1")}catch(e){}
   setInterval(function(){if(Object.keys(STATUS).length)drawTracker()},60000);

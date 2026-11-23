@@ -104,8 +104,11 @@ labels (the earliest upload is used, the same rule as the workbench). Neither fi
 - **Labels are made once.** Nothing is relabelled afterwards; rule changes found later go to v2.
 - **Per turn, never the whole conversation:** a turn is judged only from itself and earlier turns.
 - **Never paste conversations anywhere else, and never use the client chats in this workflow.**
-- **Don't click through audits.** The audit measures Claude; accepting without reading makes Claude
-  look perfect and hides its mistakes.
+- **Don't rush audits.** The audit measures Claude; careless answers make Claude look worse or better
+  than it is and hide its real mistakes.
+- **The 120 minimum replaces policy §7's "audit a random 10%"** for auditors. The policy file is
+  frozen (the batch script checks its hash), so it still says 10%: the 10% is the sample drawn, and
+  at least 120 of it must be audited.
 
 ## For a teammate's Claude
 
