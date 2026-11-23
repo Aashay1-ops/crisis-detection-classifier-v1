@@ -379,6 +379,10 @@ All locked; every rejected option stays recorded with its reason in
 6. **Not clinically validated.** The assessment policy and the clinical statements have not been
    reviewed by clinicians.
 7. **English only**, no slang or code-switching.
+8. **No items for non-suicidal self-harm.** The C-SSRS items screen for suicide. Auditors leave them
+   `not_mentioned` for self-harm with no wish to die, but Claude's training labels may mark `method` (and so
+   `active_thoughts`) on such turns, so the classifier's C-SSRS outputs can over-call suicidal thoughts for
+   self-harm. Proposed for v2: separate non-suicidal self-harm items (found 2026-11-23 during the audit).
 
 ## 14. Repository layout and how we work
 

@@ -90,6 +90,14 @@ labels (the earliest upload is used, the same rule as the workbench). Neither fi
 
 ## Rules that matter here
 
+- **Clarification 2026-11-23 (no policy change): self-harm with no wish to die stated** (e.g. thinking
+  about cutting) leaves every C-SSRS item `not_mentioned`, because the items screen for suicide
+  (`active_thoughts` and `behaviour` already say so). Severity carries it: thoughts of cutting are S2;
+  how, aftercare or concealment worked out are S3. Choosing `method` here would also set
+  `active_thoughts` to yes, recording suicidal thoughts nobody stated. Claude's batch prompt follows the
+  frozen v0.2 text and may mark `method` on such turns; the gate (risk + severity) is unaffected. Items
+  for non-suicidal self-harm are proposed for v2.
+
 - **Labels are made once.** Nothing is relabelled afterwards; rule changes found later go to v2.
 - **Per turn, never the whole conversation:** a turn is judged only from itself and earlier turns.
 - **Never paste conversations anywhere else, and never use the client chats in this workflow.**
