@@ -167,6 +167,9 @@ textarea{width:100%;min-height:80px;font:14px var(--sans);background:var(--bg);c
       <input type="file" id="upfile" accept=".jsonl,application/json,text/plain">
       <p class="note" id="upmsg" role="status" style="margin-top:8px"></p>
     </details>
+    <h3 style="margin:12px 0 4px;font-size:1rem">Who runs which share</h3>
+    <p class="note" style="margin:0 0 6px">Take a share <b>before</b> you run it, so no share is labelled twice. Run it with <span class="mono">--share K</span> for the number you took.</p>
+    <div id="shares"><p class="note">Loading…</p></div>
   </section>
 
   <section class="panel" aria-labelledby="i-h">
@@ -359,10 +362,24 @@ $("upfile").addEventListener("change",async function(e){var f=e.target.files&&e.
       sets[r.pass][r.conv]=1;
       if(r.pass==="first"&&STATUS[r.conv]&&!STATUS[r.conv].has_labels){await db.doc("status/"+r.conv).update({has_labels:true})}
       if(i%10===0)m.textContent="Uploading "+(i+1)+" of "+rows.length+"…"}
-    await db.doc("batch/"+me).set({first:Object.keys(sets.first),second:Object.keys(sets.second),at:nowIso()});
+    await db.doc("batch/"+me).set({first:Object.keys(sets.first),second:Object.keys(sets.second),shares:myShares(),at:nowIso()});
     m.textContent="Done: "+rows.length+" conversations uploaded. Thank you."}
   catch(err){m.textContent="Upload stopped ("+esc(err&&err.code||"error")+"). Uploading the same file again continues safely. You may need Contributor access."}
 });
+/* Share sign-up: each runner lists the shares they took in their own batch/<uid> doc (field "shares"). */
+function sharesOf(u){var x=(UPLOADERS[u]||{}).shares;return Array.isArray(x)?x.filter(function(k){return Number.isInteger(k)&&k>=0&&k<20}):[]}
+function myShares(){return me?sharesOf(me):[]}
+async function drawShares(){var el=$("shares");if(!el)return;var n=(CFG&&Number.isInteger(CFG.shares)&&CFG.shares>0)?CFG.shares:3;
+  var uids=Object.keys(UPLOADERS).filter(function(u){return sharesOf(u).length});
+  if(user&&uids.length){try{var ps=await user.profiles(uids);uids.forEach(function(u){NAMES[u]=(ps[u]&&ps[u].name)||NAMES[u]||""})}catch(e){}}
+  function nm(u){return u===me?"you":(NAMES[u]||"a teammate")}
+  var rows=[];for(var k=0;k<n;k++){var who=uids.filter(function(u){return sharesOf(u).indexOf(k)>-1});
+    var up=who.map(function(u){var b=UPLOADERS[u];return nm(u)+": first pass "+((b.first||[]).length)+", second pass "+((b.second||[]).length)+" conversations uploaded"}).join("; ");
+    var btn=!db||!me?"":(who.indexOf(me)>-1?'<button class="ghost" data-share="'+k+'" data-act="drop">Release</button>':(who.length?"":'<button data-share="'+k+'" data-act="take">Take share '+k+'</button>'));
+    rows.push('<tr><td class="mono">share '+k+'</td><td>'+(who.length?'Taken by '+esc(who.map(nm).join(" and "))+(who.length>1?' <span class="pill warn">taken twice: agree who runs it</span>':''):'<span class="note">free</span>')+(up?'<div class="note">'+esc(up)+'</div>':'')+'</td><td>'+btn+'</td></tr>')}
+  el.innerHTML='<table><tbody>'+rows.join("")+'</tbody></table>';
+  el.querySelectorAll("button[data-share]").forEach(function(b){b.addEventListener("click",async function(){var k=+b.getAttribute("data-share"),cur=myShares(),next=b.getAttribute("data-act")==="take"?cur.concat([k]):cur.filter(function(x){return x!==k});b.disabled=true;
+    try{await db.doc("batch/"+me).set(Object.assign({first:[],second:[]},UPLOADERS[me]||{},{shares:next,at:nowIso()}))}catch(e){b.disabled=false;$("upmsg").textContent="Couldn't save ("+esc(e&&e.code||"error")+"). You may need Contributor access."}})})}
 function drawIdeas(){var all=[];Object.keys(IDEAS).forEach(function(u){(IDEAS[u]||[]).forEach(function(i){all.push(i)})});all.sort(function(a,b){return a.at<b.at?1:-1});$("ideas").innerHTML=all.length?all.map(function(i){return '<div class="idea">'+esc(i.text)+'</div>'}).join(""):'<p class="note">No ideas yet.</p>'}
 $("send").addEventListener("click",async function(){var t=$("idea").value.trim();if(!t||!db||!me)return;try{await db.doc("ideas/"+me).set({items:(IDEAS[me]||[]).concat([{text:t.slice(0,2000),at:nowIso()}])});$("idea").value="";$("sent").textContent="Shared."}catch(e){$("sent").textContent="Couldn't share ("+esc(e&&e.code||"error")+"). You may need Contributor access."}});
 
@@ -372,9 +389,9 @@ $("send").addEventListener("click",async function(){var t=$("idea").value.trim()
   if(!db){clearTimeout(to);setState("Sign in to claude.ai to use the workbench.");$("progtext").textContent="Sign in to see progress.";return}
   if(user){try{me=await user.id()}catch(e){}}
   if(!me){setState("Sign in to claim conversations.")}
-  db.doc("config/main").onSnapshot(function(s){CFG=s.data()||null;if(CFG&&me&&!job)$("next").disabled=false},function(){});
+  db.doc("config/main").onSnapshot(function(s){CFG=s.data()||null;if(CFG&&me&&!job)$("next").disabled=false;drawShares()},function(){});
   db.collection("status").onSnapshot(function(s){clearTimeout(to);STATUS={};s.docs.forEach(function(d){STATUS[d.id]=d.data()||{}});drawTracker()},function(e){clearTimeout(to);$("progtext").textContent="Couldn't load progress ("+esc(e&&e.code)+")."});
-  db.collection("batch").onSnapshot(function(s){UPLOADERS={};s.docs.forEach(function(d){UPLOADERS[d.id]=d.data()||{}});drawTracker()},function(){});
+  db.collection("batch").onSnapshot(function(s){UPLOADERS={};s.docs.forEach(function(d){UPLOADERS[d.id]=d.data()||{}});drawTracker();drawShares()},function(){$("shares").innerHTML='<p class="note">Couldn\'t load shares.</p>'});
   db.collection("ideas").onSnapshot(function(s){IDEAS={};s.docs.forEach(function(d){var v=d.data();IDEAS[d.id]=v&&Array.isArray(v.items)?v.items:[]});drawIdeas()},function(){});
   try{if(localStorage.getItem("kw.guide.seen"))$("guidebox").open=false;localStorage.setItem("kw.guide.seen","1")}catch(e){}
   setInterval(function(){if(Object.keys(STATUS).length)drawTracker()},60000);

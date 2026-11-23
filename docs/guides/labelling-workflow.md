@@ -51,6 +51,9 @@ python code/labelling/label_batch.py run WORK --share K --pass second
 - **Resumable:** if your seat hits its usage limit, the script stops and says so. Run the same
   command later and it continues where it stopped. Rejected or failed conversations are retried on
   the next run.
+- **Take your share first:** on the workbench, under **Who runs which share**, press **Take share K**
+  before running, and use that K. The table shows who took each share and how much they have uploaded,
+  so no share is labelled twice.
 - **Upload:** on the workbench, open **For batch runners: upload your Claude labels** and pick
   `WORK/labels_first_share<K>.jsonl` (then `labels_second_share<K>.jsonl`). Uploading again is safe.
 
