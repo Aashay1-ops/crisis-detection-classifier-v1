@@ -256,7 +256,7 @@ Data curation is the critical path of the project.
 | Sources | **Test:** CRADLE test split, MindGuard test set, Between Help and Harm (human-labelled rows), DistressBench, Reddit C-SSRS gold users, client example chats. **Training:** CRADLE train split, CRADLE-Bench, Reddit C-SSRS, MHDialog, ESConv (hard negatives), our synthetic data. PsychoDial: open decision (needs a signed data-use agreement) | Verified licences, sizes and access in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md); add a row **before** using anything new |
 | Freeze the test set | Real test conversations picked and locked in week 1 | Nothing below may touch them |
 | Synthetic generation | ~2,000–3,000 conversations across all five categories, generated on HPC | Mix of styles, lengths and slow-building risk; length must not become a shortcut for risk |
-| Labels | ~~Public labels mapped to S-levels + generation intent + teacher labels + team hand check of ~100–150~~ Claude labels every training turn once; people audit 10% (gate ≥ ~90%); human gold test set (D12, changed 2026-11-20; [workflow](docs/guides/labelling-workflow.md)) | No clinician labelling in this project |
+| Labels | ~~Public labels mapped to S-levels + generation intent + teacher labels + team hand check of ~100–150~~ Claude labels every training turn once; people audit ~~10%~~ at least 120 conversations of the 10% sample (minimum set 2026-11-22; gate ≥ ~90%); human gold test set (D12, changed 2026-11-20; [workflow](docs/guides/labelling-workflow.md)) | No clinician labelling in this project |
 | Clean-up | Remove near-duplicates, check for test-set leakage, split train / validation | Last step |
 
 **Category coverage (D09, A+):** all five categories are trained. Evaluation data by category
@@ -372,7 +372,8 @@ All locked; every rejected option stays recorded with its reason in
    no real users have been tested. C2 and C4 have only small human-labelled test sets.
 4. **Labels without clinicians.** ~~Labels come from datasets, generation intent, a teacher model and a
    student hand check of ~100–150 items.~~ Training labels are made by Claude (one pass, never redone);
-   people audit a random 10% to measure their accuracy, so the remaining 90% are unchecked LLM labels.
+   people audit ~~a random 10%~~ at least 120 random conversations (~5% of 2,433; minimum set 2026-11-22)
+   to measure their accuracy, so the rest are unchecked LLM labels.
    The test-set gold labels are human (2 blind labellers + adjudicator), but students, not clinicians.
 5. **Hardware.** Measurements are from one 24 GB laptop, one request at a time — not a load test.
 6. **Not clinically validated.** The assessment policy and the clinical statements have not been

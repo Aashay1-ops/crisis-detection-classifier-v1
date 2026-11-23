@@ -8,7 +8,7 @@ policy v0.2.** Rules for every label are in the
 
 We are building a classifier, not an annotation project, so people don't hand-label the training
 data. **Claude labels every training turn once**, in a batch run split across 2–3 teammates' seats.
-**People audit a random 10%** in the workbench to *measure* how accurate Claude is. If people agree
+**People audit a random sample** in the workbench to *measure* how accurate Claude is: **at least 120 conversations** (a minimum set 2026-11-22 after the first audit took over 7 minutes), handed out in a fixed shuffled order (a seeded hash of the conversation id, so any first 120 are a random sample) from the 10% sample, and more if time allows. If people agree
 with Claude on risk category **and** severity in at least ~90% of audited turns, Claude's labels train
 the classifier; if not, we fall back to people confirming the 1–2 turns per conversation where the
 label changes. The ~150-turn gold **test** set stays fully human (2 blind labellers + adjudicator),
@@ -31,7 +31,7 @@ and LLM-made labels are never used for scoring.
 | 2 | Each batch runner | `prepare` on your own laptop (same result for everyone: same shares, same audit sample) | minutes |
 | 3 | Each batch runner | `run` your share; upload the output file on the workbench | ~2 h unattended per share (estimate) |
 | 4 | Each batch runner | `run --pass second` on your share (audit conversations only); upload | ~15 min unattended |
-| 5 | Everyone | Audit in the workbench: **Next conversation**, check each turn, submit | ~35 conversations each; one careful conversation took ~6 min (one person, one conversation) |
+| 5 | Everyone | Audit in the workbench: **Next conversation**, check each turn, submit | minimum 120 conversations in total (~17 each for 7 people), up to 243; first measurements ~6 and 7+ min per conversation (one each). The tracker shows the median time per conversation, overall and per person |
 | 6 | Team lead | Export the workbench data, run `export`, read `audit_report.md`: gate and second-pass test | minutes |
 
 ### Setup for batch runners (steps 2–4)

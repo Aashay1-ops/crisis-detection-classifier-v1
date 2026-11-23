@@ -298,7 +298,8 @@ def cmd_audit_files(a):
     W = outside_repo(a.work); O = outside_repo(a.out)
     man = json.load(open(os.path.join(W, "manifest.json"))); audit = man["audit"]
     convs = {c["id"]: c for c in load_jsonl(os.path.join(W, "conversations.jsonl")) if c["id"] in set(audit)}
-    for n, cid in enumerate(audit):
+    order = list(audit); random.Random(AUDIT_SEED).shuffle(order)  # claim order must be random, not sorted by id
+    for n, cid in enumerate(order):
         c = convs[cid]
         json.dump({"data": {"conv": c["conv"], "marked": c["marked"], "words": c["words"], "source": "CRADLE " + c["split"], "set": "audit"}},
                   open(os.path.join(O, f"conv_{cid}.json"), "w", encoding="utf-8"), ensure_ascii=False)
