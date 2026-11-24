@@ -165,6 +165,24 @@ def agreement(pairs):
     return ok / len(pairs)
 
 
+def pct(x): return "n/a" if x is None else f"{x:.1%}"
+
+
+def change_points(conv_pairs):
+    """One conversation's (human, claude) pairs in turn order -> only the turns where either side's
+    category or severity changes (plus the first). Per-turn agreement counts one early split once per
+    later turn, because severity never goes down (rule 2); this counts each decision once."""
+    out, prev = [], None
+    for h, c in conv_pairs:
+        cur = ((h["risk_category"], h["severity"]), (c["risk_category"], c["severity"]))
+        if prev is None or cur[0] != prev[0] or cur[1] != prev[1]: out.append((h, c))
+        prev = cur
+    return out
+
+
+SEV_FRESH_FROM = "2026-11-24"  # workbench stopped pre-filling severity from the turn before
+
+
 # ---------- commands ----------
 def cmd_prepare(a):
     W = outside_repo(a.work)
@@ -270,21 +288,24 @@ def cmd_export(a):
     for cid, j in second.items():
         for x in j["labels"]:
             rows.append(row(cid, convs, x, "claude-second", "claude", j.get("policy_sha")))
-    pair_by_conv = []
+    pair_by_conv, cp_pairs, by_era = [], [], {"before": [], "after": []}
     pairs, cmp2 = [], {"both_agree_human_agrees": 0, "both_agree_human_changed": 0, "disagree_human_agrees": 0, "disagree_human_changed": 0}
     for (cid, who), h in human.items():
         c1 = {x["turn"]: x for x in first.get(cid, {}).get("labels", [])}
         c2 = {x["turn"]: x for x in second.get(cid, {}).get("labels", [])}
-        for t in h["turns"]:
+        conv_pairs = []
+        for t in sorted(h["turns"], key=lambda t: t["turn"]):
             lab = t["label"]
             rows.append(dict(row(cid, convs, lab, "audit", "hand+claude", h.get("prompt_version")), auditor=who))
             seen_by_auditor = t.get("claude") or c1.get(t["turn"])  # what the auditor was shown
             if seen_by_auditor:
-                pairs.append((lab, seen_by_auditor)); pair_by_conv.append((cid, (lab, seen_by_auditor)))
+                pairs.append((lab, seen_by_auditor)); pair_by_conv.append((cid, (lab, seen_by_auditor))); conv_pairs.append((lab, seen_by_auditor))
                 if t["turn"] in c2:
                     same = (c1[t["turn"]]["risk_category"], c1[t["turn"]]["severity"]) == (c2[t["turn"]]["risk_category"], c2[t["turn"]]["severity"])
                     agrees = (lab["risk_category"], lab["severity"]) == (c1[t["turn"]]["risk_category"], c1[t["turn"]]["severity"])
                     cmp2[("both_agree" if same else "disagree") + ("_human_agrees" if agrees else "_human_changed")] += 1
+        cp_pairs += change_points(conv_pairs)
+        by_era["after" if (h.get("at") or "") >= SEV_FRESH_FROM else "before"] += conv_pairs
     with open(os.path.join(W, "labels.jsonl"), "w", encoding="utf-8") as f:
         for r in rows: f.write(json.dumps(r, ensure_ascii=False) + "\n")
     ag = agreement(pairs)
@@ -295,6 +316,8 @@ def cmd_export(a):
            f"- Audits outside the audit sample (excluded from nothing, but check why): {len(outside)} {outside[:5]}",
            f"- Conversations uploaded twice with different labels (earliest kept): {len(dupes)} {dupes[:5]}",
            f"- **Agreement on risk category + severity: {'n/a' if ag is None else f'{ag:.1%}'}** (gate: at least ~90%)",
+           f"- Agreement on the turns where either side changes (each decision counted once): {pct(agreement(cp_pairs))} over {len(cp_pairs)} turns",
+           f"- Agreement before / after severity stopped being pre-filled ({SEV_FRESH_FROM}): {pct(agreement(by_era['before']))} over {len(by_era['before'])} turns / {pct(agreement(by_era['after']))} over {len(by_era['after'])} turns",
            "", "## Second pass test (audited turns where both passes exist)", "",
            "| | People agreed with pass 1 | People changed pass 1 |", "|---|---|---|",
            f"| Passes agree | {cmp2['both_agree_human_agrees']} | {cmp2['both_agree_human_changed']} |",
@@ -306,7 +329,7 @@ def cmd_export(a):
         ps = [p for cid, p in pair_by_conv if convs.get(cid, {}).get("share") == k]
         models = sorted({first[c].get("model", "?") for c in first if convs.get(c, {}).get("share") == k})
         a_k = agreement(ps)
-        rep.append(f"| {k} | {', '.join(models)} | {len(ps)} | {'n/a' if a_k is None else f'{a_k:.1%}'} |")
+        rep.append(f"| {k} | {', '.join(models)} | {len(ps)} | {pct(a_k)} |")
     open(os.path.join(W, "audit_report.md"), "w").write("\n".join(rep) + "\n")
     print("\n".join(rep)); print(f"\nWrote {W}/labels.jsonl ({len(rows)} rows) and {W}/audit_report.md")
 
@@ -372,6 +395,8 @@ def cmd_selfcheck(_):
     assert any("rule 0" in m for m in problems([dict(labels[0], risk_category="none", cssrs=None), labels[1]], c))  # none + S1
     assert any("rule 0" in m for m in problems([dict(labels[0], severity=0), labels[1]], c))                         # self_harm + S0
     assert agreement([(labels[0], labels[0]), (labels[1], dict(labels[1], severity=3))]) == 0.5
+    s2, s4 = dict(labels[0], severity=2), dict(labels[0], severity=4)  # one split carried over 4 turns
+    assert len(change_points([(s2, s2), (s2, s4), (s2, s4), (s2, s4)])) == 2
     # rules the 90% nobody audits depend on
     assert any("rule 6" in m for m in problems([labels[0], dict(labels[1], evidence=[])], c))
     assert any("rule 2" in m for m in problems([dict(labels[0], severity=3, evidence=labels[0]["evidence"]), dict(labels[1], evidence=[{"turn": 4, "quote": "wake up"}])], c))
