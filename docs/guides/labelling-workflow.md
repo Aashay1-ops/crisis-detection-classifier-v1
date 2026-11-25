@@ -69,7 +69,7 @@ Open the workbench, read **How to label** at the top, then press **Next conversa
 nobody else has. **The audit is blind:** Claude's labels stay hidden until you submit, so the
 agreement number isn't inflated by people seeing Claude's answer first. Label risk category,
 severity, time and the C-SSRS items for each turn yourself (hover over any option for its meaning);
-each turn starts from your own answer for the turn before, ~~and~~ **except severity, which you choose fresh on every turn** (CHANGED 2026-11-24: carrying severity forward made auditors miss a later turn that escalates; audits before this date were made with it pre-filled), and the page checks your answers against
+each turn starts from your own answer for the turn before, ~~and~~ **except severity, which you choose fresh on every turn** (CHANGED 2026-11-24: carrying severity forward made auditors miss a later turn that escalates; audits before this date were made with it pre-filled; precisely, before 03:17 UTC on 24 Nov, when that workbench version went live), and the page checks your answers against
 the rules. Distress is not audited. Submit, and the next one opens. The tracker shows team progress
 and the live agreement with Claude.
 

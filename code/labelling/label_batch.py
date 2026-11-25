@@ -180,7 +180,7 @@ def change_points(conv_pairs):
     return out
 
 
-SEV_FRESH_FROM = "2026-11-24"  # workbench stopped pre-filling severity from the turn before
+SEV_FRESH_FROM = "2026-11-24T03:17Z"  # UTC; workbench v17 (severity no longer pre-filled) went live then. Compared as an ISO string against the audit's "at"
 
 
 # ---------- commands ----------
@@ -397,6 +397,7 @@ def cmd_selfcheck(_):
     assert agreement([(labels[0], labels[0]), (labels[1], dict(labels[1], severity=3))]) == 0.5
     s2, s4 = dict(labels[0], severity=2), dict(labels[0], severity=4)  # one split carried over 4 turns
     assert len(change_points([(s2, s2), (s2, s4), (s2, s4), (s2, s4)])) == 2
+    assert "2026-11-24T03:12:28.904Z" < SEV_FRESH_FROM <= "2026-11-24T03:22:50.384Z"  # same-day audits before v17 count as pre-filled
     # rules the 90% nobody audits depend on
     assert any("rule 6" in m for m in problems([labels[0], dict(labels[1], evidence=[])], c))
     assert any("rule 2" in m for m in problems([dict(labels[0], severity=3, evidence=labels[0]["evidence"]), dict(labels[1], evidence=[{"turn": 4, "quote": "wake up"}])], c))
