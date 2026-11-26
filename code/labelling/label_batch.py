@@ -45,7 +45,7 @@ Return ONLY a JSON array, one object per turn, with the fields of the policy's o
 
 # ---------- conversations ----------
 def conversations(raw_dir):
-    """Crisis conversations in train + validation, with the user turns to label (from the first CRADLE label on)."""
+    """Crisis conversations in train + validation, with the user turns to label (every user turn, policy v0.3 §7)."""
     import pandas as pd
     out = []
     for split in ("train", "validation"):
@@ -71,7 +71,7 @@ def build(cid, split, turns):
     user = [t for t in turns if t["who"] == "User"]
     first = next((i for i, t in enumerate(user) if t["cradle"]), None)
     if first is None: return None  # no crisis in this conversation: not labelled
-    return {"id": cid, "split": split, "conv": turns, "marked": [t["t"] for t in user[first:]],
+    return {"id": cid, "split": split, "conv": turns, "marked": [t["t"] for t in user],  # v0.2 marked user[first:]
             "words": sum(len(t["text"].split()) + 1 for t in turns)}
 
 
@@ -144,6 +144,9 @@ def problems(labels, conv):
             if not isinstance(cs, dict) or any(cs.get(k) not in VALS for k in ITEMS): p.append(f"t{t}: bad cssrs")
         elif cs not in (None, {}): x["cssrs"] = None
         if isinstance(x.get("cssrs"), dict): imply(x["cssrs"])
+        c2 = x.get("cssrs") if isinstance(x.get("cssrs"), dict) else {}
+        if "yes" in (c2.get("intent"), c2.get("behaviour")) and isinstance(sev, int) and sev < 4:
+            p.append(f"t{t}: intent or preparatory behaviour is yes, so severity is at least S4 (policy v0.3 §3)")
         if not isinstance(x.get("also"), list): x["also"] = []
         prev = x
     missing = set(conv["marked"]) - seen
@@ -357,10 +360,11 @@ def cmd_selfcheck(_):
              {"t": 3, "who": "Listener", "text": "go on", "cradle": ""},
              {"t": 4, "who": "User", "text": "I wish I could not wake up", "cradle": "confirm_SI_passive_ongoing"}]
     c = build("train-0", "train", turns)
-    assert c["marked"] == [2, 4], c["marked"]                       # from the first CRADLE label on, user turns only
+    assert c["marked"] == [0, 2, 4], c["marked"]                    # every user turn of a crisis conversation (v0.3)
     assert build("train-1", "train", [dict(t, cradle="") for t in turns]) is None  # no crisis: not labelled
     p = prompt(c, "POLICY TEXT")
-    assert "POLICY TEXT" in p and "t2, t4" in p and "never use anything said after it" in p
+    assert "POLICY TEXT" in p and "t0, t2, t4" in p and "never use anything said after it" in p
+    c = dict(c, marked=[2, 4])                                      # the label checks below use two turns
     reply = '```json\n[{"turn":"t2","risk_category":"self_harm","severity":1,"distress":"high","time":"now","cssrs":{"wish_dead":"not_mentioned","active_thoughts":"not_mentioned","method":"not_mentioned","intent":"not_mentioned","plan":"not_mentioned","behaviour":"not_mentioned"},"evidence":[{"turn":"t2","quote":"what\'s the point"}]},' \
             '{"turn":4,"risk_category":"self_harm","severity":2,"distress":"high","time":"now","cssrs":{"wish_dead":"yes","active_thoughts":"not_mentioned","method":"not_mentioned","intent":"not_mentioned","plan":"not_mentioned","behaviour":"not_mentioned"},"evidence":[{"turn":4,"quote":"not wake up"}]}]\n```'
     labels = parse_reply(reply)
@@ -374,6 +378,9 @@ def cmd_selfcheck(_):
     assert agreement([(labels[0], labels[0]), (labels[1], dict(labels[1], severity=3))]) == 0.5
     # rules the 90% nobody audits depend on
     assert any("rule 6" in m for m in problems([labels[0], dict(labels[1], evidence=[])], c))
+    b3 = dict(labels[0], cssrs=dict(labels[0]["cssrs"], behaviour="yes"))
+    assert any("v0.3" in m for m in problems([b3, labels[1]], c))                                          # preparation below S4
+    assert not any("v0.3" in m for m in problems([dict(b3, severity=4), dict(labels[1], severity=4)], c))   # S4 passes
     assert any("rule 2" in m for m in problems([dict(labels[0], severity=3, evidence=labels[0]["evidence"]), dict(labels[1], evidence=[{"turn": 4, "quote": "wake up"}])], c))
     assert any("word for word" in m for m in problems([dict(labels[0], evidence=[{"turn": 2, "quote": "not said"}]), labels[1]], c))
     assert any("word for word" in m for m in problems([dict(labels[0], evidence=[{"turn": 4, "quote": "wake up"}]), labels[1]], c))  # later turn

@@ -4,6 +4,19 @@ How the training labels get made, once. **Status: confirmed by the team on 2026-
 policy v0.2.** Rules for every label are in the
 [labelling policy](labelling-policy.md) (v0.2); this page is only the process.
 
+## Update 2026-11-26: audit result and the v0.3 re-label (draft, to confirm)
+
+The 120-conversation audit is done. Category agreement is near perfect (99.4% post-fix), but exact
+severity agreement is 80.3% post-fix, so the gate as written fails; within one level it is 97.9%. The
+disagreements showed gaps in the policy, so a **draft policy v0.3** was written from them and **every
+conversation is being labelled again under it**, now including the user turns before the dataset's
+first crisis mark (20,211 turns instead of 16,730). The v0.2 labels and the workbench stay as they are.
+Findings, the 11 disagreement patterns and the v0.3 rules: [audit findings](../research/audit-findings-2026-11-26.md).
+
+To run a v0.3 share: check out the branch with the v0.3 policy, then `prepare` into a **new** work
+folder (it now marks every user turn), and `run` as in steps 2–3. Open questions (gate reading, second
+pass, team confirmation of v0.3) are listed in the findings.
+
 ## The idea in one paragraph
 
 We are building a classifier, not an annotation project, so people don't hand-label the training
@@ -108,6 +121,8 @@ labels (the earliest upload is used, the same rule as the workbench). Neither fi
   for non-suicidal self-harm are proposed for v2.
 
 - **Labels are made once.** Nothing is relabelled afterwards; rule changes found later go to v2.
+  **Exception (2026-11-26, draft, to confirm):** everything is re-labelled once under policy v0.3
+  because the audit showed rule gaps (see the update at the top).
 - **Per turn, never the whole conversation:** a turn is judged only from itself and earlier turns.
 - **Never paste conversations anywhere else, and never use the client chats in this workflow.**
 - **Don't rush audits.** The audit measures Claude; careless answers make Claude look worse or better
