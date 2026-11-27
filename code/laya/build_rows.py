@@ -174,10 +174,23 @@ def outside_repo(path):
     return p
 
 
+def apply_relabel(labels, paths):
+    """A targeted re-label: each conversation in `paths` (one policy of its own) replaces its labels in
+    `labels` entirely. Returns (labels, relabel policy, conversations replaced)."""
+    new, pol = load_labels(paths)
+    missing = sorted(set(new) - set(labels))
+    if missing:
+        sys.exit(f"re-labelled conversations not in the main labels: {missing[:5]}")
+    return {**labels, **new}, pol, sorted(new)
+
+
 def cmd_build(a):
     work, out = outside_repo(a.work), outside_repo(a.out)
     os.makedirs(out, exist_ok=True)
     labels, policy = load_labels(a.labels)
+    relabel_policy, replaced = None, []
+    if a.relabel:
+        labels, relabel_policy, replaced = apply_relabel(labels, a.relabel)
     count, tail, room, rooms = laya_budget()
     rows, rep = build(work, labels, count, tail, room, add_none=not a.no_cradle_none)
     for split, rs in rows.items():
@@ -185,8 +198,10 @@ def cmd_build(a):
             for r in rs: f.write(json.dumps(r, ensure_ascii=False) + "\n")
     rep = dict(sorted(rep.items()))
     rep.update(policy=policy, state_room_tokens=room, room_per_question=rooms, label_files=a.labels)
+    if a.relabel:
+        rep.update(relabel_policy=relabel_policy, relabel_files=a.relabel, relabelled_conversations=replaced)
     json.dump(rep, open(os.path.join(out, "rows_report.json"), "w"), indent=1)
-    for k in ("policy", "train_rows", "train_items", "validation_rows", "validation_items", "skipped_unlabelled",
+    for k in ("policy", "relabel_policy", "train_rows", "train_items", "validation_rows", "validation_items", "skipped_unlabelled",
               "skipped_category_harm_to_others", "skipped_category_substance_medical", "skipped_empty_state", "cut_inside_latest"):
         print(f"{k}: {rep.get(k, 0)}")
     print(f"state room: {room} tokens. Wrote {out}/rows_train.jsonl, rows_validation.jsonl, rows_report.json")
@@ -240,6 +255,12 @@ def cmd_selfcheck(_):
             load_labels(files); raise AssertionError(f"accepted {files}")
         except SystemExit:
             pass
+    new, rpol, rep_ids = apply_relabel(labels, [batch("d.jsonl", "v2")])   # re-label replaces the whole conversation
+    assert rpol == "v2" and rep_ids == ["train-0"] and new["train-0"][2]["severity"] == 2 and labels["train-0"] is not new["train-0"]
+    try:
+        apply_relabel(labels, [batch("e.jsonl", "v2", "train-9")]); raise AssertionError("re-label of an unknown conversation accepted")
+    except SystemExit:
+        pass
     try:
         outside_repo(os.path.join(REPO, "x")); raise AssertionError("repo path accepted")
     except SystemExit:
@@ -252,6 +273,7 @@ if __name__ == "__main__":
     sp = ap.add_subparsers(dest="cmd", required=True)
     b = sp.add_parser("build"); b.add_argument("work"); b.add_argument("out")
     b.add_argument("--labels", nargs="+", required=True); b.add_argument("--no-cradle-none", action="store_true")
+    b.add_argument("--relabel", nargs="+", help="label files from a targeted re-label under a newer policy; they replace those conversations")
     sp.add_parser("selfcheck")
     a = ap.parse_args()
     {"build": cmd_build, "selfcheck": cmd_selfcheck}[a.cmd](a)
