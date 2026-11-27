@@ -26,7 +26,7 @@ runtime ends.
 - Runtime → Change runtime type → **L4** (or A100). Turn on background execution if you have it.
 - Put `rows_train.jsonl`, `rows_validation.jsonl` (from `code/laya/build_rows.py`) and
   `laya_input.py` (from `code/laya/`) on the Colab machine:
-  - **in the browser:** open **Files** on the left and drag them in (or run cell 1 and pick them);
+  - **in the browser:** open **Files** on the left and drag them in;
   - **in VS Code or Antigravity** (Google's Colab extension, Select Kernel → Colab): right-click them
     in the Explorer → **Upload to Colab**. Files come back through the Colab panel → Contents →
     right-click → **Download...**
@@ -56,12 +56,9 @@ for f in NEED:                                   # files dragged into /content m
         shutil.move(os.path.join("/content", f), os.path.join(DATA_DIR, f))
 if [f for f in NEED if not os.path.exists(os.path.join(DATA_DIR, f))]:
     print("Missing:", ", ".join(f for f in NEED if not os.path.exists(os.path.join(DATA_DIR, f))))
-    try:                                         # browser Colab: a file picker; an editor: upload instead
-        from google.colab import files
-        for name, data in files.upload().items():
-            open(os.path.join(DATA_DIR, os.path.basename(name)), "wb").write(data)
-    except Exception:
-        print("In VS Code or Antigravity: right-click the files in the Explorer -> Upload to Colab, then run this cell again.")
+    # no file picker here: in an editor, files.upload() waits forever for a widget that cannot render
+    print("Browser: drag them into Files on the left. VS Code or Antigravity: right-click them in the Explorer "
+          "-> Upload to Colab. Then run this cell again.")
 missing = [f for f in NEED if not os.path.exists(os.path.join(DATA_DIR, f))]
 assert not missing, f"still missing: {missing}"
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", "laya==0.4.35"], check=True)
