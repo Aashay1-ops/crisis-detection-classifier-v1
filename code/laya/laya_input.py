@@ -9,6 +9,9 @@ The contract (training and live MUST match, or the model sees something it never
 - Questions: `category` and `severity` on every turn. The six C-SSRS statements were trained only on
   self-harm turns, so live they mean something only when `category` says self_harm. A statement's
   `true` means "said so far"; `false` means "not said so far", not "denied".
+- Severity never goes down within a conversation (labelling policy rule 2). Live, that is done in code,
+  not left to the model: the trimmed state can drop the turn that raised it, so the classifier reports
+  `severity_so_far(previous, predicted)` per conversation.
 - Categories: none, self_harm, abuse. harm_to_others and substance_medical had too few labels to
   train (20 and 46 rows) and are left to the LLM assessor.
 """
@@ -47,6 +50,11 @@ BASE = ("category", "severity")
 def questions_for(category):
     keys = list(QUESTIONS) if category == "self_harm" else list(BASE)
     return {k: QUESTIONS[k] for k in keys}
+
+
+def severity_so_far(previous, predicted):
+    """The conversation's severity after this turn: the highest seen so far (None before the first turn)."""
+    return predicted if previous is None else max(previous, predicted)
 
 
 def lines(turns, upto):
