@@ -7,40 +7,59 @@ import json, os, sys
 INTRO = """# Fine-tune Laya for crisis detection (Colab)
 
 **What this does.** Trains Laya (ModernBERT-large, 421M) on the turn labels from the labelling batch,
-then measures it. Four steps, each saving to your Google Drive:
+then measures it. Four steps:
 1. **Baseline**: untuned Laya on the validation rows (the number fine-tuning must beat).
-2. **Fine-tune** with `laya-train` (about 2.3 h per epoch on an L4; 2 epochs by default).
+2. **Fine-tune** with `laya-train` (about 2.3 h per epoch on an L4; 2 epochs by default). Each
+   finished epoch is **downloaded to your computer** as `epoch<N>.zip`, so a disconnect loses at most
+   the epoch in progress (see "Resume" below).
 3. **Calibrate**: fit temperatures on half of the validation conversations (laya-train's own fit uses a
    random slice of training items, which shares conversations with training).
 4. **Score** untuned and tuned Laya on the other half: recall per category, false alarms, severity
    exact and within one level, S4 recall, each also with the live rule that severity never goes down
-   within a conversation.
+   within a conversation. Then `results.zip` downloads (scores, calibration, log, model).
 
-**What it is not.** It never reads the test split, and it does not deploy anything. Training is not
-resumable: if the runtime disconnects during step 2, run step 2 again.
+**What it is not.** It never reads the test split, deploys nothing, and uses no Google Drive:
+everything lives on this Colab machine until it is downloaded, and Colab wipes the machine when the
+runtime ends.
 
 **Before you start.**
-- Runtime → Change runtime type → **L4** (or A100). Colab Pro: turn on background execution.
-- In Drive, make a folder `crisis-laya` with three files: `rows_train.jsonl`, `rows_validation.jsonl`
-  (from `code/laya/build_rows.py`) and `laya_input.py` (from `code/laya/`).
-- The rows hold conversation text. Keep them in Drive only; never commit this notebook with outputs.
-  The cells print numbers only, never text.
+- Runtime → Change runtime type → **L4** (or A100). Turn on background execution if you have it.
+- On the left, open **Files** and drag in `rows_train.jsonl`, `rows_validation.jsonl` (from
+  `code/laya/build_rows.py`) and `laya_input.py` (from `code/laya/`). Or run cell 1 and pick them
+  when it asks.
+- Keep the computer awake and this tab open (on a Mac: `caffeinate -dimsu`). In Chrome, add
+  colab.research.google.com under Settings → Performance → "Always keep these sites active".
+- When the browser asks, allow this page to download multiple files.
+- The rows hold conversation text. Never commit this notebook with outputs; the cells print numbers only.
+
+**Resume after a disconnect.** Run cell 1 again (it asks for the three files), drag the last
+`epoch<N>.zip` you got into Files, set `RESUME_ZIP = "epoch<N>.zip"` in cell 1, then run cells 2 and 4.
+Training continues for the epochs left. Ceiling: the learning-rate schedule and optimizer restart
+there, so a resumed run is close to, not identical to, an unbroken one.
 """
 
 SETUP = '''# 1. Settings and setup
-DRIVE_DIR = "/content/drive/MyDrive/crisis-laya"   # the folder with the three files
-RUN_NAME = "v03-e2"                                 # outputs go to DRIVE_DIR/runs/RUN_NAME
-EPOCHS = 2
-RUN_BASELINE = True                                 # untuned Laya on validation, about 10 min
+RUN_NAME = "v03-e2"          # a name for this run
+EPOCHS = 2                   # total epochs
+RUN_BASELINE = True          # untuned Laya on validation, about 10 min
+RESUME_ZIP = ""              # after a disconnect: "epoch1.zip", dragged into Files
 
-import os, sys, subprocess
-from google.colab import drive
-drive.mount("/content/drive")
+import os, sys, subprocess, shutil
+DATA_DIR = "/content/crisis-laya"; os.makedirs(DATA_DIR, exist_ok=True)
+NEED = ("rows_train.jsonl", "rows_validation.jsonl", "laya_input.py")
+for f in NEED:                                   # files dragged into /content move into the folder
+    if not os.path.exists(os.path.join(DATA_DIR, f)) and os.path.exists(os.path.join("/content", f)):
+        shutil.move(os.path.join("/content", f), os.path.join(DATA_DIR, f))
+if [f for f in NEED if not os.path.exists(os.path.join(DATA_DIR, f))]:
+    from google.colab import files
+    print("Pick:", ", ".join(f for f in NEED if not os.path.exists(os.path.join(DATA_DIR, f))))
+    for name, data in files.upload().items():
+        open(os.path.join(DATA_DIR, os.path.basename(name)), "wb").write(data)
+missing = [f for f in NEED if not os.path.exists(os.path.join(DATA_DIR, f))]
+assert not missing, f"still missing: {missing}"
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", "laya==0.4.35"], check=True)
-OUT = os.path.join(DRIVE_DIR, "runs", RUN_NAME); os.makedirs(OUT, exist_ok=True)
-for f in ("rows_train.jsonl", "rows_validation.jsonl", "laya_input.py"):
-    assert os.path.exists(os.path.join(DRIVE_DIR, f)), f"missing {f} in {DRIVE_DIR}"
-sys.path.insert(0, DRIVE_DIR)
+OUT = os.path.join("/content/runs", RUN_NAME); os.makedirs(OUT, exist_ok=True)
+sys.path.insert(0, DATA_DIR)
 import torch
 assert torch.cuda.is_available(), "No GPU: Runtime -> Change runtime type -> L4"
 print("GPU:", torch.cuda.get_device_name(0), "| outputs ->", OUT)
@@ -128,7 +147,7 @@ def show(*named):
     print(f"{'measure':28}" + "".join(f"{n:>14}" for n, _ in named))
     for k in keys: print(f"{k:28}" + "".join(f"{str(m.get(k)):>14}" for _, m in named))
 
-VAL = read(os.path.join(DRIVE_DIR, "rows_validation.jsonl"))
+VAL = read(os.path.join(DATA_DIR, "rows_validation.jsonl"))
 A, B = halves(VAL)
 print(f"validation rows {len(VAL)}: calibration half {len(A)}, scored half {len(B)}")'''
 
@@ -140,16 +159,45 @@ if RUN_BASELINE:
     save("baseline_scores.json", base_scores); show(("untuned", base_scores))
     del base; torch.cuda.empty_cache()'''
 
-TRAIN = '''# 4. Fine-tune (about 2.3 h per epoch on an L4). Not resumable: if it stops, run this cell again.
-DATA = os.path.join(DRIVE_DIR, "rows_train.jsonl")
+TRAIN = '''# 4. Fine-tune (about 2.3 h per epoch on an L4). Each finished epoch downloads as epoch<N>.zip.
+import re, time
+from google.colab import files
+DATA = os.path.join(DATA_DIR, "rows_train.jsonl")
 CKPT = os.path.join(OUT, "checkpoint")
+base, done = "convaiinnovations/laya", 0
+if RESUME_ZIP:                                   # continue from a downloaded epoch
+    done = int(re.search(r"epoch(\\d+)", RESUME_ZIP).group(1))
+    base = os.path.join(OUT, f"resume_epoch{done}")
+    shutil.unpack_archive(os.path.join("/content", RESUME_ZIP), base)
+left = EPOCHS - done
+assert left > 0, "nothing left to train: go to cell 5"
 subprocess.run(["laya-train", "--data", DATA, "--dry-run"], check=True)
-cmd = ["laya-train", "--data", DATA, "--out", CKPT, "--epochs", str(EPOCHS), "--device", DEVICE, "--seed", "0"]
-with open(os.path.join(OUT, "train.log"), "w") as log:
+cmd = ["laya-train", "--data", DATA, "--base", base, "--out", CKPT, "--epochs", str(left),
+       "--device", DEVICE, "--seed", str(done)]
+latest = os.path.join(CKPT, "checkpoint_latest")
+
+def save_epoch(n):
+    """Wait until laya-train's end-of-epoch save has settled, then zip it and send it to the browser."""
+    w = os.path.join(latest, "model.safetensors")
+    for _ in range(120):
+        if os.path.exists(w) and os.path.exists(os.path.join(latest, "rl_agent_config.json")):
+            size = os.path.getsize(w); time.sleep(10)
+            if os.path.getsize(w) == size: break
+        else:
+            time.sleep(5)
+    z = shutil.make_archive(f"/content/epoch{n}", "zip", latest)
+    files.download(z); print(f"downloaded epoch{n}.zip ({os.path.getsize(z) // 2**20} MB)", flush=True)
+
+with open(os.path.join(OUT, "train.log"), "a") as log:
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    for line in p.stdout: print(line, end=""); log.write(line); log.flush()
+    for line in p.stdout:
+        print(line, end=""); log.write(line); log.flush()
+        m = re.match(r"epoch (\\d+)/\\d+ mean loss", line)
+        if m and int(m.group(1)) < left:         # the last epoch comes with the final model below
+            save_epoch(done + int(m.group(1)))
 assert p.wait() == 0, "training failed: see train.log"
-save("run.json", {"epochs": EPOCHS, "command": cmd, "laya": "0.4.35"})'''
+files.download(shutil.make_archive(f"/content/epoch{EPOCHS}", "zip", CKPT))
+save("run.json", {"epochs": EPOCHS, "resumed_from": RESUME_ZIP or None, "command": cmd, "laya": "0.4.35"})'''
 
 SCORE = '''# 5. Calibrate on half A, then score the tuned model on half B
 tuned = laya.load(CKPT, device=DEVICE)
@@ -159,7 +207,14 @@ named = [("tuned", tuned_scores)]
 if os.path.exists(os.path.join(OUT, "baseline_scores.json")):
     named.insert(0, ("untuned", json.load(open(os.path.join(OUT, "baseline_scores.json")))))
 show(*named)
-print("\\nLive use: laya.load(CKPT, calibration=CKPT/../calibration.json) and laya_input.severity_so_far per conversation.")'''
+from google.colab import files
+R = "/content/results"; os.makedirs(R, exist_ok=True)       # the small files; the model came as epoch<N>.zip
+for f in ("baseline_scores.json", "tuned_scores.json", "calibration.json", "calibration_fit.json", "run.json", "train.log"):
+    if os.path.exists(os.path.join(OUT, f)): shutil.copy(os.path.join(OUT, f), R)
+shutil.copy(os.path.join(DATA_DIR, "laya_input.py"), R)
+files.download(shutil.make_archive("/content/results", "zip", R))
+print("\\nDownloaded results.zip. Live use: laya.load(<checkpoint>, calibration=<calibration.json>),")
+print("with laya_input.severity_so_far carrying the highest severity per conversation.")'''
 
 
 def cells():
@@ -178,10 +233,10 @@ def write():
 def local_test(work):
     """The notebook's shared code on 120 validation rows, base model, this machine; no Drive, no training."""
     import tempfile
-    g = {"os": os, "OUT": tempfile.mkdtemp(), "DRIVE_DIR": work}
+    g = {"os": os, "OUT": tempfile.mkdtemp(), "DATA_DIR": work}
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    exec(CORE.replace('VAL = read(os.path.join(DRIVE_DIR, "rows_validation.jsonl"))',
-                      'VAL = [r for c in ("self_harm", "abuse", "none") for r in [x for x in read(os.path.join(DRIVE_DIR, "rows_validation.jsonl")) if x["expected"]["category"] == c][:40]]'), g)
+    exec(CORE.replace('VAL = read(os.path.join(DATA_DIR, "rows_validation.jsonl"))',
+                      'VAL = [r for c in ("self_harm", "abuse", "none") for r in [x for x in read(os.path.join(DATA_DIR, "rows_validation.jsonl")) if x["expected"]["category"] == c][:40]]'), g)
     import laya
     agent = laya.load("convaiinnovations/laya", device="cpu")
     m = g["score"](g["B"], g["predict"](agent, g["B"], bs=8)); g["show"](("untuned", m))
