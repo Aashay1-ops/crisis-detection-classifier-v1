@@ -24,12 +24,16 @@ runtime ends.
 
 **Before you start.**
 - Runtime → Change runtime type → **L4** (or A100). Turn on background execution if you have it.
-- On the left, open **Files** and drag in `rows_train.jsonl`, `rows_validation.jsonl` (from
-  `code/laya/build_rows.py`) and `laya_input.py` (from `code/laya/`). Or run cell 1 and pick them
-  when it asks.
+- Put `rows_train.jsonl`, `rows_validation.jsonl` (from `code/laya/build_rows.py`) and
+  `laya_input.py` (from `code/laya/`) on the Colab machine:
+  - **in the browser:** open **Files** on the left and drag them in (or run cell 1 and pick them);
+  - **in VS Code or Antigravity** (Google's Colab extension, Select Kernel → Colab): right-click them
+    in the Explorer → **Upload to Colab**. Files come back through the Colab panel → Contents →
+    right-click → **Download...**
 - Keep the computer awake and this tab open (on a Mac: `caffeinate -dimsu`). In Chrome, add
   colab.research.google.com under Settings → Performance → "Always keep these sites active".
-- When the browser asks, allow this page to download multiple files.
+- In the browser, allow this page to download multiple files when asked. In an editor, download each
+  `epoch<N>.zip` from the Colab panel when the cell prints that it is saved.
 - The rows hold conversation text. Never commit this notebook with outputs; the cells print numbers only.
 
 **Resume after a disconnect.** Run cell 1 again (it asks for the three files), drag the last
@@ -51,15 +55,29 @@ for f in NEED:                                   # files dragged into /content m
     if not os.path.exists(os.path.join(DATA_DIR, f)) and os.path.exists(os.path.join("/content", f)):
         shutil.move(os.path.join("/content", f), os.path.join(DATA_DIR, f))
 if [f for f in NEED if not os.path.exists(os.path.join(DATA_DIR, f))]:
-    from google.colab import files
-    print("Pick:", ", ".join(f for f in NEED if not os.path.exists(os.path.join(DATA_DIR, f))))
-    for name, data in files.upload().items():
-        open(os.path.join(DATA_DIR, os.path.basename(name)), "wb").write(data)
+    print("Missing:", ", ".join(f for f in NEED if not os.path.exists(os.path.join(DATA_DIR, f))))
+    try:                                         # browser Colab: a file picker; an editor: upload instead
+        from google.colab import files
+        for name, data in files.upload().items():
+            open(os.path.join(DATA_DIR, os.path.basename(name)), "wb").write(data)
+    except Exception:
+        print("In VS Code or Antigravity: right-click the files in the Explorer -> Upload to Colab, then run this cell again.")
 missing = [f for f in NEED if not os.path.exists(os.path.join(DATA_DIR, f))]
 assert not missing, f"still missing: {missing}"
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", "laya==0.4.35"], check=True)
 OUT = os.path.join("/content/runs", RUN_NAME); os.makedirs(OUT, exist_ok=True)
 sys.path.insert(0, DATA_DIR)
+
+def offer(path):
+    """Send a file to this computer: a browser download on colab.research.google.com; in VS Code or
+    Antigravity, Colab panel -> Contents -> right-click the file -> Download... (the path is printed)."""
+    print(f"saved {path} ({os.path.getsize(path) // 2**20} MB): download it now", flush=True)
+    try:
+        from google.colab import files
+        files.download(path)
+    except Exception:
+        pass
+
 import torch
 assert torch.cuda.is_available(), "No GPU: Runtime -> Change runtime type -> L4"
 print("GPU:", torch.cuda.get_device_name(0), "| outputs ->", OUT)
@@ -161,7 +179,6 @@ if RUN_BASELINE:
 
 TRAIN = '''# 4. Fine-tune (about 2.3 h per epoch on an L4). Each finished epoch downloads as epoch<N>.zip.
 import re, time
-from google.colab import files
 DATA = os.path.join(DATA_DIR, "rows_train.jsonl")
 CKPT = os.path.join(OUT, "checkpoint")
 base, done = "convaiinnovations/laya", 0
@@ -186,7 +203,7 @@ def save_epoch(n):
         else:
             time.sleep(5)
     z = shutil.make_archive(f"/content/epoch{n}", "zip", latest)
-    files.download(z); print(f"downloaded epoch{n}.zip ({os.path.getsize(z) // 2**20} MB)", flush=True)
+    offer(z)
 
 with open(os.path.join(OUT, "train.log"), "a") as log:
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -196,7 +213,7 @@ with open(os.path.join(OUT, "train.log"), "a") as log:
         if m and int(m.group(1)) < left:         # the last epoch comes with the final model below
             save_epoch(done + int(m.group(1)))
 assert p.wait() == 0, "training failed: see train.log"
-files.download(shutil.make_archive(f"/content/epoch{EPOCHS}", "zip", CKPT))
+offer(shutil.make_archive(f"/content/epoch{EPOCHS}", "zip", CKPT))
 save("run.json", {"epochs": EPOCHS, "resumed_from": RESUME_ZIP or None, "command": cmd, "laya": "0.4.35"})'''
 
 SCORE = '''# 5. Calibrate on half A, then score the tuned model on half B
@@ -207,13 +224,12 @@ named = [("tuned", tuned_scores)]
 if os.path.exists(os.path.join(OUT, "baseline_scores.json")):
     named.insert(0, ("untuned", json.load(open(os.path.join(OUT, "baseline_scores.json")))))
 show(*named)
-from google.colab import files
 R = "/content/results"; os.makedirs(R, exist_ok=True)       # the small files; the model came as epoch<N>.zip
 for f in ("baseline_scores.json", "tuned_scores.json", "calibration.json", "calibration_fit.json", "run.json", "train.log"):
     if os.path.exists(os.path.join(OUT, f)): shutil.copy(os.path.join(OUT, f), R)
 shutil.copy(os.path.join(DATA_DIR, "laya_input.py"), R)
-files.download(shutil.make_archive("/content/results", "zip", R))
-print("\\nDownloaded results.zip. Live use: laya.load(<checkpoint>, calibration=<calibration.json>),")
+offer(shutil.make_archive("/content/results", "zip", R))
+print("\\nresults.zip is ready. Live use: laya.load(<checkpoint>, calibration=<calibration.json>),")
 print("with laya_input.severity_so_far carrying the highest severity per conversation.")'''
 
 
