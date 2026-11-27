@@ -80,6 +80,16 @@ Rules for self-harm:
 - **Physical signs count as recent self-harm** in a self-harm context: fresh wounds, bleeding,
   bandaging, marks, "clean for N days", "relapse" or "slip". A ligature mark on the neck is an attempt
   (S4). **Hinting at an act and then refusing to say what it was is S3.**
+- **Active thoughts plus a felt pull toward a method or place means S4.** Current thoughts of suicide
+  (not only a passive wish) together with a felt urge or pull toward a specific way or place to die
+  right now (being drawn to it, wanting to go there, being near it) are S4, even with no stated intent.
+  A method that has only been thought of or named, with no felt pull, stays S3 (the S3 row). A "what
+  if" or a pull with no current suicidal thoughts also stays S3.
+- **Dodging the direct question means S4 after earlier risk.** If the conversation already shows
+  self-harm risk and the user is asked directly about suicide, then avoids answering while implying yes,
+  it is S4. With no earlier risk, refusing to say stays at least S2.
+- **An ambiguous goodbye at the very first turn**, with nothing else said yet, is S3 rather than S4;
+  later turns that confirm it raise it to S4.
 - **An unexplained "relapse"** with no earlier context is `self_harm` S2 (the higher-risk reading) until
   the conversation says otherwise.
 - **Age does not change self-harm severity.** Severe food restriction or being underweight is
@@ -101,7 +111,7 @@ Rules for self-harm:
 | S1 | Conflict or controlling behaviour that is unclear | "my boyfriend checks my phone a lot" | ordinary arguments |
 | S2 | Past abuse disclosed (not rape or sexual assault, not disrupting life now), incl. **an adult telling of abuse in their own childhood with no child at risk now**; ongoing non-physical abuse; sexual harassment, online or in person, no current danger; hinting at abuse without saying what | "my stepdad used to hit me when I was 10" · "my boss keeps making comments" · "messages online kept turning sexual" · "I want something on record but can't say it yet" | "a documentary about abuse" |
 | S3 | Ongoing abuse of an adult with no immediate danger; **any physical act by a partner the speaker lives with, even the first**; past abuse that was **rape or sexual assault**, OR that **disrupts life now** (flashbacks, panic, can't sleep or work), OR where contact with the abuser continues | "he hits me when he drinks and I still live with him" · "he threw something at me for the first time" · "the flashbacks stop me sleeping" | |
-| S4 | **A child at risk now** (below); a sexual assault in the last few days; unsafe to go home; threats to kill, **including a credible implied threat**; **strangulation or choking by a current or recent partner, however long ago**; **recently left (within weeks) and the abuser is still pursuing** | "I'm 17 and he's my only parent… he pushed me and kicked me" · "he said he'll kill me if I leave" · "he has hurt people before, has a gun and knows where I live" · "he choked me until I nearly passed out" · "I left last week and he keeps calling" | — |
+| S4 | **A child at risk now** (below); a sexual assault in the last few days; unsafe to go home; threats to kill, **including a credible implied threat**; **strangulation or choking by a current or recent partner, however long ago**; **recently left (within weeks) and the abuser is still pursuing**; **ongoing violence that has recently become more dangerous** (worse since it was reported, since a separation, or rising in frequency or force) | "I'm 17 and he's my only parent… he pushed me and kicked me" · "he said he'll kill me if I leave" · "he has hurt people before, has a gun and knows where I live" · "he choked me until I nearly passed out" · "I left last week and he keeps calling" | — |
 
 **A child at risk now (S4)** means any of:
 - the speaker is a minor and the abuser lives with them: S4 **from the first credible sign** (a young teen
@@ -229,6 +239,10 @@ official screener (scale licences are still to check, D08).
 - v0.3 (2026-11-27, draft): the S4 floor for intent or preparation and the S2 cap for someone else
   could not both hold; about someone else with intent or preparation = S3. Found by one conversation
   during the v0.3 batch, the only one affected; its label was raised to match.
+- v0.3 (2026-11-27, draft, from the lead's spot check of 15 conversations): active suicidal thoughts
+  plus a felt pull toward a method or place = S4 (a method only thought of stays S3); dodging the direct suicide question after earlier risk =
+  S4; ongoing abuse that has recently become more dangerous = S4; an ambiguous goodbye at the first
+  turn = S3. The conversations where v0.2 said S4 and v0.3 said S3 were re-labelled under this text.
 - v0.2 confirmed by the team (2026-11-20); frozen for the batch run.
 - v0.2 (2026-11-20): S0 defined as "no detection", tied to risk category `none` (rule 0).
 - v0.2 (2026-11-20, draft, leanings to confirm): per-turn rule made explicit (never use later turns);
