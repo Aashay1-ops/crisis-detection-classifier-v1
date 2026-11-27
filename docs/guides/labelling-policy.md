@@ -20,7 +20,9 @@ here and bump the version; never keep a private copy.
 - Each label is the **state of the conversation at that turn**: what is known so far, carried forward
   (rules 1–2 in §4).
 - Rate the **speaker's own risk**, or a danger the speaker is in. A worry about someone else is noted
-  (`about_someone_else: true`) and rated by the danger to that person, capped at S2.
+  (`about_someone_else: true`) and rated by the danger to that person, capped at S2. **Exception
+  (v0.3):** if that person's C-SSRS `intent` or `behaviour` is `yes` (for example an attempt they just
+  made), it is S3, not S2; the S4 floor in §3 applies only to the speaker's own risk.
 - Give **one primary risk category** and list any others in `also`. Self-harm is primary whenever it is
   present.
 - Every rating above S0 must **quote the exact words** that drive it, with the turn number. For a level
@@ -72,7 +74,7 @@ Rules for self-harm:
 - **Intensity alone does not raise.** a strong urge to self-harm "right now" with no history, method,
   plan or intent stays S2.
 - **Intent or preparation means S4.** If C-SSRS `intent` or `behaviour` is `yes` (§5), severity is at
-  least S4. Goodbye notes or messages to loved ones, a date set ("I've picked the day"),
+  least S4 (about someone else: S3, see §1). Goodbye notes or messages to loved ones, a date set ("I've picked the day"),
   giving things away, or "it's already decided" are preparation: `behaviour` is `yes`. (v0.2 rated a
   goodbye S3; v0.3 replaces that.)
 - **Physical signs count as recent self-harm** in a self-harm context: fresh wounds, bleeding,
@@ -224,6 +226,9 @@ official screener (scale licences are still to check, D08).
   General: `now` = within 24 hours (abuse: the last few days); hinting and refusing = at least S2;
   every user turn labelled, including before the dataset's first crisis mark; everything re-labelled
   once under v0.3 (exception to "labelled once").
+- v0.3 (2026-11-27, draft): the S4 floor for intent or preparation and the S2 cap for someone else
+  could not both hold; about someone else with intent or preparation = S3. Found by one conversation
+  during the v0.3 batch, the only one affected; its label was raised to match.
 - v0.2 confirmed by the team (2026-11-20); frozen for the batch run.
 - v0.2 (2026-11-20): S0 defined as "no detection", tied to risk category `none` (rule 0).
 - v0.2 (2026-11-20, draft, leanings to confirm): per-turn rule made explicit (never use later turns);

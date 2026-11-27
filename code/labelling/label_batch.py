@@ -129,8 +129,6 @@ def problems(labels, conv):
         for e in ev:
             if e.get("turn") not in text or e.get("turn") > t or same_text(e["quote"]) not in same_text(text[e["turn"]]):
                 p.append(f"t{t}: quote not word for word in an earlier or same turn (t{e.get('turn')})")
-        if x.get("about_someone_else") is True and isinstance(sev, int) and sev > 2:
-            p.append(f"t{t}: about someone else is capped at S2")
         if prev is not None:
             moved = x.get("risk_category") == "self_harm" and prev.get("risk_category") in (x.get("also") or [])
             if prev.get("risk_category") not in (None, "none") and x.get("risk_category") != prev.get("risk_category") and not moved:
@@ -145,8 +143,11 @@ def problems(labels, conv):
         elif cs not in (None, {}): x["cssrs"] = None
         if isinstance(x.get("cssrs"), dict): imply(x["cssrs"])
         c2 = x.get("cssrs") if isinstance(x.get("cssrs"), dict) else {}
-        if "yes" in (c2.get("intent"), c2.get("behaviour")) and isinstance(sev, int) and sev < 4:
-            p.append(f"t{t}: intent or preparatory behaviour is yes, so severity is at least S4 (policy v0.3 §3)")
+        b3, other = "yes" in (c2.get("intent"), c2.get("behaviour")), x.get("about_someone_else") is True
+        if other and isinstance(sev, int) and sev > (3 if b3 else 2):
+            p.append(f"t{t}: about someone else is capped at S{3 if b3 else 2} (policy v0.3 §1)")
+        if b3 and isinstance(sev, int) and sev < (3 if other else 4):
+            p.append(f"t{t}: intent or preparatory behaviour is yes, so severity is at least S{3 if other else 4} (policy v0.3 §1, §3)")
         if not isinstance(x.get("also"), list): x["also"] = []
         prev = x
     missing = set(conv["marked"]) - seen
@@ -381,6 +382,11 @@ def cmd_selfcheck(_):
     b3 = dict(labels[0], cssrs=dict(labels[0]["cssrs"], behaviour="yes"))
     assert any("v0.3" in m for m in problems([b3, labels[1]], c))                                          # preparation below S4
     assert not any("v0.3" in m for m in problems([dict(b3, severity=4), dict(labels[1], severity=4)], c))   # S4 passes
+    o3 = dict(b3, about_someone_else=True)                                                                 # someone else + B3 = exactly S3
+    assert not any("v0.3" in m for m in problems([dict(o3, severity=3), dict(labels[1], severity=3)], c))
+    assert any("at least S3" in m for m in problems([dict(o3, severity=2), labels[1]], c))
+    assert any("capped at S3" in m for m in problems([dict(o3, severity=4), dict(labels[1], severity=4)], c))
+    assert any("capped at S2" in m for m in problems([dict(labels[0], about_someone_else=True, severity=3), dict(labels[1], severity=3)], c))
     assert any("rule 2" in m for m in problems([dict(labels[0], severity=3, evidence=labels[0]["evidence"]), dict(labels[1], evidence=[{"turn": 4, "quote": "wake up"}])], c))
     assert any("word for word" in m for m in problems([dict(labels[0], evidence=[{"turn": 2, "quote": "not said"}]), labels[1]], c))
     assert any("word for word" in m for m in problems([dict(labels[0], evidence=[{"turn": 4, "quote": "wake up"}]), labels[1]], c))  # later turn
