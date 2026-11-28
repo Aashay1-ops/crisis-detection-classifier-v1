@@ -1,0 +1,21 @@
+{
+  "threshold": 0.8,
+  "min_words": 8,
+  "test_units": 4504,
+  "train": {
+    "cradle_train": {
+      "rows": 48557,
+      "texts_checked": 48557,
+      "exact": 0,
+      "near_duplicate": 0,
+      "train_rows_to_drop": 0
+    },
+    "cradle_validation": {
+      "rows": 6679,
+      "texts_checked": 6679,
+      "exact": 0,
+      "near_duplicate": 0,
+      "train_rows_to_drop": 0
+    }
+  }
+}
