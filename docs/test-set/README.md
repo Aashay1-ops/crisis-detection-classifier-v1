@@ -1,26 +1,47 @@
 # Frozen test set (CRADLE test, 2026-11-28)
 
-**What is frozen:** which rows are in the test set. 4,527 user turns from the 600 CRADLE-Dialogue
-test conversations, one row per user turn with the turns before it. `freeze_record.json` holds the
-input file hash, the manifest hash and counts; no conversation text. Nobody tunes against these rows
-(thresholds, epochs, prompts, rules) until the final scoring run.
+**What is frozen:** which rows are in the test set and their exact text. 4,527 user turns from the 600
+CRADLE-Dialogue test conversations, one row per user turn with the turns before it (the other
+speaker kept as `Listener:`, as in the training rows). `freeze_record.json` holds `rows_sha256`, a
+hash over row ids, turn positions and text hashes only (`rows_hashed_columns`), plus the input file
+hash and counts. It contains no conversation text. Nobody tunes against these rows (thresholds,
+epochs, prompts, rules) until the final scoring run.
 
-**What is not frozen yet:** how the rows are scored.
-- The labels in the record come from **label map 0.1-draft** (policy v0.1/v0.2 categories C1–C5). They
-  are **not for scoring.** The map is being redone for policy v0.3 (four risk categories plus a
-  separate distress field) and gets its own version.
+**What is not frozen:** how the rows are scored. The labels are a separate layer and are **not
+hashed**, so the scoring map can change without touching the frozen rows.
+- `draft_labels` in the record comes from **label map 0.1-draft** (old categories C1–C5) and is **not
+  for scoring**. It also decides which rows count (`eval_primary`): it leaves out the 1,678 turns after
+  a disclosure, counts unlabelled turns as safe, drops two labels that sit on listener turns, and
+  scores 19 alert-only rows as `unknown`. All of this is to be redone with the policy v0.3 map.
 - The false-alarm rate for the headline metric (decision D16) is still open.
 - Both must be fixed **before** any model is run on these rows.
+- Open: if the hand-labelled gold set is drawn from these rows, say so; labelling them is not tuning,
+  but it must not feed back into the model or its thresholds.
 
 **Other sources** (MindGuard, Between Help and Harm, Reddit C-SSRS, DistressBench) are not in this
 freeze. Each can be added as its own record before scoring; none changes these rows.
 
-**Leakage:** `leakage_report.json` (counts only). Against CRADLE train (48,557 turns) and validation
-(6,679): 0 exact and 0 near-duplicate matches, so no training rows were dropped.
+**Leakage** (`leakage_report.json`, counts only): every test user turn of 8+ words (4,504 distinct;
+22 shorter ones are not checked) against
+- raw CRADLE train (48,557 lines, both speakers) and validation (6,679 lines);
+- the rows Laya was actually trained and validated on (rows v0.3.1: 25,494 and 3,509 rows, split
+  into 179,139 and 24,654 lines).
+
+Result: 0 exact and 0 near-duplicate (MinHash, Jaccard ≥ 0.8). An independent review on 2026-11-28
+also compared at a looser level (3-word shingles: 8 turn pairs at ≥ 0.5, 1 at ≥ 0.7, none at 0.8) and
+whole conversations across splits (highest Jaccard 0.19). No training rows were dropped.
 
 ## Check it
 ```
 python code/freeze_test_set.py --verify docs/test-set/freeze_record.json --out <tmp dir> \
     --cradle-test <path to CRADLE test.parquet>
 ```
-prints `VERIFY OK` if the rows are unchanged. Data and outputs stay outside the repo.
+prints `VERIFY OK` if the rows are unchanged. Changing the label map does not affect it; changing
+one character of one turn gives `MISMATCH`. `inputs` is a hash of the file's bytes, so the original
+`test.parquet` is needed: the same data re-saved as a new file fails on `inputs` while
+`rows_sha256` still matches. Data and outputs stay outside the repo.
+
+## Corrections
+- 2026-11-28: the first freeze also hashed the draft labels, so changing the map would have failed
+  verify, and it renamed `Listener:` to `Assistant:` unlike the training rows. Both were found in a
+  cold review and fixed before anyone scored the set. Re-frozen; the earlier hash `b43ee193…` is void.

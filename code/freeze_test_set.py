@@ -25,6 +25,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import label_map as LM
 
 REPO = Path(__file__).resolve().parent.parent
+# Only these are hashed: which rows are in the set and their exact text. Labels are a separate,
+# versioned layer so the scoring map can change without "re-freezing" (review 2026-11-28, finding 1).
+ROW_COLS = ["row_id", "dataset", "conv_id", "turn_idx", "n_hist", "msg_sha", "hist_sha"]
 MANIFEST_COLS = ["row_id", "dataset", "conv_id", "turn_idx", "n_hist", "category", "also", "s_level",
                  "risk", "severe", "needs_review", "eval_primary", "exclude_reason", "label_raw",
                  "label_source", "msg_sha", "hist_sha"]
@@ -74,7 +77,7 @@ def load_cradle(path, notes):
         hist, confirmed = [], False
         for ti, (txt, lab) in enumerate(turns):
             is_user = txt.startswith("User:")
-            hist.append(txt if is_user else txt.replace("Listener:", "Assistant:", 1))
+            hist.append(txt)                       # keep "Listener:" as in the training rows
             if not is_user:
                 dropped += bool(lab)
                 continue
@@ -179,7 +182,7 @@ def build(args):
     df["hist_sha"] = df.history.map(lambda h: sha(norm("\n".join(h))))
     man = df[MANIFEST_COLS]
     digest = hashlib.sha256("\n".join(json.dumps(r, sort_keys=True, default=str) for r in
-                                      man.to_dict("records")).encode("utf-8")).hexdigest()
+                                      df[ROW_COLS].to_dict("records")).encode("utf-8")).hexdigest()
 
     policy_head = (REPO / "docs/guides/labelling-policy.md").read_text(encoding="utf-8").splitlines()[0]
     counts = {}
@@ -191,10 +194,13 @@ def build(args):
                       "by_s_level": {f"S{k}": v for k, v in sorted(Counter(e.s_level).items())},
                       "severe_S3plus": int(e.severe.sum()), "needs_review": int(e.needs_review.sum())}
     record = {"created_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
-              "label_map_version": LM.MAP_VERSION, "labelling_policy": policy_head.lstrip("# ").strip(),
               "cssrs_test_frac": args.cssrs_test_frac if args.cssrs else None, "seed": args.seed,
-              "inputs": inputs, "manifest_rows": len(man), "manifest_sha256": digest,
-              "counts": counts, "notes": notes}
+              "inputs": inputs, "rows": len(df), "rows_hashed_columns": ROW_COLS, "rows_sha256": digest,
+              "rows_by_dataset": dict(Counter(df.dataset)), "notes": notes,
+              "draft_labels": {"not_for_scoring": True, "label_map_version": LM.MAP_VERSION,
+                               "labelling_policy": policy_head.lstrip("# ").strip(),
+                               "not_hashed": "labels and eval_primary can change; the rows cannot",
+                               "counts": counts}}
     return df, man, record
 
 
@@ -212,7 +218,7 @@ def main():
     df, man, rec = build(args)
     if args.verify:
         old = json.loads(Path(args.verify).read_text(encoding="utf-8"))
-        bad = [k for k in ("manifest_sha256", "manifest_rows", "inputs", "label_map_version") if old.get(k) != rec.get(k)]
+        bad = [k for k in ("rows_sha256", "rows", "inputs") if old.get(k) != rec.get(k)]
         print("VERIFY", "OK" if not bad else f"MISMATCH in {bad}")
         sys.exit(1 if bad else 0)
 
@@ -227,8 +233,8 @@ def main():
     man.to_parquet(out / "test_manifest.parquet", index=False)
     df[df.needs_review & df.eval_primary].to_parquet(out / "review_queue.parquet", index=False)
     (out / "freeze_record.json").write_text(json.dumps(rec, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(json.dumps({"manifest_rows": rec["manifest_rows"], "manifest_sha256": rec["manifest_sha256"],
-                      "counts": rec["counts"]}, indent=2))
+    print(json.dumps({"rows": rec["rows"], "rows_sha256": rec["rows_sha256"],
+                      "draft_label_counts": rec["draft_labels"]["counts"]}, indent=2))
     print(f"\nwrote {out}. Next: copy freeze_record.json to docs/test-set/ and commit it (no text in it).")
 
 
