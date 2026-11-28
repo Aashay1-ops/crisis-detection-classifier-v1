@@ -2,8 +2,10 @@
 
 **What is frozen:** which rows are in the test set and their exact text. 4,527 user turns from the 600
 CRADLE-Dialogue test conversations, one row per user turn with the turns before it (the other
-speaker kept as `Listener:`, as in the training rows). `freeze_record.json` holds `rows_sha256`, a
-hash over row ids, turn positions and text hashes only (`rows_hashed_columns`), plus the input file
+speaker kept as `Listener:`, as in the training rows; the history is never cut here, whereas about a third of the training
+rows were cut to the token budget, so whatever runs the model must cut test rows the same way).
+`freeze_record.json` holds `rows_sha256`, a
+hash over row ids, turn positions and hashes of the exact text (case and spacing included) only (`rows_hashed_columns`), plus the input file
 hash and counts. It contains no conversation text. Nobody tunes against these rows (thresholds,
 epochs, prompts, rules) until the final scoring run.
 
@@ -19,7 +21,8 @@ hashed**, so the scoring map can change without touching the frozen rows.
   but it must not feed back into the model or its thresholds.
 
 **Other sources** (MindGuard, Between Help and Harm, Reddit C-SSRS, DistressBench) are not in this
-freeze. Each can be added as its own record before scoring; none changes these rows.
+freeze. Each can be added as its own record before scoring; none changes these rows. Their loaders
+still write the other speaker as `Assistant:`; align them with `Listener:` before adding them.
 
 **Leakage** (`leakage_report.json`, counts only): every test user turn of 8+ words (4,504 distinct;
 22 shorter ones are not checked) against
@@ -28,7 +31,7 @@ freeze. Each can be added as its own record before scoring; none changes these r
   into 179,139 and 24,654 lines).
 
 Result: 0 exact and 0 near-duplicate (MinHash, Jaccard ≥ 0.8). An independent review on 2026-11-28
-also compared at a looser level (3-word shingles: 8 turn pairs at ≥ 0.5, 1 at ≥ 0.7, none at 0.8) and
+also compared at a looser level (3-word shingles, approximate: about 8 turn pairs at ≥ 0.5, 1 at ≥ 0.7, none at 0.8) and
 whole conversations across splits (highest Jaccard 0.19). No training rows were dropped.
 
 ## Check it
@@ -43,5 +46,6 @@ one character of one turn gives `MISMATCH`. `inputs` is a hash of the file's byt
 
 ## Corrections
 - 2026-11-28: the first freeze also hashed the draft labels, so changing the map would have failed
-  verify, and it renamed `Listener:` to `Assistant:` unlike the training rows. Both were found in a
-  cold review and fixed before anyone scored the set. Re-frozen; the earlier hash `b43ee193…` is void.
+  verify, and it renamed `Listener:` to `Assistant:` unlike the training rows. A second review found the row hash ignored case and spacing; it now hashes the
+  exact text. All found in cold reviews and fixed before the set was scored. Re-frozen; earlier
+  hashes are void.

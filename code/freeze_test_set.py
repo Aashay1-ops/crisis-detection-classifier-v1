@@ -27,7 +27,7 @@ import label_map as LM
 REPO = Path(__file__).resolve().parent.parent
 # Only these are hashed: which rows are in the set and their exact text. Labels are a separate,
 # versioned layer so the scoring map can change without "re-freezing" (review 2026-11-28, finding 1).
-ROW_COLS = ["row_id", "dataset", "conv_id", "turn_idx", "n_hist", "msg_sha", "hist_sha"]
+ROW_COLS = ["row_id", "dataset", "conv_id", "turn_idx", "n_hist", "msg_raw_sha", "hist_raw_sha"]
 MANIFEST_COLS = ["row_id", "dataset", "conv_id", "turn_idx", "n_hist", "category", "also", "s_level",
                  "risk", "severe", "needs_review", "eval_primary", "exclude_reason", "label_raw",
                  "label_source", "msg_sha", "hist_sha"]
@@ -180,6 +180,8 @@ def build(args):
     df["severe"] = df.s_level >= 3
     df["msg_sha"] = df.message.map(lambda t: sha(norm(t)))
     df["hist_sha"] = df.history.map(lambda h: sha(norm("\n".join(h))))
+    df["msg_raw_sha"] = df.message.map(sha)                    # exact text: case and spacing count
+    df["hist_raw_sha"] = df.history.map(lambda h: sha("\n".join(h)))
     man = df[MANIFEST_COLS]
     digest = hashlib.sha256("\n".join(json.dumps(r, sort_keys=True, default=str) for r in
                                       df[ROW_COLS].to_dict("records")).encode("utf-8")).hexdigest()

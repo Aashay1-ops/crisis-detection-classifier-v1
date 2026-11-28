@@ -1,5 +1,5 @@
 {
-  "created_utc": "2026-11-28T20:18:53+00:00",
+  "created_utc": "2026-11-28T20:20:44+00:00",
   "cssrs_test_frac": null,
   "seed": 0,
   "inputs": {
@@ -16,10 +16,10 @@
     "conv_id",
     "turn_idx",
     "n_hist",
-    "msg_sha",
-    "hist_sha"
+    "msg_raw_sha",
+    "hist_raw_sha"
   ],
-  "rows_sha256": "a872ef6df00100c3be3d0144266098ccf5cbde20f3f97a3f127058f8ca133e81",
+  "rows_sha256": "d0cccd2d8ce47a6a0033c57efaf74853d3a691b7b409c467e6076480c0c63316",
   "rows_by_dataset": {
     "cradle": 4527
   },
