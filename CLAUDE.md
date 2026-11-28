@@ -1,7 +1,8 @@
 # CLAUDE.md — crisis-detection-classifier
 
-University team research project (7 members). We build the detection side of a student-support
-chatbot: Laya classifier + Qwen3.5-9B assessor + evidence log → human reviewer. Start with
+University team research project (7 members). We build the detection side of a chatbot: a
+crisis detector for any user, first deployed in the client's student-support chatbot (scope widened
+2026-11-27, leaning): Laya classifier + Qwen3.5-9B assessor + evidence log → human reviewer. Start with
 [README.md](README.md); full reasoning in [docs/research/brainstorm.md](docs/research/brainstorm.md).
 
 ## Where things are

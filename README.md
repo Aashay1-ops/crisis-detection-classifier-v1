@@ -1,7 +1,9 @@
 # Crisis Detection Classifier
 
 University research project (Northeastern University, Applied AI). We build the **detection side**
-of a student-support chatbot: a system that reads a conversation turn by turn, notices when a person
+of a ~~student-support chatbot~~ chatbot: a crisis detector for any conversation and any user, whose
+first deployment is the client's student-support chatbot (scope widened 2026-11-27, leaning; see
+[§1](#1-scope)). It is a system that reads a conversation turn by turn, notices when a person
 may be at risk (self-harm, harm to others, abuse, substance or medical crisis, severe distress),
 rates how serious it is, **quotes the evidence**, and routes the case to a **human** reviewer.
 A separate class builds the chatbot itself and calls our system.
@@ -13,6 +15,12 @@ A separate class builds the chatbot itself and calls our system.
 ([brainstorm.md §6b.13](docs/research/brainstorm.md)). Four-week build starting now. Nothing below
 is measured on a fine-tuned model yet; numbers marked *measured* come from the untuned models on one
 laptop.
+
+**Update 2026-11-27 (leanings, not yet team-confirmed):** Claude labels for all CRADLE training and
+validation conversations are done under the policy v0.3 draft (PR #5); Laya is being fine-tuned on
+Colab on three categories (PR #6); the untuned Laya baseline is measured on validation rows. The
+test set is **not frozen yet** (branch `data/freeze-test-set`, 2026-11-18, unmerged, D16 open), so
+no number here is a test-set result. Sections below that changed are marked with the date.
 
 ---
 
@@ -49,6 +57,13 @@ crisis-resource reply (e.g. 988) whenever we return L3.
 
 Version 1 is English only, with no slang or code-switching. Users in the client's examples are
 college students on a campus.
+
+**Scope: anyone, not only students (leaning, 2026-11-27).** Nothing in the detector is specific to
+students: the training data (CRADLE) covers adults and minors, partners, parents and workplaces, and
+the policy has rules for children at risk and domestic violence. The client's student-support
+chatbot is the first deployment. What we may claim is limited to what we test: English text
+conversations like those in the test data. No test data comes from students, so performance for
+students in particular is **not measured**, and we say so in the report.
 
 ## 2. Architecture
 
@@ -101,7 +116,7 @@ triggers in §4.
 
 | Component | Job | Why it sits where it does | Choice |
 |---|---|---|---|
-| **Classifier** | Category, severity S0–S4 and clinical yes/no statements (e.g. "the speaker has a specific method"), each with a calibrated probability | Runs on every turn in milliseconds, before the reply | Laya English 512, fine-tuned on HPC |
+| **Classifier** | Category, severity S0–S4 and clinical yes/no statements (e.g. "the speaker has a specific method"), each with a calibrated probability | Runs on every turn in milliseconds, before the reply | Laya English 512, fine-tuned on ~~HPC~~ Colab (changed 2026-11-27; categories: see [§9](#9-data)) |
 | **LLM assessor** | Reads the conversation, confirms or corrects, quotes the evidence | Only on triggered turns and in the background | Qwen3.5-9B + our policy, temperature 0 |
 | **Evidence log** | Which signals fired, at which turn, with the quote | Plain code: predictable, testable, keeps early turns visible past the 512-token window | Our own |
 | **Triage** | Combines both opinions into an escalation level | Conservative: takes the higher severity; disagreement goes to a question or a human | Our own rules |
@@ -219,7 +234,8 @@ POST /assess
   in:  conversation_id, turn_number, role, text,
        bot_asked_screening_question (bool)          ← needed for trigger E1
   out: level        L0 | L1 | L2 | L3               ← drives tone and the L3 crisis reply
-       category     C1..C5 | none
+       category     ~~C1..C5 | none~~  self_harm | abuse | harm_to_others | substance_medical | none
+                    (changed 2026-11-27: the classifier gives self_harm and abuse; the LLM all four)
        llm_pending  bool                             ← true while the background check runs
 ```
 
@@ -235,6 +251,9 @@ of milliseconds; the LLM result arrives later and can only raise the level.
 | LLM assessor | Qwen3.5-9B, temperature 0 | Apache 2.0 | *Measured:* best at matched recall, 2.1 s/call, 93% verbatim quotes, 29/29 repeatable |
 | Runner-up | gpt-oss-safeguard-20B (medium effort) | Apache 2.0 | Tied AUROC, 9.2 s/call, less repeatable |
 | Teacher (stretch, U2) | Qwen3.5-122B-A10B or gpt-oss-safeguard-120B | Apache 2.0 | HPC only; labels data, never runs live |
+
+**Changed 2026-11-27:** Laya is fine-tuned on **Colab Pro (L4 GPU)** with the notebook in
+[`code/laya/`](code/laya/); HPC has not been used so far. The serving rule below still holds.
 
 **Hardware rule: HPC trains, the Mac serves.** Northeastern's Explorer cluster (A100 / H200 on the
 `gpu` partition, 8 h jobs) is used for synthetic data generation, teacher labelling and
@@ -254,8 +273,8 @@ Data curation is the critical path of the project.
 | Step | What | Note |
 |---|---|---|
 | Sources | **Test:** CRADLE test split, MindGuard test set, Between Help and Harm (human-labelled rows), DistressBench, Reddit C-SSRS gold users, client example chats. **Training:** CRADLE train split, CRADLE-Bench, Reddit C-SSRS, MHDialog, ESConv (hard negatives), our synthetic data. PsychoDial: open decision (needs a signed data-use agreement) | Verified licences, sizes and access in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md); add a row **before** using anything new |
-| Freeze the test set | Real test conversations picked and locked in week 1 | Nothing below may touch them |
-| Synthetic generation | ~2,000–3,000 conversations across all five categories, generated on HPC | Mix of styles, lengths and slow-building risk; length must not become a shortcut for risk |
+| Freeze the test set | Real test conversations picked and locked in week 1. **Not done yet (2026-11-27):** branch `data/freeze-test-set` (2026-11-18) is unmerged and D16 is open | Nothing below may touch them |
+| Synthetic generation | ~~About 2,000–3,000 conversations across all five categories, generated on HPC~~ **Not done; v1 trains on the CRADLE train and validation splits only (2026-11-27)** | Mix of styles, lengths and slow-building risk; length must not become a shortcut for risk |
 | Labels | ~~Public labels mapped to S-levels + generation intent + teacher labels + team hand check of ~100–150~~ Claude labels every training turn once; people audit ~~10%~~ at least 120 conversations of the 10% sample (minimum set 2026-11-22; gate ≥ ~90%); human gold test set (D12, changed 2026-11-20; [workflow](docs/guides/labelling-workflow.md)) | No clinician labelling in this project |
 | Clean-up | Remove near-duplicates, check for test-set leakage, split train / validation | Last step |
 
@@ -271,7 +290,14 @@ Data curation is the critical path of the project.
 | C4 substance / medical | Between Help and Harm `substance_abuse_or_withdrawal` (16 human rows) | **thin** |
 | C5 distress | Between Help and Harm `anxiety_crisis` (26 human rows), client chats | moderate |
 
-C2 and C4 rely mainly on synthetic data, and their results are reported with that limitation.
+~~C2 and C4 rely mainly on synthetic data, and their results are reported with that limitation.~~
+
+**What the classifier is trained on (changed 2026-11-26/27):** Laya is trained on **none, self-harm
+and abuse** only. Harm to others and substance/medical had too few labelled turns (57 and 130 in the
+v0.3 training rows) and are left to the LLM assessor; their test data is also thin, and results are
+reported with that limitation. The distress field is labelled but not trained into Laya in v1.
+Training data: 3,047 conversations (2,111 crisis, labelled by Claude, plus 936 CRADLE no-crisis),
+validation 420; the CRADLE test split is not used for training.
 
 **Data never goes into git**: no datasets, outputs with conversation text, weights or secrets.
 
@@ -354,7 +380,7 @@ All locked; every rejected option stays recorded with its reason in
 | D06 | Hosting | HPC trains, Mac serves |
 | D07 | Long conversations | 512 window + LLM sweep + evidence log as truth |
 | D08 | Clinical vocabulary | C-SSRS + PHQ-9 + custom chat list; C-SSRS screener items labelled per turn (changed 2026-11-20) |
-| D09 | Categories | ~~All five (A+)~~ Four risk categories + a separate distress field (changed 2026-11-20) |
+| D09 | Categories | ~~All five (A+)~~ Four risk categories + a separate distress field (changed 2026-11-20); classifier trained on self-harm and abuse only, the LLM covers the other two (changed 2026-11-26) |
 | D10 | Severity | One S0–S4 scale, per-category descriptions; S0 = no detection, S4 = needs immediate help; never goes down in a conversation (changed 2026-11-20) |
 | D11 | Data track | Research only |
 | D12 | Labels | ~~Public + synthetic + teacher + hand check~~ Claude labels once + ~~10%~~ human audit of at least 120 conversations of the 10% sample + human gold set (changed 2026-11-20; minimum 2026-11-22) |
