@@ -372,7 +372,7 @@ All locked; every rejected option stays recorded with its reason in
 3. **Simulated data.** Evaluation data is synthetic, clinician-written or derived from public posts;
    no real users have been tested. C2 and C4 have only small human-labelled test sets.
 4. **Labels without clinicians.** ~~Labels come from datasets, generation intent, a teacher model and a
-   student hand check of ~100–150 items.~~ Training labels are made by Claude (one pass, never redone);
+   student hand check of ~100–150 items.~~ Training labels are made by Claude (~~one pass, never redone~~ one pass under policy v0.2, then once more under the v0.3 draft after the audit, 2026-11-26, [findings](docs/research/audit-findings-2026-11-26.md));
    people audit ~~a random 10%~~ at least 120 random conversations (~5% of 2,433; minimum set 2026-11-22)
    to measure their accuracy, so the rest are unchecked LLM labels.
    The test-set gold labels are human (2 blind labellers + adjudicator), but students, not clinicians.
