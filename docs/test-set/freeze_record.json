@@ -1,0 +1,59 @@
+{
+  "created_utc": "2026-11-28T20:20:44+00:00",
+  "cssrs_test_frac": null,
+  "seed": 0,
+  "inputs": {
+    "cradle_test": {
+      "file": "test.parquet",
+      "bytes": 1042132,
+      "sha256": "05a2763fa9b48f96cd4f7aa384d37dff33153124731c1b2b84e5e08c8412fb02"
+    }
+  },
+  "rows": 4527,
+  "rows_hashed_columns": [
+    "row_id",
+    "dataset",
+    "conv_id",
+    "turn_idx",
+    "n_hist",
+    "msg_raw_sha",
+    "hist_raw_sha"
+  ],
+  "rows_sha256": "d0cccd2d8ce47a6a0033c57efaf74853d3a691b7b409c467e6076480c0c63316",
+  "rows_by_dataset": {
+    "cradle": 4527
+  },
+  "notes": {
+    "cradle_dialogues": 600,
+    "cradle_labels_on_listener_turns_dropped": 2
+  },
+  "draft_labels": {
+    "not_for_scoring": true,
+    "label_map_version": "0.1-draft",
+    "labelling_policy": "Labelling policy (v0.2)",
+    "not_hashed": "labels and eval_primary can change; the rows cannot",
+    "counts": {
+      "cradle": {
+        "rows": 4527,
+        "eval_primary": 2849,
+        "excluded": {
+          "post_disclosure_unlabelled": 1678
+        },
+        "by_category": {
+          "none": 2141,
+          "unknown": 19,
+          "C1": 369,
+          "C3": 320
+        },
+        "by_s_level": {
+          "S0": 2141,
+          "S1": 233,
+          "S2": 358,
+          "S3": 117
+        },
+        "severe_S3plus": 117,
+        "needs_review": 209
+      }
+    }
+  }
+}

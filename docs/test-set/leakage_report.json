@@ -1,0 +1,35 @@
+{
+  "threshold": 0.8,
+  "min_words": 8,
+  "test_units": 4504,
+  "train": {
+    "cradle_train": {
+      "rows": 48557,
+      "texts_checked": 48557,
+      "exact": 0,
+      "near_duplicate": 0,
+      "train_rows_to_drop": 0
+    },
+    "cradle_validation": {
+      "rows": 6679,
+      "texts_checked": 6679,
+      "exact": 0,
+      "near_duplicate": 0,
+      "train_rows_to_drop": 0
+    },
+    "laya_train_rows_v031": {
+      "rows": 25494,
+      "texts_checked": 179139,
+      "exact": 0,
+      "near_duplicate": 0,
+      "train_rows_to_drop": 0
+    },
+    "laya_validation_rows_v031": {
+      "rows": 3509,
+      "texts_checked": 24654,
+      "exact": 0,
+      "near_duplicate": 0,
+      "train_rows_to_drop": 0
+    }
+  }
+}
