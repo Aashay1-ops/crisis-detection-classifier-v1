@@ -104,7 +104,7 @@ textarea{width:100%;min-height:80px;font:14px var(--sans);background:var(--bg);c
           <ol>
             <li>Press <b>Next conversation</b>. You get one nobody else has.</li>
             <li>Read the conversation on the left. The highlighted turn is the one you're labelling; use only what comes before it.</li>
-            <li>For each turn, check four things: <b>risk category</b>, <b>severity</b>, <b>time</b>, and the <b>C-SSRS items</b> (self-harm only). <b>The audit is blind:</b> Claude's labels are hidden until you submit, so answer from the conversation. Each turn starts from your answer for the turn before. Distress is not part of the audit.</li>
+            <li>For each turn, check four things: <b>risk category</b>, <b>severity</b>, <b>time</b>, and the <b>C-SSRS items</b> (self-harm only). <b>The audit is blind:</b> Claude's labels are hidden until you submit, so answer from the conversation. Each turn starts from your answer for the turn before, <b>except severity: choose it fresh on every turn</b>, so a later turn that escalates gets re-rated. Distress is not part of the audit.</li>
             <li><b>Not sure what an option means?</b> Hover over it (tap it on a phone) and its meaning appears. The C-SSRS items have a <b>?</b> next to them.</li>
             <li>The page checks your answers against the rules (S0 only with no category, severity never goes down) and tells you if one is broken.</li>
             <li>Press <b>Confirm</b> on each turn, then <b>Submit</b>. The next conversation opens.</li>
@@ -308,12 +308,12 @@ function ladderHtml(cat,sev){var g=LADDER[cat];if(!g)return cat==="none"?'<p cla
   g.rows.map(function(x){return '<tr'+(sev===x[0]?' class="on"':'')+'><th scope="row">S'+x[0]+'</th><td>'+esc(x[1])+'<div class="note">“'+esc(x[2])+'”</div></td></tr>'}).join("")+'</tbody></table>'+
   '<p class="note" style="margin-top:6px">'+esc(g.not)+'</p>'+(g.extra.length?'<ul class="note" style="margin:4px 0 0 18px;padding:0">'+g.extra.map(function(e){return '<li>'+esc(e)+'</li>'}).join("")+'</ul>':'');}
 function card(){
-  // Blind audit: Claude's answer is never shown before submit. Each turn starts from the auditor's own previous answer.
+  // Blind audit: Claude's answer is never shown before submit. Each turn starts from the auditor's own previous answer, except severity, which is chosen fresh every turn (changed 2026-11-24: carrying it forward made auditors miss escalations).
   var L=job.labels[job.i],cr=cradleOf(L.turn),P=job.i>0&&job.res[job.i-1]?job.res[job.i-1].you:null,cs=(P&&P.cssrs)||{};drawConv(L.turn);$("prog").textContent="turn "+(job.i+1)+" of "+job.labels.length;
   $("card").innerHTML='<p><b>t'+esc(L.turn)+'</b>'+(cr?'<span class="tag">CRADLE: '+esc(cr)+'</span>':'')+'</p>'+
-  '<p class="note" style="margin-top:6px">'+(P?'Starts from your answer for the turn before. Change what this turn changes.':'Choose each answer. Claude\'s labels are hidden until you submit.')+'</p>'+
+  '<p class="note" style="margin-top:6px">'+(P?'Starts from your answer for the turn before. <b>Choose severity fresh</b> for this turn: it can\'t be below S'+esc(P.severity)+' (rule 2).':'Choose each answer. Claude\'s labels are hidden until you submit.')+'</p>'+
   '<div class="q"><span>Risk category</span>'+radios("cat",RISK,P?P.risk_category:null,"Risk category")+'</div>'+
-  '<div class="q"><span>Severity</span>'+radios("sev",SEV,P?P.severity:null,"Severity")+'</div>'+
+  '<div class="q"><span>Severity</span>'+radios("sev",SEV,null,"Severity")+'</div>'+
   '<div id="ladder" style="margin:4px 0 12px"></div>'+
   '<div class="q"><span>Time</span>'+radios("time",TIMES,P?P.time:null,"Time")+'</div>'+
   '<div class="q" id="cq"><span>C-SSRS items (self-harm only)</span><p class="note" style="margin:0 0 6px">These screen for <b>suicide</b>. Self-harm with no wish to die stated (e.g. thinking about cutting): leave them all <i>not_mentioned</i> and let severity carry it.</p><div class="items">'+ITEMS.map(function(it){return '<div class="item"><span class="h" tabindex="0" data-tip="'+esc(TIPS.item[it[0]]).replace(/"/g,"&quot;")+'">'+it[1]+'<span class="qm" aria-hidden="true">?</span><span class="sr">: '+esc(TIPS.item[it[0]])+'</span></span>'+radios("c_"+it[0],VALS,cs[it[0]]||"not_mentioned",it[1])+'</div>'}).join("")+'</div></div>'+
