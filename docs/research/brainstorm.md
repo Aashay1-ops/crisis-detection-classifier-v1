@@ -157,7 +157,7 @@ category fits that e.g. abuse doesn't have a "plan" stage.
 Options: research track only · production track only · both. **Why it matters:** most good
 datasets are academic / non-commercial / IRB-gated.
 
-### D12 — Where labels come from · open · see §8.6, §8.10 · **LOCKED 2026-11-15 (team meeting plan, §6b.13): public dataset labels mapped to S-levels + synthetic (generation intent) + teacher labels (U2) + team hand-check of ~100–150** · **CHANGED 2026-11-20 (team, labelling policy v0.2 confirmed): training labels are made once by Claude for every turn (batch run, [code/labelling/](../../code/labelling/)); people audit a random 10% (243 conversations) to measure accuracy, gate ≥ ~90% agreement on risk category + severity, else people confirm the turns where the label changes; the ~150-turn gold test set stays human (2 blind + adjudicator); LLM labels never used for scoring. Synthetic data and teacher labels move to v2. Basis: [labelling-workflow.md](../guides/labelling-workflow.md)** · **CHANGED 2026-11-22: people audit at least 120 of the 243 (the first audits took over 7 minutes each); more if time allows**
+### D12 — Where labels come from · open · see §8.6, §8.10 · **LOCKED 2026-11-15 (team meeting plan, §6b.13): public dataset labels mapped to S-levels + synthetic (generation intent) + teacher labels (U2) + team hand-check of ~100–150** · **CHANGED 2026-11-20 (team, labelling policy v0.2 confirmed): training labels are made once by Claude for every turn (batch run, [code/labelling/](../../code/labelling/)); people audit a random 10% (243 conversations) to measure accuracy, gate ≥ ~90% agreement on risk category + severity, else people confirm the turns where the label changes; the ~150-turn gold test set stays human (2 blind + adjudicator); LLM labels never used for scoring. Synthetic data and teacher labels move to v2. Basis: [labelling-workflow.md](../guides/labelling-workflow.md)** · **CHANGED 2026-11-22: people audit at least 120 of the 243 (the first audits took over 7 minutes each); more if time allows** · **CHANGED 2026-11-30 (team lead): no human gold set in v1 (no time in the last two days); severity is checked against Claude labels only, stated as a limitation; the gold set moves to v2**
 Options: public datasets · synthetic conversations · LLM distillation · zero-shot NLI weak labels
 · clinician labelling · active learning. Usually a mix; the question is the proportions.
 
@@ -171,6 +171,51 @@ disengaging.
 
 ### D15 — Primary evaluation metric · leaning: severe-case recall · see §11 · **LOCKED 2026-11-15 (team meeting plan, §6b.13): recall on S3+ at a fixed false-alarm rate; secondary: false alarms per 100 conversations, quote rate, turns-to-flag on slow-building crises**
 See §11 for the options and why each is on the list.
+
+*Decisions D16–D20 below were added 2026-11-30 for the classifier-only v1 (D01, D04). D16 here is the
+operating threshold already called "D16" in the test-set README; it is not the October memo's
+local-vs-cloud item mentioned in the fact-check log above.*
+
+### D16 — Operating threshold (false-alarm rate for the headline) · **DECIDED 2026-11-30 (team lead): 10%**
+| Option | Why it's an option | Main cost |
+|---|---|---|
+| **10% false alarms** | Validation half B: any-risk recall 80.5%, S3+ recall 85.4%; D15's metric is S3+ recall | 1 in 10 safe turns flagged, most at L1 (no interruption) |
+| 5% false alarms | Half the false alarms | Any-risk 70.6%, S3+ 72.8%: ~13 points fewer serious turns caught |
+| Report both, run one | Shows the trade-off | Two numbers to explain |
+
+Basis: [experiments/laya-v03-comparison](../../experiments/laya-v03-comparison/README.md), [experiments/laya-llm-validation](../../experiments/laya-llm-validation/README.md). Threshold set on validation, never on test.
+
+### D17 — Severity to escalation level (triage) · **DECIDED 2026-11-30 (team lead): direct map**
+| Option | Why it's an option | Main cost |
+|---|---|---|
+| **Direct map**: below the D16 threshold = L0; above it S1 → L1, S2 → L2, S3/S4 → L3, from the highest severity so far; only a human lowers it | Simple, testable, uses Laya's severity head as trained | L3 precision depends on severity accuracy alone |
+| S3+ needs its own threshold too | Fewer, more precise L3 alerts | Second threshold to set and explain |
+| Severity × confidence from an alert budget (README §5) | The original design | Needs reviewer-capacity numbers we don't have |
+
+### D18 — What the chatbot receives from /assess · **DECIDED 2026-11-30 (team lead): the level only (L0–L3)**
+| Option | Why it's an option | Main cost |
+|---|---|---|
+| **Level only** | Bot softens tone at L1–L2 and shows crisis resources at L3; nothing else about the rating leaves our system | Bot can't pick category-specific resources |
+| Level + category (README §7 draft) | Category-specific resources | More rating detail leaves our system |
+| Yes/no only (plan page reading of D14) | Least detail | Bot can't tell concern from urgent |
+
+Category, severity, statements and quotes go to the reviewer page only. The person is never shown the level (D14 unchanged). To confirm with the chatbot team.
+
+### D19 — Labels for scoring the frozen test · **DECIDED 2026-11-30 (team lead): Claude v0.3 (primary) + CRADLE's own (secondary)**
+| Option | Why it's an option | Main cost |
+|---|---|---|
+| **Both** | Primary: Claude labels all 4,527 frozen test turns under policy v0.3, the definition Laya was trained and validated on. Secondary: CRADLE's own labels, detection only, as a check independent of Claude | One unattended labelling run (~3 h, estimate) before scoring |
+| CRADLE's own only | Independent of Claude, no run | Labels only disclosure turns: 689 risk turns, 117 S3+, 0 S4, 209 need S2/S3 review; the 1,678 turns after a disclosure have no label |
+| Claude v0.3 only | Comparable to validation | No check that Laya merely learned Claude's habits |
+
+Labelling the test rows is not tuning: no threshold, rule or prompt changes after they are labelled. Counts: `docs/test-set/freeze_record.json` (draft map 0.1).
+
+### D20 — Calibration before the test run · **DECIDED 2026-11-30 (team lead): isotonic remap per output, fitted on validation half A, checked on half B** · **CHANGED 2026-11-30 (team lead): skip calibration; the reviewer page shows no probabilities (category, severity, C-SSRS statements that fired, the quoted turn); the statement cut is set on validation. Basis: measured on validation half B, any-risk scores are bunched at the ends (1,333 of 1,833 turns at ≥ 0.9, of which 91% risky; 453 at < 0.1, of which 19% risky), so a remap cannot separate most flagged turns; the gate (0.987 at 10% false alarms) and the level do not change either way; and a remap fitted on validation (72% risky turns) would not hold in real chats (~4%). Over-confidence stated as a limitation**
+| Option | Why it's an option | Main cost |
+|---|---|---|
+| Isotonic on half A | Temperatures hit Laya's 5.0 cap (fit wanted 6.2–7.6), ECE 0.099; an order-preserving remap fixes the numbers a reviewer reads and the 0.5 cut on C-SSRS statements without changing which turns pass the D16 gate | ~2–3 h (estimate); checked against Claude labels only (no gold set, D12) |
+| **Skip, show no probabilities** | 0 h | Reviewer loses the confidence signal |
+| Skip, show probabilities with a warning | 0 h | A person still reads 0.85 as 85% |
 
 ---
 

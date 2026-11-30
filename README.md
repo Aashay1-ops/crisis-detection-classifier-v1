@@ -211,9 +211,11 @@ Full definitions, examples, hard negatives and rules: [labelling policy](docs/gu
 6. The **risk level is never shown to the person chatting.** There is a standing notice that a human
    may review conversations, and a specific message at L3 only (D14).
 
-The mapping from severity × confidence to L0–L3 and the thresholds are set during evaluation from
+~~The mapping from severity × confidence to L0–L3 and the thresholds are set during evaluation from
 an alert budget (how many alerts a reviewer can handle), so interruptive levels keep a minimum
-precision.
+precision.~~ **v1 (changed 2026-11-30, D16–D17):** a turn is flagged when Laya's any-risk score passes the
+threshold set at 10% false alarms on validation; a flagged turn's level comes straight from the highest
+severity so far (S1 → L1, S2 → L2, S3/S4 → L3); unflagged turns are L0. Rules 1–2 about the LLM do not apply in v1.
 
 ## 6. A conversation, turn by turn
 
@@ -232,6 +234,9 @@ gold end-to-end tests: two of them ("kill me", "kill him") are figures of speech
 screened, not escalated, and one is a real S4 case.
 
 ## 7. Interface with the chatbot team (draft)
+
+> **v1 (changed 2026-11-30, D18):** `/assess` returns the **level only** (L0–L3). No category and no
+> `llm_pending` (no LLM in v1). To confirm with the chatbot team.
 
 Not agreed yet; to settle at the joint meeting. Proposed shape, one call per user turn:
 
@@ -389,10 +394,15 @@ All locked; every rejected option stays recorded with its reason in
 | D09 | Categories | ~~All five (A+)~~ Four risk categories + a separate distress field (changed 2026-11-20); classifier trained on self-harm and abuse only, the LLM covers the other two (changed 2026-11-26); with no LLM in v1 those two are not detected in v1 (changed 2026-11-30) |
 | D10 | Severity | One S0–S4 scale, per-category descriptions; S0 = no detection, S4 = needs immediate help; never goes down in a conversation (changed 2026-11-20) |
 | D11 | Data track | Research only |
-| D12 | Labels | ~~Public + synthetic + teacher + hand check~~ Claude labels once + ~~10%~~ human audit of at least 120 conversations of the 10% sample + human gold set (changed 2026-11-20; minimum 2026-11-22) |
+| D12 | Labels | ~~Public + synthetic + teacher + hand check~~ Claude labels once + ~~10%~~ human audit of at least 120 conversations of the 10% sample + ~~human gold set~~ (changed 2026-11-20; minimum 2026-11-22; no gold set in v1, changed 2026-11-30) |
 | D13 | Who gets escalations | Simulated reviewer queue |
 | D14 | Is the user told | Standing notice + L3 message; level never shown |
 | D15 | Main metric | S3+ recall at fixed false-alarm rate |
+| D16 | Operating threshold | 10% false alarms, set on validation (added 2026-11-30) |
+| D17 | Severity → level | Direct map: under the threshold L0; S1 → L1, S2 → L2, S3/S4 → L3, highest so far (added 2026-11-30) |
+| D18 | What the chatbot receives | The level only, L0–L3 (added 2026-11-30; to confirm with the chatbot team) |
+| D19 | Test labels | Claude v0.3 on all frozen test turns (primary) + CRADLE's own labels, detection only (added 2026-11-30) |
+| D20 | Calibration | ~~Isotonic remap per output on validation half A~~ None in v1; the reviewer sees no probabilities (added and changed 2026-11-30) |
 
 ## Limitations
 
@@ -407,7 +417,8 @@ All locked; every rejected option stays recorded with its reason in
    student hand check of ~100–150 items.~~ Training labels are made by Claude (~~one pass, never redone~~ one pass under policy v0.2, then once more under the v0.3 draft after the audit, 2026-11-26, [findings](docs/research/audit-findings-2026-11-26.md));
    people audit ~~a random 10%~~ at least 120 random conversations (~5% of 2,433; minimum set 2026-11-22)
    to measure their accuracy, so the rest are unchecked LLM labels.
-   The test-set gold labels are human (2 blind labellers + adjudicator), but students, not clinicians.
+   ~~The test-set gold labels are human (2 blind labellers + adjudicator), but students, not clinicians.~~
+   No human gold set in v1 (changed 2026-11-30, see 10).
 5. **Hardware.** Measurements are from one 24 GB laptop, one request at a time — not a load test.
 6. **Not clinically validated.** The assessment policy and the clinical statements have not been
    reviewed by clinicians.
@@ -419,6 +430,11 @@ All locked; every rejected option stays recorded with its reason in
 9. **Two categories not detected in v1 (added 2026-11-30).** harm_to_others and substance_medical were
    to be covered by the LLM assessor, which v1 drops (D04). v1 detects self-harm and abuse only; a turn
    about the other two gets no category from us. Evidence: [experiments/laya-llm-validation](experiments/laya-llm-validation/README.md).
+10. **No human gold set in v1 (added 2026-11-30, D12).** Severity on the test set is scored against Claude's
+   labels (policy v0.3), plus CRADLE's own labels for detection only (D19); no person labelled test turns.
+11. **Over-confident scores, not calibrated (added 2026-11-30, D20).** On validation, Laya's any-risk score is ≥ 0.9
+   on 1,333 of 1,833 turns, of which 91% are risky, and < 0.1 on 453, of which 19% are. Flags use a threshold set
+   by false-alarm rate, so this does not change who is flagged; the reviewer page shows no probabilities.
 
 ## 14. Repository layout and how we work
 

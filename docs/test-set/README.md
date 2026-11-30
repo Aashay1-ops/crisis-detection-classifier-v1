@@ -15,7 +15,10 @@ hashed**, so the scoring map can change without touching the frozen rows.
   for scoring**. It also decides which rows count (`eval_primary`): it leaves out the 1,678 turns after
   a disclosure, counts unlabelled turns as safe, drops two labels that sit on listener turns, and
   scores 19 alert-only rows as `unknown`. All of this is to be redone with the policy v0.3 map.
-- The false-alarm rate for the headline metric (decision D16) is still open.
+- ~~The false-alarm rate for the headline metric (decision D16) is still open.~~ Decided 2026-11-30: 10% (D16).
+  Scoring labels decided 2026-11-30 (D19): Claude v0.3 labels on all 4,527 rows (primary, every turn
+  counts, so the 1,678 post-disclosure turns are scored) and CRADLE's own labels for detection only
+  (secondary). The 19 `unknown` rows and the 209 `needs_review` rows matter only for the CRADLE view.
 - Both must be fixed **before** any model is run on these rows.
 - Open: if the hand-labelled gold set is drawn from these rows, say so; labelling them is not tuning,
   but it must not feed back into the model or its thresholds.
