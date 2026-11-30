@@ -76,7 +76,7 @@ applied to the brief, the team-lead memo and the matching lines in these notes:
 list at all**. Detailed reasoning lives in the section named in "See". Status: **open** /
 **leaning** (a recommendation exists, team hasn't agreed) / **decided**.*
 
-### D01 — Overall shape · **team prefers cascade (2026-10-20)**; web research found no better replacement, only add-ons · see §3 (deep dive: "D01 deep dive")
+### D01 — Overall shape · **team prefers cascade (2026-10-20)**; web research found no better replacement, only add-ons · see §3 (deep dive: "D01 deep dive") · **CHANGED 2026-11-30 (team lead): classifier only for v1, no LLM in the live path. Basis: at the same false-alarm rate, no Laya + LLM setup (raise, replace, veto) catches more than fine-tuned Laya alone; replace loses 6.5–9.9 points of S3+ recall; ~5 s per LLM turn — [experiments/laya-llm-validation](../../experiments/laya-llm-validation/README.md). The cascade returns in v2 only if a measured setup beats Laya at matched false alarms**
 | Option | Why it's an option | Main cost |
 |---|---|---|
 | **Cascade** (cheap classifier on every message, LLM only on flagged ones) | Research: small encoders are strong and cheap on ideation; LLMs needed on severe/multi-turn cases. Cascade got ~1.5% of full-LLM compute in one industry paper | Two systems to build and keep consistent |
@@ -98,7 +98,7 @@ list at all**. Detailed reasoning lives in the section named in "See". Status: *
 | E. Zero-shot NLI | Zero training; natural fit for clinical yes/no statements | Surface-pattern shortcuts; baseline only |
 | Jev (API) | The original idea; vendor-reported calibration | Closed, cloud-only, not fine-tunable as far as we know. Full evidence: §5.1b |
 
-### D03 — Traditional LLM family · open · see §5.2 · **LOCKED 2026-11-15 (team meeting plan, §6b.13): Qwen3.5 (9B live; 27B / 122B-A10B only as teacher or comparison)**
+### D03 — Traditional LLM family · open · see §5.2 · **LOCKED 2026-11-15 (team meeting plan, §6b.13): Qwen3.5 (9B live; 27B / 122B-A10B only as teacher or comparison)** · **CHANGED 2026-11-30 (team lead): no LLM used in v1 (see D04); Qwen3.5 stays the family for v2 work — [experiments/laya-llm-validation](../../experiments/laya-llm-validation/README.md)**
 | Option | Why it's an option | Main cost |
 |---|---|---|
 | Qwen3 (4–14B) | Pairs with Qwen3Guard-Stream (same tokenizer) | — |
@@ -106,7 +106,7 @@ list at all**. Detailed reasoning lives in the section named in "See". Status: *
 | Gemma 3 | Strong small models; ShieldGemma exists | Less mental-health precedent found |
 | gpt-oss (20B) | Base of gpt-oss-safeguard; policy-as-input | Larger |
 
-### D04 — LLM assessor approach · leaning: policy-based first · see §5.2 · **LOCKED 2026-10-29 (base): Qwen3.5-9B prompted with our written policy; runner-up gpt-oss-safeguard-20B (medium) — see §6b.8, §6b.9**
+### D04 — LLM assessor approach · leaning: policy-based first · see §5.2 · **LOCKED 2026-10-29 (base): Qwen3.5-9B prompted with our written policy; runner-up gpt-oss-safeguard-20B (medium) — see §6b.8, §6b.9** · **CHANGED 2026-11-30 (team lead): no assessor in v1 (option "No assessor"). Basis: Qwen3.5-9B on all 1,833 validation half-B turns adds no recall over fine-tuned Laya at the same false-alarm rate in 19 of 20 comparisons (one +4.7 S3+ points at 21% S3+ false alarms), and lowers S3+ recall in replace mode; LLM alone 88.0% any-risk recall vs Laya 93.6% at 28.9% false alarms; 47.8% verbatim quotes; median 4.9 s per turn — [experiments/laya-llm-validation](../../experiments/laya-llm-validation/README.md)**
 | Option | Why it's an option | Main cost |
 |---|---|---|
 | **Policy-based guard** (gpt-oss-safeguard + our written policy) | Zero training; returns reasoning, i.e. explanations | 20B model; reasoning quality unmeasured on our task |
@@ -130,7 +130,7 @@ list at all**. Detailed reasoning lives in the section named in "See". Status: *
 | Hybrid: cloud for dev-time synthetic data only | Big models for generation, no user data exposed | Model terms must allow training on outputs |
 | **University HPC (Explorer) for training, generation and evaluation** — *professor's recommendation* | Free to the team, A100/H200 GPUs, big open models run in-house so no data goes to a vendor; doubles as the "server we control" for local-backend numbers | Job time limits (2–8 h, 24 h on multigpu); not a hosting service for the live demo; access needs instructor request or faculty sponsor |
 
-### D07 — Long-conversation handling · leaning: 8K + ledger · see §6 · **2026-10-29: now treated as part of D01 (sub-choices 1a–1d), new leaning 1,024 window + log, pending the window test — see §6b** · **LOCKED 2026-10-29 (1a): 512 window + LLM sweep + evidence log as the source of truth (Option B); re-tested fine-tuned at Tier 1/2 — see §6b.9**
+### D07 — Long-conversation handling · leaning: 8K + ledger · see §6 · **2026-10-29: now treated as part of D01 (sub-choices 1a–1d), new leaning 1,024 window + log, pending the window test — see §6b** · **LOCKED 2026-10-29 (1a): 512 window + LLM sweep + evidence log as the source of truth (Option B); re-tested fine-tuned at Tier 1/2 — see §6b.9** · **CHANGED 2026-11-30 (team lead): no LLM sweep in v1 (D04); 512 window + evidence log only — [experiments/laya-llm-validation](../../experiments/laya-llm-validation/README.md)**
 Options: longer context · evidence ledger · learned sequence model · rolling LLM summary · LLM
 every turn. Why each is on the list: see the §6 table.
 
@@ -141,7 +141,7 @@ every turn. Why each is on the list: see the §6 table.
 | Custom list with a clinician | Fits chat language and our categories | Needs clinician time; no existing labels |
 | Mix: scales + custom chat-specific items | Grounding plus coverage (e.g. "giving away possessions") | Two vocabularies to maintain |
 
-### D09 — Scope of categories in v1 · open · see §9 · **LOCKED 2026-11-15 (team meeting plan, §6b.13): A+ — train all five (HPC synthetic data); evaluate C1 and C5 on real data, C2–C4 on synthetic only (stated limitation)** · **CHANGED 2026-11-20 (team, labelling policy v0.2 confirmed): four risk categories (self-harm, harm to others, abuse, substance/medical); distress is no longer a category but a separate none / low / high field that can go up and down (consistent with the 18 Nov decision "distress = S1, no risk category"). Basis: [labelling-policy.md §2](../guides/labelling-policy.md)**
+### D09 — Scope of categories in v1 · open · see §9 · **LOCKED 2026-11-15 (team meeting plan, §6b.13): A+ — train all five (HPC synthetic data); evaluate C1 and C5 on real data, C2–C4 on synthetic only (stated limitation)** · **CHANGED 2026-11-20 (team, labelling policy v0.2 confirmed): four risk categories (self-harm, harm to others, abuse, substance/medical); distress is no longer a category but a separate none / low / high field that can go up and down (consistent with the 18 Nov decision "distress = S1, no risk category"). Basis: [labelling-policy.md §2](../guides/labelling-policy.md)** · **CHANGED 2026-11-30 (team lead): with no LLM in v1 (D04), harm_to_others and substance_medical are not detected in v1, stated as a limitation; the LLM named 2 of 13 and 43 of 93 labelled turns of them — [experiments/laya-llm-validation](../../experiments/laya-llm-validation/README.md)**
 | Option | Why it's an option | Main cost |
 |---|---|---|
 | All five (self-harm, harm to others, abuse, substance, distress) | The team's stated scope (A5, A6) | C4 has no crisis-labelled data; C2/C3 thin |

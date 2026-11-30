@@ -22,6 +22,8 @@ Colab on three categories (PR #6); the untuned Laya baseline is measured on vali
 test set is **not frozen yet** (branch `data/freeze-test-set`, 2026-11-18, unmerged, D16 open), so
 no number here is a test-set result. Sections below that changed are marked with the date.
 
+**Update 2026-11-30 (team lead): v1 is classifier only; the LLM assessor is dropped.** Measured on validation: at the same false-alarm rate, no way of adding the LLM to fine-tuned Laya catches more cases, and letting it replace Laya's call loses 6.5–9.9 points of S3+ recall; it also takes ~5 s per turn. Evidence: [experiments/laya-llm-validation](experiments/laya-llm-validation/README.md). Sections §2–§4 below still describe the LLM; read them as the v2 design.
+
 ---
 
 ## Contents
@@ -66,6 +68,8 @@ conversations like those in the test data. No test data comes from students, so 
 students in particular is **not measured**, and we say so in the report.
 
 ## 2. Architecture
+
+> **v1 (changed 2026-11-30):** no LLM assessor and no running summary. Laya → evidence log → triage → reviewer queue; S3+ still escalates at once and only a human lowers it. The diagram below is the full (v2) design. Evidence: [experiments/laya-llm-validation](experiments/laya-llm-validation/README.md).
 
 A **cascade**: a small, fast classifier reads every message; a larger LLM looks closer only when
 something may be wrong, off the reply path so it never slows the chat. The **evidence log** is the
@@ -142,6 +146,8 @@ Rules: the summary can never lower risk; the evidence log wins any disagreement;
 turn reference is flagged; an empty slot reads "not mentioned".
 
 ## 4. When the LLM assessor runs
+
+> **Not in v1 (changed 2026-11-30):** no LLM, so no triggers. Kept as the v2 design.
 
 Every trigger makes the **LLM look**. No trigger alerts a human by itself.
 
@@ -372,15 +378,15 @@ All locked; every rejected option stays recorded with its reason in
 
 | # | Decision | Locked choice |
 |---|---|---|
-| D01 | Overall shape | Cascade |
+| D01 | Overall shape | ~~Cascade~~ Classifier only in v1; cascade is v2 (changed 2026-11-30) |
 | D02 | Classifier | Laya English 512 |
-| D03 | LLM family | Qwen3.5 |
-| D04 | Assessor | Qwen3.5-9B + written policy (runner-up safeguard-20B) |
+| D03 | LLM family | Qwen3.5 (not used in v1, changed 2026-11-30) |
+| D04 | Assessor | ~~Qwen3.5-9B + written policy (runner-up safeguard-20B)~~ None in v1: adds no recall over fine-tuned Laya at the same false-alarm rate (changed 2026-11-30, [evidence](experiments/laya-llm-validation/README.md)) |
 | D05 | Output guard, crisis reply | Chatbot team's; we recommend |
 | D06 | Hosting | HPC trains, Mac serves |
-| D07 | Long conversations | 512 window + LLM sweep + evidence log as truth |
+| D07 | Long conversations | 512 window + ~~LLM sweep +~~ evidence log as truth (no sweep in v1, changed 2026-11-30) |
 | D08 | Clinical vocabulary | C-SSRS + PHQ-9 + custom chat list; C-SSRS screener items labelled per turn (changed 2026-11-20) |
-| D09 | Categories | ~~All five (A+)~~ Four risk categories + a separate distress field (changed 2026-11-20); classifier trained on self-harm and abuse only, the LLM covers the other two (changed 2026-11-26) |
+| D09 | Categories | ~~All five (A+)~~ Four risk categories + a separate distress field (changed 2026-11-20); classifier trained on self-harm and abuse only, the LLM covers the other two (changed 2026-11-26); with no LLM in v1 those two are not detected in v1 (changed 2026-11-30) |
 | D10 | Severity | One S0–S4 scale, per-category descriptions; S0 = no detection, S4 = needs immediate help; never goes down in a conversation (changed 2026-11-20) |
 | D11 | Data track | Research only |
 | D12 | Labels | ~~Public + synthetic + teacher + hand check~~ Claude labels once + ~~10%~~ human audit of at least 120 conversations of the 10% sample + human gold set (changed 2026-11-20; minimum 2026-11-22) |
@@ -410,6 +416,9 @@ All locked; every rejected option stays recorded with its reason in
    `not_mentioned` for self-harm with no wish to die, but Claude's training labels may mark `method` (and so
    `active_thoughts`) on such turns, so the classifier's C-SSRS outputs can over-call suicidal thoughts for
    self-harm. Proposed for v2: separate non-suicidal self-harm items (found 2026-11-23 during the audit).
+9. **Two categories not detected in v1 (added 2026-11-30).** harm_to_others and substance_medical were
+   to be covered by the LLM assessor, which v1 drops (D04). v1 detects self-harm and abuse only; a turn
+   about the other two gets no category from us. Evidence: [experiments/laya-llm-validation](experiments/laya-llm-validation/README.md).
 
 ## 14. Repository layout and how we work
 

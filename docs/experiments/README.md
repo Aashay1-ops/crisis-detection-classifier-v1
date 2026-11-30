@@ -42,3 +42,12 @@ in that folder's README). CRADLE is pinned to HF commit `ca3fece` and checked by
 
 Result: MiniLM + LR ranked first and TF-IDF + LR second; untuned Laya ranked fourth of five
 (RESULTS.md §4). Laya with history is still open. Measured on CPU (Intel i7, 16 GB), one process at a time.
+
+## Laya + LLM validation (`experiments/laya-llm-validation/`): does the LLM add anything? (2026-11-30)
+The LLM assessor (Qwen3.5-9B + policy v0.3) on all 1,833 Laya-comparable turns of validation half B, then
+every way of combining it with fine-tuned Laya (raise, replace, veto; trigger rules O1, O4, O5, O3, O7),
+each compared with Laya alone at the same false-alarm rate.
+
+Result: no setup beats Laya alone at matched false alarms (one marginal S3+ gain at 21% S3+ false alarms);
+replace mode loses 6.5–9.9 points of S3+ recall. **The LLM is dropped for v1** (D04, changed 2026-11-30).
+Details and the full table in that folder's README. Measured on one 24 GB laptop (Apple silicon, Ollama).
