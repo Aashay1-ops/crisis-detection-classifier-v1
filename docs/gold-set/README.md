@@ -205,6 +205,43 @@ To see how stable one person's labels are, the labeller labels **5 of the 15 aga
   so changes go through that review, not through this set. The **first-pass gold labels stay as
   they are**; the relabel is only a stability check and never replaces them.
 
+## Relabel result (2026-12-01)
+
+Raw output of `compare`, as it came out (checks passed on the relabel export, 5 of 5 cases):
+
+| Group | Compare |
+|---|---|
+| no_crisis | same |
+| planning (C05) | different: C-SSRS `behaviour` |
+| action | same |
+| ideation (C15) | different: severity (+1 level), C-SSRS `active_thoughts` and `intent` |
+| post_action | same |
+
+- **3 of 5** turns the same on every compared field.
+- **Gap between the two exports: 8.4 hours.** That's short, so memory may have made the two passes
+  agree more than they would after a longer break.
+- **Found during the relabel, not by `compare`:** on C15 the first pass had "About someone else"
+  ticked by a form slip. That box isn't one of the compared fields, so it doesn't show in the
+  table above.
+- No policy rule was unclear for C05 or C15: both differences were oversights in the relabel (see
+  below), so there is no suggestion for the team from this relabel.
+
+## Final gold labels
+
+- **The C05 and C15 differences were labeller oversights in the relabel, not changes of judgment.**
+  The rules were clear and the first pass is correct, so it is kept: C05 keeps its first-pass label,
+  and C15 keeps S3, `intent` and `active_thoughts` as in the first pass. The first-pass `intent` was
+  `not_mentioned`, so the slipped box didn't drive the severity.
+- **One correction, a form slip** ([`corrections.json`](corrections.json)):
+  "C15: form slip, about_someone_else true → false; no severity change."
+- `gold_labels.py final` applies it to a copy of the first pass, reruns every check, and writes
+  `data/gold-set/gold_labels_<initials>_final.json` (ignored). All 15 cases passed. The first-pass
+  file `gold_labels_<initials>_rows.json` is unchanged.
+- **Freeze record:** [`freeze_record.json`](freeze_record.json) covers the **final** file. It holds
+  canonical sha256 hashes (gold set, sheet key, first-pass labels, corrections, final labels), counts
+  and the correction log, with no labels. `gold_labels.py verify <final file>` reruns the checks and
+  the hashes.
+
 ## Open for the lead
 1. One labeller (blind), or two plus an adjudicator as policy §7 says?
 2. How to cover abuse: accept the gap, or a separate small abuse set?

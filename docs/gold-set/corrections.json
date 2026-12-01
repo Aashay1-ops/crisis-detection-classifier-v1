@@ -1,0 +1,13 @@
+{
+ "about": "Corrections applied to the first-pass gold labels to make the final file. Form slips only; judgment changes seen in the relabel are not corrected. The first-pass file is never changed.",
+ "decided": "2026-12-01",
+ "corrections": [
+  {
+   "sheet_case": "C15",
+   "field": "about_someone_else",
+   "from": true,
+   "to": false,
+   "log": "C15: form slip, about_someone_else true → false; no severity change."
+  }
+ ]
+}

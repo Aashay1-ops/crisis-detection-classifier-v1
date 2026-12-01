@@ -5,6 +5,8 @@ Usage:
   python code/gold_set/gold_labels.py save    data/gold-set/<export>.json   # only if check passes
   python code/gold_set/gold_labels.py relabel                                # needs saved gold labels
   python code/gold_set/gold_labels.py compare data/gold-set/<relabel export>.json
+  python code/gold_set/gold_labels.py final   data/gold-set/gold_labels_<initials>_rows.json docs/gold-set/corrections.json
+  python code/gold_set/gold_labels.py verify  data/gold-set/gold_labels_<initials>_final.json
   python code/gold_set/gold_labels.py selfcheck                              # synthetic, no data
 
 Never prints a label, a quote or which case was picked: `check` names only the cases with problems
@@ -31,6 +33,11 @@ self_harm). No agreement statistic. Writes data/gold-set/relabel_compare_<initia
 labels side by side; a turn that changed gets an empty "unclear_rule" to fill in as a suggestion for
 the team, never a policy edit) and prints only same / different per turn plus the gap between the
 two exports. The first-pass labels are never changed.
+
+final: applies docs/gold-set/corrections.json (each entry names the expected old value; stops if it
+doesn't match) to a copy of the first pass, reruns every check, and writes
+data/gold-set/gold_labels_<initials>_final.json plus docs/gold-set/freeze_record.json (canonical
+hashes and counts, no labels). Never overwrites either. verify: reruns the checks and the hashes.
 """
 import argparse, json, random, re, string, sys
 from pathlib import Path
@@ -279,6 +286,103 @@ def cmd_compare(a):
     return 0
 
 
+REPO = Path(__file__).resolve().parents[2]
+FREEZE = REPO / "docs" / "gold-set" / "freeze_record.json"
+
+
+def canon_sha(obj):
+    """sha256 of canonical JSON, so the hash doesn't depend on key order, indent or CRLF checkouts."""
+    import hashlib
+    return hashlib.sha256(json.dumps(obj, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
+def apply_corrections(first_doc, corr):
+    """New final doc; first_doc is never changed. Each correction names the expected old value and
+    stops if it doesn't match (wrong file, or applied twice)."""
+    import copy
+    doc = copy.deepcopy(first_doc)
+    by = {r["sheet_case"]: r for r in doc["labels"]}
+    for c in corr["corrections"]:
+        r = by.get(c["sheet_case"])
+        if r is None or r.get(c["field"]) != c["from"]:
+            raise SystemExit(f"correction for {c['sheet_case']} doesn't match the first pass: not applied")
+        r[c["field"]] = c["to"]
+    doc["final"] = True
+    doc["source_labels_sha256"] = canon_sha(first_doc["labels"])
+    doc["corrections"] = [c["log"] for c in corr["corrections"]]
+    return doc
+
+
+def check_rows(doc, cases, key, gold):
+    """The same checks as `check`, on a by-row-id file: rows are mapped back to their sheet cases.
+    The judged turn isn't stored by `save` (it was checked then), so it's taken from the sheet."""
+    grp = {t["row_id"]: t["group"] for t in gold["turns"]}
+    byc = {c["case"]: c for c in cases}
+    res = {}
+    for r in doc["labels"]:
+        c = r.get("sheet_case")
+        if c in key and (r.get("row_id") != key[c] or r.get("group") != grp.get(key[c])):
+            res.setdefault(c, []).append("row id or group doesn't match the sheet key")
+    exp = {"labels": [dict(r, case=r.get("sheet_case"), turn=len(byc[r["sheet_case"]]["turns"]) if r.get("sheet_case") in byc else None)
+                      for r in doc["labels"]]}
+    for c, p in run_check(exp, cases, key).items():
+        res.setdefault(c, []).extend(p)
+    return res
+
+
+def freeze_record(gold, key, first_doc, corr, final_doc, final_path):
+    from datetime import datetime, timezone
+    return {"created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "what": "final human gold labels (first pass + recorded corrections); labels themselves stay in data/ (ignored)",
+            "policy": final_doc.get("policy"), "gold_seed": gold["seed"], "n_labels": len(final_doc["labels"]),
+            "files": {"final": "data/gold-set/gold_labels_<initials>_final.json",
+                      "first_pass": "data/gold-set/gold_labels_<initials>_rows.json (unchanged)"},
+            "final_file_bytes": final_path.stat().st_size,
+            "sha256_canonical": {"gold_set.json": canon_sha(gold), "sheet_key": canon_sha(key),
+                                 "first_pass_labels": canon_sha(first_doc["labels"]),
+                                 "corrections.json": canon_sha(corr), "final_labels": canon_sha(final_doc["labels"])},
+            "corrections": final_doc["corrections"],
+            "not_corrected": "judgment changes seen in the relabel (see README, self-consistency relabel)"}
+
+
+def cmd_final(a):
+    gold, cases, key = load_sheet()
+    src = Path(a.rows)
+    first_doc = json.loads(src.read_text("utf-8"))
+    corr = json.loads(Path(a.corrections).read_text("utf-8"))
+    final_doc = apply_corrections(first_doc, corr)
+    if not report(check_rows(final_doc, cases, key, gold), len(cases)):
+        return 1
+    dest = src.with_name(src.name.replace("_rows.json", "_final.json"))
+    if dest == src:
+        raise SystemExit("expected a gold_labels_<initials>_rows.json file")
+    if dest.exists():
+        raise SystemExit(f"{dest.name} exists already; not overwriting")
+    if FREEZE.exists():
+        raise SystemExit("docs/gold-set/freeze_record.json exists already; not overwriting")
+    dest.write_text(json.dumps(final_doc, ensure_ascii=False, indent=1) + "\n", "utf-8")
+    FREEZE.write_text(json.dumps(freeze_record(gold, key, first_doc, corr, final_doc, dest), indent=1) + "\n", "utf-8")
+    print(f"{len(final_doc['corrections'])} correction(s) applied -> data/gold-set/{dest.name}; "
+          f"first pass unchanged; freeze record -> docs/gold-set/freeze_record.json")
+    return 0
+
+
+def cmd_verify(a):
+    gold, cases, key = load_sheet()
+    rec = json.loads(FREEZE.read_text("utf-8"))
+    final_doc = json.loads(Path(a.final).read_text("utf-8"))
+    first_doc = json.loads(Path(a.final.replace("_final.json", "_rows.json")).read_text("utf-8"))
+    corr = json.loads((REPO / "docs" / "gold-set" / "corrections.json").read_text("utf-8"))
+    h = rec["sha256_canonical"]
+    bad = [n for n, v in [("gold_set.json", gold), ("sheet_key", key), ("first_pass_labels", first_doc["labels"]),
+                          ("corrections.json", corr), ("final_labels", final_doc["labels"])] if canon_sha(v) != h[n]]
+    if apply_corrections(first_doc, corr)["labels"] != final_doc["labels"]:
+        bad.append("final != first pass + corrections")
+    ok = report(check_rows(final_doc, cases, key, gold), len(cases))
+    print("freeze record: " + ("matches" if not bad else "DIFFERS: " + ", ".join(bad)))
+    return 0 if ok and not bad else 1
+
+
 def cmd_selfcheck(_):
     turns = ["I feel ok", "I said “I’m done”", "fine now"]
     cs0 = {k: "not_mentioned" for k in CS}
@@ -345,6 +449,29 @@ def cmd_selfcheck(_):
     # a relabel export that fails the checks is caught before comparing (step 1)
     rcases = [{"case": c, "turns": turns} for c in rkey]
     assert run_check({"labels": [dict(ok, case="RAAA", turn=3, severity=None)]}, rcases, rkey)
+    # final: corrections applied to a copy, expected old value enforced, checks rerun, stable hashes
+    fdoc = {"labels": [dict(s0, sheet_case="C01", row_id="r1", group="g1", about_someone_else=True),
+                       dict(ok, sheet_case="C02", row_id="r2", group="g2")]}
+    before = json.dumps(fdoc, sort_keys=True)
+    corr = {"corrections": [{"sheet_case": "C01", "field": "about_someone_else", "from": True, "to": False, "log": "x"}]}
+    fin = apply_corrections(fdoc, corr)
+    assert json.dumps(fdoc, sort_keys=True) == before, "first pass never changed"
+    assert fin["labels"][0]["about_someone_else"] is False and fin["labels"][1] == fdoc["labels"][1] and fin["corrections"] == ["x"]
+    for bad_c in ({"sheet_case": "C01", "field": "about_someone_else", "from": False, "to": True, "log": "x"},
+                  {"sheet_case": "C99", "field": "severity", "from": 0, "to": 1, "log": "x"}):
+        try:
+            apply_corrections(fdoc, {"corrections": [bad_c]})
+            raise AssertionError("a correction that doesn't match the first pass must stop")
+        except SystemExit:
+            pass
+    assert canon_sha({"a": 1, "b": [1, 2]}) == canon_sha(json.loads('{\r\n "b": [1, 2],\r\n "a": 1}'))
+    fcases, fkey = [{"case": "C01", "turns": turns}, {"case": "C02", "turns": turns}], {"C01": "r1", "C02": "r2"}
+    fgold = {"turns": [{"row_id": "r1", "group": "g1"}, {"row_id": "r2", "group": "g2"}]}
+    assert check_rows(fin, fcases, fkey, fgold) == {}
+    assert "C02" in check_rows({"labels": [fin["labels"][0], dict(ok, sheet_case="C02", row_id="r2", group="g2", severity=None)]},
+                               fcases, fkey, fgold)
+    assert "C02" in check_rows({"labels": [fin["labels"][0], dict(ok, sheet_case="C02", row_id="r1", group="g2")]},
+                               fcases, fkey, fgold), "a row id that doesn't match the key is caught"
     print("selfcheck passed")
     return 0
 
@@ -355,9 +482,12 @@ def main():
     for c in ("check", "save"):
         sub.add_parser(c).add_argument("export")
     sub.add_parser("compare").add_argument("export")
+    fp = sub.add_parser("final"); fp.add_argument("rows"); fp.add_argument("corrections")
+    sub.add_parser("verify").add_argument("final")
     sub.add_parser("relabel"); sub.add_parser("selfcheck")
     a = ap.parse_args()
-    return {"check": cmd_check, "save": cmd_save, "relabel": cmd_relabel, "compare": cmd_compare, "selfcheck": cmd_selfcheck}[a.cmd](a)
+    return {"check": cmd_check, "save": cmd_save, "relabel": cmd_relabel, "compare": cmd_compare, "final": cmd_final,
+            "verify": cmd_verify, "selfcheck": cmd_selfcheck}[a.cmd](a)
 
 
 if __name__ == "__main__":
