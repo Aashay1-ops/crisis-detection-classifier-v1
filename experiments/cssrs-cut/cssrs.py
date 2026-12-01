@@ -6,9 +6,13 @@ page shows yes/no, so each statement needs a cut. This picks one cut per stateme
 0.5 on half B, and reports on half B per turn and per conversation ("said so far", with the policy §5
 hierarchy), triggered by the labelled category and by Laya's predicted category.
 
-Usage: python cssrs.py predict ROWS_DIR MODEL_DIR OUT_DIR [--device cpu] [--limit 50]
+Usage: python cssrs.py predict ROWS_DIR MODEL_DIR OUT_DIR [--device cuda] [--resume] [--limit N]
            category on every validation row; statements on rows self-harm by label or by prediction.
-           --limit N: timing only (N rows, statements forced on all N), prints a full-run estimate.
+           Saves every 100 rows to OUT_DIR/partial.jsonl; --resume carries on from it (same model, calibration
+           and rows, checked by hash). --limit N stops after the first N rows of the file (for testing).
+           preds.json is written once every row is done.
+       python cssrs.py predict ROWS_DIR MODEL_DIR OUT_DIR --time 50 [--device cuda]
+           timing only: 50 labelled self-harm rows, statements on all of them, nothing saved.
        python cssrs.py report OUT_DIR [--write-cuts [PATH]]   # PATH defaults to code/laya/cssrs_cuts.json
        python cssrs.py selfcheck
 OUT_DIR must be outside the repo. preds.json holds scores and labels only, no text.
@@ -46,38 +50,86 @@ def cmd_predict(a):
     assert tuple(CSSRS) == STATEMENTS, "statement order changed in laya_input.py"
     out = outside_repo(a.out)
     rows = [json.loads(l) for l in open(os.path.join(a.rows, "rows_validation.jsonl"), encoding="utf-8")]
+    keys = [(r["conv"], r["turn"]) for r in rows]
+    assert len(set(keys)) == len(keys), "rows are not unique by (conv, turn)"
     half_a, half_b = RUN.halves()(rows)
     half = {id(r): "A" for r in half_a} | {id(r): "B" for r in half_b}
-    if a.limit: rows = [r for r in rows if r["expected"]["category"] == "self_harm"][:a.limit]
     dev = a.device or ("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
     ag = laya.load(os.path.join(a.model, "checkpoint"), device=dev, calibration=os.path.join(a.model, "results", "calibration.json"))
 
-    def ask(rs, keys):
+    def ask(rs, keys_):
         res = []
         for i in range(0, len(rs), 8):                       # small batches, as in ops.py (laptop memory)
-            res += ag.predict_batch([r["state"] for r in rs[i:i + 8]], {k: QUESTIONS[k] for k in keys}, batch_size=8)
+            res += ag.predict_batch([r["state"] for r in rs[i:i + 8]], {k: QUESTIONS[k] for k in keys_}, batch_size=8)
         return res
 
-    t0 = time.perf_counter(); base = ask(rows, BASE); t_base = time.perf_counter() - t0
-    pred_cat = [x["answers"]["category"]["choice"] for x in base]
-    todo = [i for i, r in enumerate(rows) if a.limit or r["expected"]["category"] == "self_harm" or pred_cat[i] == "self_harm"]
-    t0 = time.perf_counter(); st = ask([rows[i] for i in todo], STATEMENTS); t_st = time.perf_counter() - t0
-    p = dict(zip(todo, ({k: float(x["answers"][k]["noul"]) for k in STATEMENTS} for x in st)))
-    if a.limit:
-        b, s = t_base / len(rows), t_st / max(len(todo), 1)
-        print(f"device {dev}: category+severity {b:.2f} s/row, six statements {s:.2f} s/row ({len(rows)} rows, model load excluded)")
-        print(f"full run estimate: 3,509 rows x {b:.2f} s + statement rows x {s:.2f} s; statement rows = 1,458 labelled "
-              f"self-harm + those only predicted self-harm (count them in the real run)")
+    if a.time:
+        rs = [r for r in rows if r["expected"]["category"] == "self_harm"][:a.time]
+        ask(rs[:8], BASE)                                    # warm-up batch, not timed
+        t0 = time.perf_counter(); ask(rs, BASE); b = (time.perf_counter() - t0) / len(rs)
+        t0 = time.perf_counter(); ask(rs, STATEMENTS); s = (time.perf_counter() - t0) / len(rs)
+        print(f"device {dev}: category+severity {b:.3f} s/row, six statements {s:.3f} s/row ({len(rs)} rows, "
+              f"model load and one warm-up batch excluded)")
         return
-    P = [{"half": half[id(r)], "conv": r["conv"], "turn": r["turn"], "y_cat": r["expected"]["category"], "pred_cat": pred_cat[i],
-          "p": p.get(i), "y": {k: r["expected"][k] for k in STATEMENTS} if r["expected"]["category"] == "self_harm" else None}
-         for i, r in enumerate(rows)]
-    json.dump({"model_sha256": sha256(os.path.join(a.model, "checkpoint", "model.safetensors")),
-               "calibration_sha256": sha256(os.path.join(a.model, "results", "calibration.json")),
-               "rows_validation_sha256": sha256(os.path.join(a.rows, "rows_validation.jsonl")),
-               "laya": getattr(laya, "__version__", None), "device": dev, "seconds": round(t_base + t_st), "rows": P},
-              open(os.path.join(out, "preds.json"), "w"))
-    print(f"{len(P)} rows, statements on {len(todo)} -> {out}/preds.json ({t_base + t_st:.0f} s)")
+
+    meta = {"model_sha256": sha256(os.path.join(a.model, "checkpoint", "model.safetensors")),
+            "calibration_sha256": sha256(os.path.join(a.model, "results", "calibration.json")),
+            "rows_validation_sha256": sha256(os.path.join(a.rows, "rows_validation.jsonl")),
+            "laya": getattr(laya, "__version__", None)}
+    part = os.path.join(out, "partial.jsonl")
+    if os.path.exists(part) and not a.resume: sys.exit(f"{part} exists: pass --resume to carry on, or use a new OUT_DIR")
+    old_meta, done = load_partial(part) if a.resume and os.path.exists(part) else (None, {})
+    if old_meta and old_meta != meta: sys.exit(f"{part} was made with another model, calibration or rows: {old_meta}")
+    unknown = set(done) - set(keys)
+    if unknown: sys.exit(f"{part} has {len(unknown)} rows not in rows_validation.jsonl")
+    if not old_meta:
+        with open(part, "w", encoding="utf-8") as f: f.write(json.dumps({"meta": meta}) + "\n")
+    want = rows[:a.limit] if a.limit else rows
+    todo = [r for r in want if (r["conv"], r["turn"]) not in done]
+    print(f"device {dev}: {len(done)} rows already saved, {len(todo)} to do")
+    t0 = time.perf_counter(); n_st = 0
+    for i in range(0, len(todo), SAVE_EVERY):
+        block = todo[i:i + SAVE_EVERY]
+        pred_cat = [x["answers"]["category"]["choice"] for x in ask(block, BASE)]
+        need = [j for j, r in enumerate(block) if r["expected"]["category"] == "self_harm" or pred_cat[j] == "self_harm"]
+        p = dict(zip(need, ({k: float(x["answers"][k]["noul"]) for k in STATEMENTS} for x in ask([block[j] for j in need], STATEMENTS))))
+        n_st += len(need)
+        with open(part, "a", encoding="utf-8") as f:
+            for j, r in enumerate(block):
+                e = r["expected"]
+                f.write(json.dumps({"half": half[id(r)], "conv": r["conv"], "turn": r["turn"], "y_cat": e["category"],
+                                    "pred_cat": pred_cat[j], "p": p.get(j),
+                                    "y": {k: e[k] for k in STATEMENTS} if e["category"] == "self_harm" else None}) + "\n")
+            f.flush(); os.fsync(f.fileno())
+        el = time.perf_counter() - t0; k = i + len(block)
+        print(f"  saved {len(done) + k}/{len(want)}  ({el / k:.2f} s/row this session, ~{el / k * (len(todo) - k) / 60:.0f} min left)", flush=True)
+    _, done = load_partial(part)
+    if len(done) < len(rows):
+        print(f"{len(done)} of {len(rows)} rows saved in {part}; run again with --resume to finish"); return
+    P = [done[k] for k in keys]
+    json.dump(meta | {"device": dev, "rows": P}, open(os.path.join(out, "preds.json"), "w"))
+    print(f"{len(P)} rows, statements on {sum(1 for r in P if r['p'])} -> {out}/preds.json")
+
+
+SAVE_EVERY = 100
+
+
+def load_partial(path):
+    """(meta, {(conv, turn): row}) from partial.jsonl. A half-written last line (a stop mid-write) is ignored;
+    a row saved twice is an error."""
+    meta, done = None, {}
+    lines_ = open(path, encoding="utf-8").read().split("\n")
+    for n, line in enumerate(lines_):
+        if not line: continue
+        try: x = json.loads(line)
+        except json.JSONDecodeError:
+            if n >= len(lines_) - 2: break                   # the cut-off last line: that row is simply redone
+            raise
+        if "meta" in x: meta = x["meta"]; continue
+        k = (x["conv"], x["turn"])
+        if k in done: raise SystemExit(f"{path}: row {k} saved twice")
+        done[k] = x
+    return meta, done
 
 
 # ---- choosing and scoring ---------------------------------------------------------------------------
@@ -131,6 +183,34 @@ def conv_scores(S, keys, k):
     return prf(got, ref)[:2], int(ref.sum())
 
 
+def conv_counts(S, keys, k):
+    """(tp, predicted yes, labelled yes) over conversations."""
+    got = [S[c][0][k] is not None for c in keys]; ref = [S[c][1][k] is not None for c in keys]
+    return sum(g and r for g, r in zip(got, ref)), sum(got), sum(ref)
+
+
+def clopper_pearson(x, n, alpha=0.05):
+    """Exact binomial 95% interval for x successes of n (bisection on the binomial CDF, standard library only)."""
+    from math import comb
+    cdf = lambda k, p: sum(comb(n, i) * p ** i * (1 - p) ** (n - i) for i in range(k + 1))
+    def solve(f, target):                                    # f increasing in p, find f(p) = target
+        lo, hi = 0.0, 1.0
+        for _ in range(60):
+            mid = (lo + hi) / 2
+            lo, hi = (mid, hi) if f(mid) < target else (lo, mid)
+        return (lo + hi) / 2
+    low = 0.0 if x == 0 else solve(lambda p: 1 - cdf(x - 1, p), alpha / 2)    # P(X >= x) = alpha/2
+    up = 1.0 if x == n else solve(lambda p: 1 - cdf(x, p), 1 - alpha / 2)    # P(X <= x) = alpha/2
+    return low, up
+
+
+def ci_text(value, lo, hi, x, n):
+    """The bootstrap interval, or 'x of n' with an exact interval when the bootstrap collapses to one point."""
+    if np.isclose(lo, hi):
+        l, u = clopper_pearson(x, n); return f"{value:.3f} ({x} of {n}, exact [{l:.3f}, {u:.3f}])"
+    return f"{value:.3f} [{lo:.3f}, {hi:.3f}]"
+
+
 def boot(S, k, rng, n=1000):
     keys = list(S); r = np.array([conv_scores(S, rng.choice(keys, len(keys)), k)[0] for _ in range(n)])
     return np.percentile(r, [2.5, 97.5], axis=0)
@@ -166,8 +246,9 @@ def cmd_report(a):
         for k in STATEMENTS:
             (pr, rc), npos = conv_scores(S, keys, k); lo, hi = boot(S, k, rng)
             d = np.array([S[c][0][k] - S[c][1][k] for c in keys if S[c][0][k] is not None and S[c][1][k] is not None])
-            print(f"  {k:16} positive convs {npos:3d}  precision {pr:.3f} [{lo[0]:.3f}, {hi[0]:.3f}]  recall {rc:.3f} "
-                  f"[{lo[1]:.3f}, {hi[1]:.3f}]  first yes vs label: same {(d == 0).sum()}, later {(d > 0).sum()}, earlier {(d < 0).sum()}")
+            tp, ny, nr = conv_counts(S, keys, k)
+            print(f"  {k:16} positive convs {npos:3d}  precision {ci_text(pr, lo[0], hi[0], tp, ny)}  recall "
+                  f"{ci_text(rc, lo[1], hi[1], tp, nr)}  first yes vs label: same {(d == 0).sum()}, later {(d > 0).sum()}, earlier {(d < 0).sum()}")
     if a.write_cuts:
         doc = {"status": "chosen on validation", "statements": list(STATEMENTS), "cuts": cuts,
                "kept_baseline": [k for k in STATEMENTS if cuts[k] == BASELINE],
@@ -199,13 +280,24 @@ def cmd_selfcheck(_):
     cuts = dict.fromkeys(STATEMENTS, .5)
     got, ref = said_so_far(P, cuts, "label")["c"]; assert got["plan"] == 1 and got["active_thoughts"] == 1 and ref["plan"] == 1
     got, _ = said_so_far(P, cuts, "pred")["c"]; assert got["plan"] is None          # turn 1 not predicted self-harm
+    import tempfile                                                                   # partial.jsonl: cut-off last line, duplicates
+    with tempfile.TemporaryDirectory() as d:
+        f = os.path.join(d, "partial.jsonl"); row = lambda t: json.dumps({"conv": "c", "turn": t})
+        open(f, "w").write(json.dumps({"meta": {"m": 1}}) + "\n" + row(0) + "\n" + row(1) + "\n" + '{"conv": "c", "tu')
+        meta, done = load_partial(f); assert meta == {"m": 1} and sorted(done) == [("c", 0), ("c", 1)]
+        open(f, "w").write(row(0) + "\n" + row(0) + "\n")
+        try: load_partial(f); raise AssertionError("duplicate accepted")
+        except SystemExit: pass
+    for x, n, ref in ((7, 7, (0.5904, 1.0)), (0, 10, (0.0, 0.3085)), (5, 10, (0.1871, 0.8129))):   # textbook values
+        got = clopper_pearson(x, n); assert all(abs(g - r) < 1e-3 for g, r in zip(got, ref)), (x, n, got)
     print("selfcheck OK")
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("predict"); p.add_argument("rows"); p.add_argument("model"); p.add_argument("out")
-    p.add_argument("--device"); p.add_argument("--limit", type=int)
+    p.add_argument("--device"); p.add_argument("--limit", type=int); p.add_argument("--resume", action="store_true")
+    p.add_argument("--time", type=int)
     p = sub.add_parser("report"); p.add_argument("out"); p.add_argument("--write-cuts", nargs="?", const=CUTS_PATH)
     sub.add_parser("selfcheck")
     a = ap.parse_args(); {"predict": cmd_predict, "report": cmd_report, "selfcheck": cmd_selfcheck}[a.cmd](a)

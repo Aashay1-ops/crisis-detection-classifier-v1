@@ -435,6 +435,10 @@ All locked; every rejected option stays recorded with its reason in
 11. **Over-confident scores, not calibrated (added 2026-11-30, D20).** On validation, Laya's any-risk score is ≥ 0.9
    on 1,333 of 1,833 turns, of which 91% are risky, and < 0.1 on 453, of which 19% are. Flags use a threshold set
    by false-alarm rate, so this does not change who is flagged; the reviewer page shows no probabilities.
+12. **C-SSRS "said so far" is rough for the rare statements (added 2026-12-01).** On validation half B the
+   conversation-level precision is 0.56 for `behaviour` and 0.64 for `plan` (12 and 7 positive conversations),
+   so a "yes" on the reviewer page for those can be wrong; the cuts are tied to this model and calibration.
+   Evidence: [experiments/cssrs-cut](experiments/cssrs-cut/README.md).
 
 ## 14. Repository layout and how we work
 
