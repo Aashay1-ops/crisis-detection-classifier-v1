@@ -183,14 +183,27 @@ To see how stable one person's labels are, the labeller labels **5 of the 15 aga
   exist): `data/gold-set/relabel_sheet.html`, cases shuffled and named with random ids (R + 3 letters)
   so they can't be matched to C01–C15, its own browser storage (the first answers are never shown or
   overwritten), export `relabel_labels_<initials>.json`; key in `data/gold-set/relabel_key.json`.
+  (Rebuilt 2026-12-01 before any relabelling: the first build named the cases from a Python `set`,
+  whose order changes between runs, so the case → row map couldn't be reproduced. Same 5 rows; the
+  ids now come from a list, and `selfcheck` runs the draw under three hash seeds.)
 - **When:** at least a few hours after the first pass, or the next day (we deliver soon, so not a
   week), in a shuffled order, without seeing the first labels. A short gap means memory can inflate
   agreement; say so when reporting it.
 - **Compare:** risk category, severity, `time` and C-SSRS items, turn by turn. Report each of the 5 as
   same / different (and for severity, by how many levels), with no agreement statistic: 5 turns are
   too few for κ.
-- If a turn changes, note which policy rule was unclear and fix the policy there
-  ([labelling policy](../guides/labelling-policy.md) rule: fix the policy, don't improvise).
+- **How (fixed 2026-12-01, before the relabel):** `gold_labels.py compare <relabel export>`. It prints
+  nothing about any label until the export exists. Then it (1) runs the same checks as `check` on the
+  relabel export and stops if any fail; (2) maps the R-ids to row ids with `relabel_key.json`, which
+  must match a fresh draw; (3) compares each turn with the first-pass gold label of the same row on
+  risk category, severity (with the shift in levels), `time` and the six C-SSRS items (`n/a` when a
+  pass isn't self_harm). It writes `data/gold-set/relabel_compare_<initials>.json` (both labels side
+  by side) and prints only same / different per turn and the hours between the two exports.
+- **If a turn changes, don't edit the policy.** Record which rule was unclear in that turn's
+  `unclear_rule` field of the compare file (left empty by the script), and add it as a
+  **suggestion for the team**: policy v0.3 is still a draft under review (PR #5) and is hash-checked,
+  so changes go through that review, not through this set. The **first-pass gold labels stay as
+  they are**; the relabel is only a stability check and never replaces them.
 
 ## Open for the lead
 1. One labeller (blind), or two plus an adjudicator as policy §7 says?

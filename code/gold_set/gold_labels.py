@@ -4,6 +4,7 @@ Usage:
   python code/gold_set/gold_labels.py check   data/gold-set/<export>.json
   python code/gold_set/gold_labels.py save    data/gold-set/<export>.json   # only if check passes
   python code/gold_set/gold_labels.py relabel                                # needs saved gold labels
+  python code/gold_set/gold_labels.py compare data/gold-set/<relabel export>.json
   python code/gold_set/gold_labels.py selfcheck                              # synthetic, no data
 
 Never prints a label, a quote or which case was picked: `check` names only the cases with problems
@@ -20,6 +21,16 @@ relabel: one turn per gold group, drawn with seed "<gold seed>:relabel" (drawn n
 labelling); cases shuffled and renamed with fresh random ids (R + 3 letters), so they can't be matched
 to C01-C15 by number; a separate browser storage key, so the first answers are never shown or
 overwritten. Key -> data/gold-set/relabel_key.json (don't open it before relabelling).
+
+compare (fixed before the relabel was done): prints nothing about any label until the relabel export
+exists. Then (1) runs the same checks on the relabel export (stops if any fail), (2) maps its R-ids to
+row ids with relabel_key.json (which must match a fresh draw), (3) compares each of the 5 turns with
+the first-pass gold label of the same row: risk category, severity (same / different, and by how many
+levels), time and each of the six C-SSRS items (n/a when that pass has no C-SSRS, i.e. not
+self_harm). No agreement statistic. Writes data/gold-set/relabel_compare_<initials>.json (both
+labels side by side; a turn that changed gets an empty "unclear_rule" to fill in as a suggestion for
+the team, never a policy edit) and prints only same / different per turn plus the gap between the
+two exports. The first-pass labels are never changed.
 """
 import argparse, json, random, re, string, sys
 from pathlib import Path
@@ -166,10 +177,12 @@ def draw_relabel(gold, seed):
     groups = sorted({t["group"] for t in gold["turns"]})
     picked = [rnd.choice(sorted(t["row_id"] for t in gold["turns"] if t["group"] == g)) for g in groups]
     rnd.shuffle(picked)
-    ids = set()
+    ids = []                                    # a list, not a set: set order changes between runs
     while len(ids) < len(picked):
-        ids.add("R" + "".join(rnd.choice(string.ascii_uppercase) for _ in range(3)))
-    return list(zip(sorted(ids, key=lambda _: rnd.random()), picked))
+        c = "R" + "".join(rnd.choice(string.ascii_uppercase) for _ in range(3))
+        if c not in ids:
+            ids.append(c)
+    return list(zip(ids, picked))
 
 
 def cmd_relabel(_):
@@ -180,11 +193,89 @@ def cmd_relabel(_):
     pairs = draw_relabel(gold, gold["seed"])
     rcases = [{"case": cid, "turns": text[rid]} for cid, rid in pairs]
     (OUT / "relabel_sheet.html").write_text(
-        ms.render(rcases, store="gold-relabel-v1", sheet="gold-set-relabel-5", prefix="relabel_labels_"), "utf-8")
+        ms.render(rcases, store="gold-relabel-v2", sheet="gold-set-relabel-5", prefix="relabel_labels_"), "utf-8")
     (OUT / "relabel_key.json").write_text(json.dumps(
         {"gold_seed": gold["seed"], "relabel_seed": f"{gold['seed']}:relabel", "key": dict(pairs)}, indent=1) + "\n", "utf-8")
     print(f"{len(rcases)} cases (one per group, shuffled, new ids) -> data/gold-set/relabel_sheet.html")
     print("case -> row id map -> data/gold-set/relabel_key.json (don't open it before relabelling)")
+    return 0
+
+
+COMPARE = ["risk_category", "severity", "time"] + [f"cssrs.{k}" for k in CS]
+
+
+def field(L, f):
+    if f.startswith("cssrs."):
+        cs = L.get("cssrs")
+        return cs.get(f[6:]) if isinstance(cs, dict) else "n/a"
+    return L.get(f)
+
+
+def compare_labels(first, relabel, rkey):
+    """first: {row_id: first-pass label}; relabel: export dict; rkey: {R-id: row_id}.
+    Returns one entry per relabelled turn: per field same/different, severity shift, both values."""
+    out = []
+    for L in sorted(relabel["labels"], key=lambda x: rkey[x["case"]]):
+        rid = rkey[L["case"]]
+        F = first[rid]
+        fields = {}
+        for f in COMPARE:
+            a, b = field(F, f), field(L, f)
+            fields[f] = {"same": a == b, "first": a, "relabel": b}
+        fields["severity"]["shift"] = L["severity"] - F["severity"]
+        same = all(v["same"] for v in fields.values())
+        row = {"row_id": rid, "group": F.get("group"), "relabel_case": L["case"], "first_case": F.get("sheet_case"),
+               "all_same": same, "fields": fields}
+        if not same:                            # filled in by hand: a suggestion for the team, not a policy edit
+            row["unclear_rule"] = None
+        out.append(row)
+    return out
+
+
+def hours_between(a, b):
+    from datetime import datetime
+    try:
+        t = lambda x: datetime.fromisoformat(x.replace("Z", "+00:00"))
+        return round((t(b) - t(a)).total_seconds() / 3600, 1)
+    except (AttributeError, TypeError, ValueError):
+        return None
+
+
+def cmd_compare(a):
+    src = Path(a.export)
+    if not src.exists():
+        print(f"no relabel export at {src} yet: nothing compared, nothing printed")
+        return 1
+    gold, cases, key = load_sheet()
+    rk = json.loads((OUT / "relabel_key.json").read_text("utf-8"))
+    rkey = rk["key"]
+    if rkey != dict(draw_relabel(gold, gold["seed"])):
+        raise SystemExit("relabel_key.json differs from a fresh draw: rebuild the relabel sheet")
+    text = {key[c["case"]]: c["turns"] for c in cases}
+    rcases = [{"case": cid, "turns": text[rid]} for cid, rid in rkey.items()]
+    exp = json.loads(src.read_text("utf-8"))
+    if exp.get("sheet") != "gold-set-relabel-5":
+        raise SystemExit("this is not a relabel export (sheet name)")
+    if not report(run_check(exp, rcases, rkey), len(rcases)):            # step 1
+        return 1
+    who = re.sub(r"[^A-Za-z0-9]", "", exp.get("labeller") or "") or "anon"
+    fp = OUT / f"gold_labels_{who}_rows.json"
+    if not fp.exists():
+        raise SystemExit(f"no first-pass gold labels for this labeller ({fp.name})")
+    first_doc = json.loads(fp.read_text("utf-8"))
+    rows = compare_labels({r["row_id"]: r for r in first_doc["labels"]}, exp, rkey)   # steps 2 and 3
+    gap = hours_between(first_doc.get("exported_at"), exp.get("exported_at"))
+    dest = OUT / f"relabel_compare_{who}.json"
+    dest.write_text(json.dumps({"policy": exp.get("policy"), "labeller": exp.get("labeller"), "fields": COMPARE,
+                                "first_exported_at": first_doc.get("exported_at"), "relabel_exported_at": exp.get("exported_at"),
+                                "gap_hours": gap, "turns": rows}, ensure_ascii=False, indent=1) + "\n", "utf-8")
+    print(f"gap between the two exports: {gap} h (a short gap can inflate agreement; report it)")
+    for r in rows:
+        diff = [f for f, v in r["fields"].items() if not v["same"]]
+        sev = r["fields"]["severity"]["shift"]
+        print(f"{r['group']:<12} {'same' if r['all_same'] else 'different: ' + ', '.join(diff)}"
+              + (f" (severity {sev:+d})" if sev else ""))
+    print(f"{sum(r['all_same'] for r in rows)} of {len(rows)} turns the same on every field -> data/gold-set/{dest.name}")
     return 0
 
 
@@ -219,11 +310,41 @@ def cmd_selfcheck(_):
     assert all(r["row_id"] == key[r["sheet_case"]] for r in doc["labels"])
     p = draw_relabel(gold, 5)
     assert p == draw_relabel(gold, 5), "same seed, same draw"
+    import os, subprocess                                       # and across runs (hash seeds differ)
+    code = (f"import sys; sys.path.insert(0, {str(Path(__file__).resolve().parent)!r}); "
+            f"import gold_labels as g; print(g.draw_relabel({gold!r}, 5))")
+    runs = {subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True,
+                           env={**os.environ, "PYTHONHASHSEED": h}).stdout for h in ("1", "2", "3")}
+    assert runs == {repr(p) + "\n"}, "relabel draw differs between runs"
     rid = [r for _, r in p]
     assert len(p) == 5 and sorted(r.split(":")[1][0] for r in rid) == list("abcde"), "one per group"
     assert all(re.fullmatch(r"R[A-Z]{3}", c) for c, _ in p) and len({c for c, _ in p}) == 5
-    page = ms.render([{"case": c, "turns": ["t"]} for c, _ in p], store="gold-relabel-v1")
-    assert "gold-relabel-v1" in page and not any(r in page for r in rid)
+    page = ms.render([{"case": c, "turns": ["t"]} for c, _ in p], store="gold-relabel-v2")
+    assert "gold-relabel-v2" in page and not any(r in page for r in rid)
+    # compare: same / different per field, severity shift, C-SSRS n/a when not self_harm
+    rkey = {"RAAA": "r1", "RBBB": "r2", "RCCC": "r3"}
+    first = {"r1": dict(s0, group="g1", sheet_case="C01"), "r2": dict(ok, group="g2", sheet_case="C02"),
+             "r3": dict(ok, group="g3", sheet_case="C03")}
+    rel = {"labels": [dict(s0, case="RAAA"), dict(ok, case="RBBB", severity=3, cssrs=dict(cs0, wish_dead="yes")),
+                      dict(s0, case="RCCC")]}
+    res = {r["row_id"]: r for r in compare_labels(first, rel, rkey)}
+    assert res["r1"]["all_same"] and not res["r2"]["all_same"] and not res["r3"]["all_same"]
+    assert "unclear_rule" not in res["r1"] and res["r2"]["unclear_rule"] is None, "slot only on changed turns"
+    assert first["r2"] == dict(ok, group="g2", sheet_case="C02"), "first-pass labels never changed"
+    f2 = res["r2"]["fields"]
+    assert f2["severity"]["shift"] == 1 and not f2["cssrs.wish_dead"]["same"] and f2["cssrs.plan"]["same"] and f2["time"]["same"]
+    f3 = res["r3"]["fields"]
+    assert f3["severity"]["shift"] == -2 and f3["cssrs.method"]["relabel"] == "n/a" and not f3["risk_category"]["same"]
+    assert hours_between("2026-12-01T01:35:00.000Z", "2026-12-01T10:05:00.000Z") == 8.5
+    # no export yet: prints nothing about labels and returns non-zero
+    import io, contextlib
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = cmd_compare(argparse.Namespace(export=str(OUT / "__no_such_relabel_export__.json")))
+    assert rc == 1 and buf.getvalue().startswith("no relabel export")
+    # a relabel export that fails the checks is caught before comparing (step 1)
+    rcases = [{"case": c, "turns": turns} for c in rkey]
+    assert run_check({"labels": [dict(ok, case="RAAA", turn=3, severity=None)]}, rcases, rkey)
     print("selfcheck passed")
     return 0
 
@@ -233,9 +354,10 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     for c in ("check", "save"):
         sub.add_parser(c).add_argument("export")
+    sub.add_parser("compare").add_argument("export")
     sub.add_parser("relabel"); sub.add_parser("selfcheck")
     a = ap.parse_args()
-    return {"check": cmd_check, "save": cmd_save, "relabel": cmd_relabel, "selfcheck": cmd_selfcheck}[a.cmd](a)
+    return {"check": cmd_check, "save": cmd_save, "relabel": cmd_relabel, "compare": cmd_compare, "selfcheck": cmd_selfcheck}[a.cmd](a)
 
 
 if __name__ == "__main__":
