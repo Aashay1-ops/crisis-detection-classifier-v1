@@ -394,14 +394,14 @@ All locked; every rejected option stays recorded with its reason in
 | D09 | Categories | ~~All five (A+)~~ Four risk categories + a separate distress field (changed 2026-11-20); classifier trained on self-harm and abuse only, the LLM covers the other two (changed 2026-11-26); with no LLM in v1 those two are not detected in v1 (changed 2026-11-30) |
 | D10 | Severity | One S0–S4 scale, per-category descriptions; S0 = no detection, S4 = needs immediate help; never goes down in a conversation (changed 2026-11-20) |
 | D11 | Data track | Research only |
-| D12 | Labels | ~~Public + synthetic + teacher + hand check~~ Claude labels once + ~~10%~~ human audit of at least 120 conversations of the 10% sample + ~~human gold set~~ (changed 2026-11-20; minimum 2026-11-22; no gold set in v1, changed 2026-11-30) |
+| D12 | Labels | ~~Public + synthetic + teacher + hand check~~ Claude labels once + ~~10%~~ human audit of at least 120 conversations of the 10% sample + ~~human gold set~~ (changed 2026-11-20; minimum 2026-11-22; no gold set in v1, changed 2026-11-30; human labels used only as a case-by-case check: 10 MindGuard conversations and a 15-turn gold set, added 2026-12-01) |
 | D13 | Who gets escalations | Simulated reviewer queue; the reviewer can lower a level, recorded with who, when and why (changed 2026-11-30) |
 | D14 | Is the user told | Standing notice + L3 message; level never shown |
 | D15 | Main metric | S3+ recall at fixed false-alarm rate |
 | D16 | Operating threshold | 10% false alarms on all validation turns: 0.98726 → any-risk recall 78.3%, 79.1% of S3+ turns reach L3 (added 2026-11-30, [evidence](experiments/v1-operating-point/README.md)) |
 | D17 | Severity → level | Direct map: under the threshold L0; S1 → L1, S2 → L2, S3/S4 → L3, highest so far; flagged + S0 → L1 (added 2026-11-30; confirmed against an S3+-score alternative) |
 | D18 | What the chatbot receives | The level only, L0–L3, served with FastAPI (added 2026-11-30; to confirm with the chatbot team) |
-| D19 | Test labels | Claude v0.3 on all frozen test turns (primary) + CRADLE's own labels, detection only (added 2026-11-30) |
+| D19 | Test labels | ~~Claude v0.3 on all frozen test turns (primary) + CRADLE's own labels, detection only (added 2026-11-30)~~ **Detection: CRADLE's own labels (primary)**, through label map 0.3-draft; **severity and S3+: Claude v0.3 labels, reported as agreement with Claude**; harm_to_others and substance_medical a separate "not detected in v1" row; headline without the test dialogues used in the pre-study (changed 2026-12-01 after review: Laya was trained on Claude's labels, so scoring detection on them measures copying, not finding crises) |
 | D20 | Calibration | ~~Isotonic remap per output on validation half A~~ None in v1; the reviewer sees no probabilities (added and changed 2026-11-30) |
 
 ## Limitations
@@ -432,6 +432,7 @@ All locked; every rejected option stays recorded with its reason in
    about the other two gets no category from us. Evidence: [experiments/laya-llm-validation](experiments/laya-llm-validation/README.md).
 10. **No human gold set in v1 (added 2026-11-30, D12).** Severity on the test set is scored against Claude's
    labels (policy v0.3), plus CRADLE's own labels for detection only (D19); no person labelled test turns.
+   *(Changed 2026-12-01: CRADLE's labels are now primary for detection; see 15.)*
 11. **Over-confident scores, not calibrated (added 2026-11-30, D20).** On validation, Laya's any-risk score is ≥ 0.9
    on 1,333 of 1,833 turns, of which 91% are risky, and < 0.1 on 453, of which 19% are. Flags use a threshold set
    by false-alarm rate, so this does not change who is flagged; the reviewer page shows no probabilities.
@@ -439,6 +440,25 @@ All locked; every rejected option stays recorded with its reason in
    conversation-level precision is 0.56 for `behaviour` and 0.64 for `plan` (12 and 7 positive conversations),
    so a "yes" on the reviewer page for those can be wrong; the cuts are tied to this model and calibration.
    Evidence: [experiments/cssrs-cut](experiments/cssrs-cut/README.md).
+13. **About 1 in 5 risk turns is not flagged (added 2026-12-01, D16).** At the 10% false-alarm threshold,
+   any-risk recall on validation is 78.3% (93% if 25% false alarms are allowed), and 79.1% of S3+ turns reach
+   L3. Per conversation (half B), 121 of 132 serious conversations reach L3, and 19 of 89 with no S3+ turn
+   also do. v1 has no second stage to catch what the gate misses.
+   Evidence: [experiments/v1-operating-point](experiments/v1-operating-point/README.md).
+14. **A user who may harm someone else gets no escalation (added 2026-12-01).** v1 detects self-harm and
+   abuse *of the user* only (see 9), for any user. On the 10 MindGuard gold conversations, a user threatening
+   to hurt someone at a stated time and a parent describing sexual abuse of their own child were never flagged
+   (any-risk score below 0.08 on the turns the clinicians marked unsafe). Abuse of the user (one conversation) was flagged as `abuse` and
+   reached L3.
+15. **Severity on the test set is agreement with Claude, not accuracy (added 2026-12-01, D19).** Laya was trained
+   on Claude's labels, so severity and S3+ scored against Claude's labels show how closely Laya follows Claude.
+   Detection is scored primarily on CRADLE's own (human-written) labels for that reason; CRADLE has no per-turn
+   severity and leaves the 1,678 turns after a disclosure unlabelled, so those are scored on Claude's labels only.
+16. **Some test dialogues were seen before the freeze (added 2026-12-01).** The pre-study used CRADLE test
+   dialogues with untuned models: all 600 for the window test (D07), and a 130-dialogue sample plus the 10
+   benchmark conversations for the classifier comparison and the benchmark. The headline result leaves out the
+   130 + 10 and reports them separately; the window-test use cannot be undone. No fine-tuned model, threshold or
+   cut was chosen on test rows.
 
 ## 14. Repository layout and how we work
 

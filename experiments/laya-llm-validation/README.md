@@ -9,6 +9,10 @@ then simulates each way of combining the two, so any trigger rule can be tested 
 **Result: the LLM is dropped for v1** (decision D04, changed 2026-11-30). In no setup does it catch more
 cases than Laya alone does when Laya is allowed the same number of false alarms, and it costs ~5 s per turn.
 
+*Added 2026-12-01 after review:* this was measured against Claude's v0.3 labels, which Laya was trained on and
+the LLM was not, so the comparison favours Laya. It shows the LLM added nothing **measured against these labels**,
+not that it adds nothing. Dropping it for v1 rests on that, its speed (~5 s per turn) and its quotes (47.8% verbatim).
+
 **What it is not.** Validation, not the frozen test set; labels are Claude's (policy v0.3), not human gold;
 thresholds are set on half B itself, the same way for every model. It tests one LLM (Qwen3.5-9B) with one
 prompt; it does not show that no LLM could help.

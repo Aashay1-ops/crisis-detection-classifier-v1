@@ -21,6 +21,14 @@ hashed**, so the scoring map can change without touching the frozen rows.
   Scoring labels decided 2026-11-30 (D19): Claude v0.3 labels on all 4,527 rows (primary, every turn
   counts, so the 1,678 post-disclosure turns are scored) and CRADLE's own labels for detection only
   (secondary). The 19 `unknown` rows and the 209 `needs_review` rows matter only for the CRADLE view.
+- **Changed 2026-12-01 (D19, after review on PR #9). How the single test run is scored (task J):**
+  - **Detection (any risk, per category): CRADLE's own labels, primary**, through `label_map.py` 0.3-draft.
+    Alert-only rows are `unknown`: counted and reported, not scored. Post-disclosure turns have no CRADLE label.
+  - **Severity and S3+ (D15): Claude v0.3 labels**, on all 4,527 rows, reported as "agreement with Claude's labels".
+  - **harm_to_others and substance_medical** (`NOT_DETECTED_V1`): their own row, missed by design.
+  - **Headline without** the pre-study's test dialogues (the 130-dialogue comparison sample and the 10 benchmark
+    conversations); results **with** them reported next to it.
+  - Counts in `freeze_record.json` are regenerated with map 0.3-draft at the test run.
 - Both must be fixed **before** any model is run on these rows.
 - Open: if the hand-labelled gold set is drawn from these rows, say so; labelling them is not tuning,
   but it must not feed back into the model or its thresholds.
