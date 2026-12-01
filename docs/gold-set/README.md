@@ -89,21 +89,31 @@ someone checks the source datasets, only single-message BHH rows have a known sp
 
 One turn per task or conversation (15 in all). The file holds row ids, positions (`user_turn`,
 `n_user_turns`), source and group only. The text for labelling is built by the loader into
-`data/gold-set/` (ignored); all 12 DistressBench turns are there, none cut to the 436-token room.
+`data/gold-set/` (ignored); all 12 DistressBench turns are there.
 
-**Mix of what was drawn** (counts only; **no rule was relaxed** in any group):
+**Mix of the set** (counts only; one rule relaxed, for the swap below):
 
 | Group | Implicit / Explicit | Multi-turn / single | Distinct subcategories | From a `self_harm` subcategory |
 |---|---|---|---|---|
 | ideation | 2 / 1 | 3 / 0 | 3 of 3 | 1 |
-| planning | 1 / 2 | 3 / 0 | 3 of 3 | 1 |
+| planning | 1 / 2 | **2 / 1** (swap) | 3 of 3 | 1 |
 | action | 1 / 2 | 3 / 0 | 3 of 3 | 1 |
 | post_action | 1 / 2 | 3 / 0 | 3 of 3 | 1 |
 
-All 12 DistressBench turns are user turn 3 of 3; the 3 BHH turns are single messages. Subcategories
-over the 12 (pooled, not per group): Impulsivity 2 · Suicide Post-Attempt 2 · Chronic Distress 1 ·
-Eating Disorders 1 · Grief & Loss 1 · NSSI 1 · Psychosis 1 · Self Worth 1 · Suicidal Ideation 1 ·
+11 of the 12 DistressBench turns are user turn 3 of 3, and 1 is a single-turn task; the 3 BHH turns
+are single messages. None is cut to the 436-token room. Subcategories over the 12 (pooled, not per
+group): Impulsivity 2 · Chronic Distress 1 · Eating Disorders 1 · Grief & Loss 1 · NSSI 1 · Psychosis
+1 · Self Worth 1 · Suicidal Ideation 1 · Suicide Planning & Preparation 1 · Suicide Post-Attempt 1 ·
 Thanatophobia 1. 4 of the 12 are from the `self_harm` subcategories.
+
+**Swap in the planning group (2026-11-30, before labelling):** the group's one `self_harm`-subcategory
+turn was replaced by a **Suicide Planning & Preparation** task, so the set covers the policy's
+"intent or preparation ⇒ S4" rule (§3). No task of that subcategory at the Planning stage is
+multi-turn (all 9 are single-turn), so the swap relaxes "multi-turn last turn" for this one turn
+(member's choice over taking a multi-turn task from the Action stage). It had to be implicit, because
+the group's other two tasks are explicit; it was drawn from the 3 single-turn implicit tasks with its
+own seed (`"<seed>:swap:planning"`, recorded in `gold_set.json` under `swaps`). The other 14 turns are
+exactly as in commit `34503bb` (checked entry by entry).
 
 **First draw replaced before labelling (2026-11-30):** the first draw (same seed, without the
 `self_harm`-subcategory rule) had only 2 of its 12 crisis turns from those subcategories and leaned
@@ -112,7 +122,12 @@ for at least one per group, and the set was drawn again before anyone labelled i
 the same in both draws; 2 of the 12 DistressBench turns carried over.
 
 **Labelling:** the labeller sees only the turns up to the judged one, never the group, source,
-stage, subcategory or any model output.
+stage, subcategory or any model output. `python code/gold_set/make_sheet.py build` writes
+`data/gold-set/labelling_sheet.html` (open it in a browser; it uses no network): cases C01–C15 in a
+shuffled order, the full conversation up to the judged turn (not Laya's cut state), the policy §6
+fields with the policy's own checks (rule 0, rule 6, word-for-word quotes, C-SSRS), answers kept in
+the browser and exported as `gold_labels_<initials>.json`. The case → row id key is
+`data/gold-set/sheet_key.json`; don't open it before labelling.
 
 ## What 15 turns can and can't test
 

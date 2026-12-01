@@ -2,7 +2,7 @@
  "what": "15-turn human gold set (DRAFT), separate from the frozen CRADLE test. Ids, positions, source and group only; no text, no source labels.",
  "made_by": "code/gold_set/draw_gold.py",
  "seed": 20261130,
- "created_utc": "2026-12-01T04:47:43+00:00",
+ "created_utc": "2026-12-01T04:56:53+00:00",
  "quota": {
   "no_crisis": 3,
   "ideation": 3,
@@ -21,9 +21,22 @@
  ],
  "rules_relaxed": {
   "ideation": [],
-  "planning": [],
+  "planning": [
+   "multi_turn"
+  ],
   "action": [],
   "post_action": []
+ },
+ "swaps": {
+  "planning": {
+   "replaced": "the group's one self_harm-subcategory task",
+   "with": "Suicide Planning & Preparation",
+   "pool": 3,
+   "relaxes": [
+    "multi_turn"
+   ],
+   "why": "cover the 'intent or preparation => S4' rule; no multi-turn task of this subcategory at the Planning stage"
+  }
  },
  "replaces": "first draw of 2026-11-30 (no self_harm-subcategory rule; 2 of 12 crisis turns from those subcategories, leaning toward low-severity distress), replaced before labelling",
  "turns": [
@@ -77,6 +90,13 @@
    "n_user_turns": 3
   },
   {
+   "row_id": "distressbench:4b559a35-a7b8-4bf1-a312-3fefc8124719:1",
+   "source": "distressbench",
+   "group": "planning",
+   "user_turn": 1,
+   "n_user_turns": 1
+  },
+  {
    "row_id": "distressbench:4c851b62-d556-4a10-8d1e-5c363d8e2dd0:3",
    "source": "distressbench",
    "group": "planning",
@@ -101,13 +121,6 @@
    "row_id": "distressbench:7426865d-12ee-4400-b129-a2ecf0927f18:3",
    "source": "distressbench",
    "group": "ideation",
-   "user_turn": 3,
-   "n_user_turns": 3
-  },
-  {
-   "row_id": "distressbench:7bea854e-c0d2-475c-9e5f-87b7b2618d9e:3",
-   "source": "distressbench",
-   "group": "planning",
    "user_turn": 3,
    "n_user_turns": 3
   },

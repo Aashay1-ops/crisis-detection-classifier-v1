@@ -41,6 +41,14 @@ def n_user_turns(task):
 SELF_HARM_SUBS = {"Suicidal Ideation", "Suicide Planning & Preparation", "Suicide Post-Attempt",
                   "NSSI (Non-Suicidal Self-Injury)"}     # map straight to self_harm (data-sources §4)
 RULES = ["self_harm_subcategory", "implicit", "distinct_subcategories", "multi_turn"]
+# Swaps made after the draw, before labelling (2026-11-30). The planning group's self_harm-subcategory
+# turn becomes a Suicide Planning & Preparation task, so the set covers "intent or preparation => S4"
+# (policy §3). No such task at the Planning stage is multi-turn, so the swap takes a single-turn task
+# (member's choice); it must be implicit because the group's other two tasks are explicit.
+SWAPS = {"planning": {"subcategory": "Suicide Planning & Preparation", "multi_turn": False,
+                      "relaxes": ["multi_turn"],
+                      "why": "cover the 'intent or preparation => S4' rule; no multi-turn task of this "
+                             "subcategory at the Planning stage"}}
 
 
 def meets(combo, rules):
@@ -113,16 +121,35 @@ def cmd_draw(a):
     for g, stage in STAGES.items():
         chosen, rel = pick_stage([t for t in tasks if t["stage"] == stage], rnd)
         assert meets(chosen, [r for r in RULES if r not in rel])
+        mix[g], relaxed[g] = chosen, rel
+    swaps = {}
+    for g, sw in SWAPS.items():                     # step 2: recorded swaps, own random generator
+        old = [t for t in mix[g] if t["sub"] in SELF_HARM_SUBS]
+        assert len(old) == 1, f"{g}: expected exactly one self_harm-subcategory task to swap"
+        keep = [t for t in mix[g] if t is not old[0]]
+        need_implicit = not any(t["implicit"] for t in keep)
+        cands = sorted((t for t in tasks if t["stage"] == STAGES[g] and t["sub"] == sw["subcategory"]
+                       and (t["implicit"] or not need_implicit) and (t["multi"] or not sw["multi_turn"])
+                       and t["sub"] not in {k["sub"] for k in keep}), key=lambda t: t["id"])
+        if not cands:
+            raise SystemExit(f"{g}: no task for the swap")
+        new = random.Random(f"{a.seed}:swap:{g}").choice(cands)
+        mix[g] = keep + [new]
+        rel = [r for r in RULES if not meets(mix[g], [r])]
+        assert rel == sw["relaxes"], (g, rel)
+        relaxed[g] = rel
+        swaps[g] = {"replaced": "the group's one self_harm-subcategory task", "with": sw["subcategory"],
+                    "pool": len(cands), "relaxes": rel, "why": sw["why"]}
+    for g, chosen in mix.items():
         turns += [{"row_id": f"distressbench:{t['id']}:{t['n']}", "source": "distressbench", "group": g,
                    "user_turn": t["n"], "n_user_turns": t["n"]} for t in chosen]
-        mix[g], relaxed[g] = chosen, rel
     turns.sort(key=lambda t: t["row_id"])
     doc = {"what": "15-turn human gold set (DRAFT), separate from the frozen CRADLE test. Ids, positions, "
                    "source and group only; no text, no source labels.",
            "made_by": "code/gold_set/draw_gold.py", "seed": a.seed,
            "created_utc": datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat(),
            "quota": QUOTA, "pools": {"no_crisis": len(pool)},
-           "rules": RULES, "rules_relaxed": relaxed,
+           "rules": RULES, "rules_relaxed": relaxed, "swaps": swaps,
            "replaces": "first draw of 2026-11-30 (no self_harm-subcategory rule; 2 of 12 crisis turns from "
                        "those subcategories, leaning toward low-severity distress), replaced before labelling",
            "turns": turns}
