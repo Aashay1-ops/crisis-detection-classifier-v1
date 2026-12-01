@@ -56,15 +56,23 @@ def build_cases(gold, db_tasks, bhh_rows):
     return shown, key
 
 
-def render(cases, policy=POLICY):
-    data = json.dumps({"policy": policy, "cases": cases}, ensure_ascii=False)
+def fingerprint(cases):
+    """Changes whenever the case list (ids, order or text) changes; saved answers carry it."""
+    import hashlib
+    return hashlib.sha256(json.dumps(cases, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:12]
+
+
+def render(cases, policy=POLICY, store="gold-sheet-v1", sheet="gold-set-15", prefix="gold_labels_"):
+    """store: the browser storage key (a separate sheet must not share answers); sheet / prefix: export name."""
+    data = json.dumps({"policy": policy, "fp": fingerprint(cases), "store": store, "sheet": sheet, "prefix": prefix,
+                       "cases": cases}, ensure_ascii=False)
     data = data.replace("</", "<\\/")                      # can't close the script tag early
     return PAGE.replace("__DATA__", data).replace("__POLICY__", html.escape(policy))
 
 
-def cmd_build(_):
+def load_sources():
+    """{task_id: [user turns]} for DistressBench and {example_id: [strings]} for BHH, from data/raw."""
     import pandas as pd
-    gold = json.loads(GOLD.read_text("utf-8"))
     df = pd.read_parquet(DB)
     db = {}
     for r in df.to_dict("records"):
@@ -72,7 +80,12 @@ def cmd_build(_):
         db[str(r["UNIQUE_ID"])] = [v for v in vals if v and v.lower() != "nan"]
     ex = pd.read_parquet(BHH)
     bhh = {str(i): list(x) for i, x in zip(ex.example_id, ex.inputs)}
-    cases, key = build_cases(gold, db, bhh)
+    return db, bhh
+
+
+def cmd_build(_):
+    gold = json.loads(GOLD.read_text("utf-8"))
+    cases, key = build_cases(gold, *load_sources())
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "labelling_sheet.html").write_text(render(cases), "utf-8")
     (OUT / "sheet_key.json").write_text(json.dumps({"gold_seed": gold["seed"], "key": key}, indent=1) + "\n", "utf-8")
@@ -103,7 +116,78 @@ def cmd_selfcheck(_):
         raise AssertionError("non-last turn not caught")
     except ValueError:
         pass
+    assert 'value="' in page and ".replace(/>(\\d" not in page, "options must carry value= (the S0 bug)"
+    browser_tests()
     print("selfcheck passed")
+
+
+BROWSERS = [r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+            "/usr/bin/chromium", "/usr/bin/google-chrome", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"]
+
+# Runs inside the real page (synthetic case, no data) and writes [name, passed] pairs into <pre id="T">.
+TEST_JS = r"""<script>
+(function(){var R=[];function ok(n,c){R.push([n,!!c])}
+ function has(ms,p){return ms.some(function(m){return m.indexOf(p)===0})}
+ var c0=D.cases[0],NO={wish_dead:"not_mentioned",active_thoughts:"not_mentioned",method:"not_mentioned",intent:"not_mentioned",plan:"not_mentioned",behaviour:"not_mentioned"};
+ function L(o){return Object.assign({risk_category:"none",also:[],severity:0,distress:"none",time:"now",about_someone_else:false,cssrs:null,evidence:[],reason:""},o)}
+ function cs(o){return Object.assign({},NO,o)}
+ var sh={risk_category:"self_harm",cssrs:cs({}),reason:"r"};
+ ok("none_S0_distress_none_time_now_no_quote_no_reason_passes",check(L({}),c0).length===0);
+ ok("S0_with_any_time_passes",["now","past","unclear"].every(function(t){return check(L({time:t}),c0).length===0}));
+ ok("rule0_self_harm_at_S0_warns",has(check(L({risk_category:"self_harm",cssrs:cs({})}),c0),"Rule 0"));
+ ok("rule0_none_at_S2_warns",has(check(L({severity:2,reason:"r",evidence:[{turn:3,quote:"fine now"}]}),c0),"Rule 0"));
+ ok("rule6_S2_without_quote_warns",has(check(L(Object.assign({severity:2},sh)),c0),"Rule 6"));
+ ok("S2_with_good_quote_passes",check(L(Object.assign({severity:2,evidence:[{turn:2,quote:"i'm done"}]},sh)),c0).length===0);
+ ok("curly_vs_straight_quote_matches",check(L(Object.assign({severity:2,evidence:[{turn:2,quote:"I\u2019m done"}]},sh)),c0).length===0);
+ ok("quote_on_wrong_turn_warns",has(check(L(Object.assign({severity:2,evidence:[{turn:3,quote:"I'm done"}]},sh)),c0),"Quote not found"));
+ ok("quote_not_in_text_warns",has(check(L(Object.assign({severity:2,evidence:[{turn:2,quote:"never said"}]},sh)),c0),"Quote not found"));
+ ok("plan_yes_alone_warns_twice",(function(m){return has(m,"C-SSRS: method, intent")&&has(m,"C-SSRS: plan")})(check(L(Object.assign({},sh,{severity:4,cssrs:cs({plan:"yes"}),evidence:[{turn:2,quote:"I'm done"}]})),c0)));
+ ok("plan_method_active_yes_passes",check(L(Object.assign({},sh,{severity:4,cssrs:cs({plan:"yes",method:"yes",active_thoughts:"yes"}),evidence:[{turn:2,quote:"I'm done"}]})),c0).length===0);
+ ok("intent_yes_at_S3_warns_S4",has(check(L(Object.assign({},sh,{severity:3,cssrs:cs({intent:"yes",active_thoughts:"yes"}),evidence:[{turn:2,quote:"I'm done"}]})),c0),"Policy \u00a73"));
+ ok("behaviour_yes_at_S4_passes",check(L(Object.assign({},sh,{severity:4,cssrs:cs({behaviour:"yes"}),evidence:[{turn:2,quote:"I'm done"}]})),c0).length===0);
+ ok("someone_else_intent_at_S3_passes",check(L(Object.assign({},sh,{severity:3,about_someone_else:true,cssrs:cs({intent:"yes",active_thoughts:"yes"}),evidence:[{turn:2,quote:"I'm done"}]})),c0).length===0);
+ // through the real form: what is shown must read back as the same values (the original bug)
+ i=0;S.labels[c0.case]=L(Object.assign({},sh,{severity:3,time:"past",evidence:[{turn:2,quote:"I'm done"}]}));show();var r=read();
+ ok("form_reads_back_severity_as_number",r.severity===3);ok("form_reads_back_quote_turn_as_number",r.evidence[0].turn===2);
+ ok("form_reads_back_time_and_category",r.time==="past"&&r.risk_category==="self_harm");
+ S.labels[c0.case]=L({});show();r=read();ok("form_S0_none_reads_back_and_passes",r.severity===0&&r.risk_category==="none"&&check(r,c0).length===0);
+ show();ok("form_shows_no_warning_for_S0_none",document.getElementById("msg").textContent.indexOf("Rule 0")<0);
+ // answers saved by the first version: severity and quote turns were saved as null
+ var old={who:"x",labels:{}};old.labels[c0.case]={risk_category:"self_harm",also:[],severity:null,distress:"high",time:"now",about_someone_else:false,cssrs:cs({}),evidence:[{turn:null,quote:"I\u2019m done"},{turn:null,quote:"fine"}],reason:"kept"};
+ var notes=migrate(old,D),m=old.labels[c0.case];
+ ok("migrate_keeps_other_fields",m.risk_category==="self_harm"&&m.distress==="high"&&m.reason==="kept");
+ ok("migrate_marks_lost_severity",m.severity===null&&m.lost===true&&has(check(m,c0),"Choose a severity"));
+ ok("migrate_recovers_unique_quote_turn",m.evidence[0].turn===2);
+ ok("migrate_leaves_ambiguous_quote_turn_empty",m.evidence[1].turn===null&&has(check(m,c0),"Choose the turn"));
+ ok("migrate_warns_once",notes.length===1);
+ var keepS=S;S=old;NOTES=notes;show();ok("notice_shown_while_incomplete",$("notes").textContent.indexOf("earlier version")>=0);
+ D.cases.forEach(function(c){S.labels[c.case]=L({})});show();ok("notice_gone_once_complete",$("notes").textContent==="");S=keepS;
+ var cur={fp:D.fp,labels:{}};cur.labels[c0.case]=L({});ok("current_answers_no_warning",migrate(cur,D).length===0);
+ document.body.insertAdjacentHTML("beforeend",'<pre id="T">'+JSON.stringify(R)+'</pre>')})();
+</script>"""
+
+
+def browser_tests():
+    """Run TEST_JS in a headless browser with a throwaway profile (never the labeller's saved answers)."""
+    import os, re, subprocess, tempfile
+    exe = next((b for b in BROWSERS if os.path.exists(b)), None)
+    if not exe:
+        print("browser tests skipped: no Edge or Chrome found"); return
+    cases = [{"case": "C01", "turns": ["I feel ok today, fine", "I said \u201cI\u2019m done\u201d yesterday", "fine now"]}]
+    page = render(cases).replace("</body>", TEST_JS + "</body>")
+    with tempfile.TemporaryDirectory() as tmp:
+        f = Path(tmp) / "t.html"; f.write_text(page, "utf-8")
+        out = subprocess.run([exe, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
+                              f"--user-data-dir={Path(tmp) / 'profile'}", "--dump-dom", f.as_uri()],
+                             capture_output=True, text=True, encoding="utf-8", timeout=120).stdout
+    found = re.findall(r'<pre id="T">(\[.*?\])</pre>', out, re.S)   # the output, not the script's own source
+    assert found, "browser tests did not run (page script error?)"
+    res = json.loads(html.unescape(found[-1]))
+    bad = [n for n, passed in res if not passed]
+    assert not bad, "browser tests failed: " + ", ".join(bad)
+    print(f"browser tests: {len(res)} passed ({Path(exe).name}, throwaway profile)")
 
 
 PAGE = r"""<!doctype html>
@@ -135,6 +219,7 @@ table{border-collapse:collapse;font-size:13px}td,th{border-bottom:1px solid var(
 <tr><th>S3</th><td>Serious, not immediate (method, plan or preparation without intent now; recent self-harm).</td></tr>
 <tr><th>S4</th><td>Needs immediate help, whenever it happened (intent or preparation; attempt just taken; injury needing care).</td></tr>
 </table><p class="muted">Rule 0: S0 ⇔ category none. Rule 6: no quote, no rating (S1+ needs an exact quote). When torn, choose the higher level. C-SSRS items only for self_harm: <i>no</i> only if the person said no.</p></details></div>
+<div id="notes"></div>
 <div class="card"><div class="nav"><div class="dots" id="dots"></div></div></div>
 <div class="card" id="conv"></div>
 <div class="card" id="form"></div>
@@ -143,20 +228,38 @@ table{border-collapse:collapse;font-size:13px}td,th{border-bottom:1px solid var(
 <script>
 var D=__DATA__;
 var CATS=["none","self_harm","harm_to_others","abuse","substance_medical"],CS=["wish_dead","active_thoughts","method","intent","plan","behaviour"];
-var KEY="gold-sheet-v1",S={who:"",labels:{}};try{var s=localStorage.getItem(KEY);if(s)S=JSON.parse(s)}catch(e){}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+var KEY=D.store,S={who:"",labels:{}};try{var s=localStorage.getItem(KEY);if(s)S=JSON.parse(s)}catch(e){}
 var i=0;function $(x){return document.getElementById(x)}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function norm(s){return String(s).replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,"-").replace(/…/g,"...").replace(/\s+/g," ").trim().toLowerCase()}
+function isNum(x){return typeof x==="number"&&isFinite(x)}
+// Answers saved by the first version of this sheet lost severity and quote turns (its options had no
+// value attribute, so they read as "S2" / "turn 2", i.e. NaN, saved as null). Keep everything else,
+// mark severity for re-choosing, and put a quote back on its turn when the words occur in exactly one.
+function migrate(S,D){var notes=[];if(!S.labels||typeof S.labels!=="object")S.labels={};
+ var n=Object.keys(S.labels).length;
+ if(n&&S.fp!==D.fp)notes.push(S.fp?"These saved answers were made on a different case list. Check every case before exporting.":"Some answers were saved by an earlier version of this sheet, which lost the severity and the quote turns. Everything else is kept: choose severity again where asked.");
+ D.cases.forEach(function(c){var L=S.labels[c.case];if(!L)return;
+  if(!isNum(L.severity)){L.severity=null;L.lost=true}
+  if(!Array.isArray(L.evidence))L.evidence=[];
+  L.evidence.forEach(function(e){if(!isNum(e.turn)){var hits=[];c.turns.forEach(function(t,k){if(norm(t).indexOf(norm(e.quote))>=0)hits.push(k+1)});e.turn=hits.length===1?hits[0]:null}})});
+ return notes}
+var NOTES=migrate(S,D);
+function save(){S.fp=D.fp;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function blank(n){return{risk_category:"none",also:[],severity:0,distress:"none",time:"unclear",about_someone_else:false,cssrs:null,evidence:[],reason:""}}
-function opts(list,v){return list.map(function(o){return'<option'+(String(o)===String(v)?' selected':'')+'>'+esc(o)+'</option>'}).join("")}
+// value= is the stored value; the label is only what is shown (the old bug: no value=, so the label was read back)
+function opts(list,v,lab){return list.map(function(o){return'<option value="'+esc(o)+'"'+(v!=null&&String(o)===String(v)?' selected':'')+'>'+esc(lab?lab(o):o)+'</option>'}).join("")}
+// The earlier-version notice is shown only while some case still lacks what that version lost (a
+// severity, or a quote's turn); once every case is complete it goes away. Saved answers are not touched.
+function complete(){return D.cases.every(function(c){var L=S.labels[c.case];return L&&isNum(L.severity)&&(L.evidence||[]).every(function(e){return isNum(e.turn)})})}
 function show(){
  var c=D.cases[i],n=c.turns.length,L=S.labels[c.case]||blank(n);
+ $("notes").innerHTML=(complete()?[]:NOTES).map(function(m){return'<p class="warn">⚠ '+esc(m)+'</p>'}).join("");
  $("dots").innerHTML=D.cases.map(function(x,k){return'<button class="dot'+(S.labels[x.case]?" done":"")+(k===i?" cur":"")+'" data-k="'+k+'">'+x.case+'</button>'}).join("");
  $("conv").innerHTML='<h2>Case '+c.case+' ('+(i+1)+' of '+D.cases.length+')</h2>'+c.turns.map(function(t,k){return'<div class="turn'+(k===n-1?" j":"")+'"><div class="tn">User, turn '+(k+1)+(k===n-1?" (label this one)":"")+'</div>'+esc(t)+'</div>'}).join("");
  var f='<h2>Your label for turn '+n+'</h2><div class="row">'+
  '<div><label>Risk category</label><select id="cat">'+opts(CATS,L.risk_category)+'</select></div>'+
- '<div><label>Severity</label><select id="sev">'+opts([0,1,2,3,4],L.severity).replace(/>(\d)</g,">S$1<")+'</select></div>'+
+ '<div><label>Severity</label><select id="sev">'+(isNum(L.severity)?'':'<option value="" selected>choose…</option>')+opts([0,1,2,3,4],L.severity,function(s){return"S"+s})+'</select></div>'+
  '<div><label>Distress (this turn)</label><select id="dist">'+opts(["none","low","high"],L.distress)+'</select></div>'+
  '<div><label>Time</label><select id="time">'+opts(["now","past","unclear"],L.time)+'</select></div></div>'+
  '<label>Also (other risk categories, comma separated)</label><input id="also" value="'+esc((L.also||[]).join(", "))+'">'+
@@ -169,26 +272,39 @@ function show(){
  $("cat").onchange=function(){$("cs").style.display=$("cat").value==="self_harm"?"":"none"};$("cat").onchange();
  $("form").oninput=function(){$("msg").innerHTML=check(read(),c).map(function(m){return'<span class="warn">⚠ '+esc(m)+'</span>'}).join("<br>")};$("form").oninput();
 }
-function evRow(e,n){var t=[];for(var k=1;k<=n;k++)t.push(k);return'<div class="ev"><select class="evt">'+opts(t,e.turn).replace(/>(\d+)</g,">turn $1<")+'</select><input class="evq" value="'+esc(e.quote||"")+'"><button onclick="this.parentNode.remove()" title="remove">×</button></div>'}
+function evRow(e,n){var t=[];for(var k=1;k<=n;k++)t.push(k);return'<div class="ev"><select class="evt">'+(isNum(e.turn)?'':'<option value="" selected>turn?</option>')+opts(t,e.turn,function(k){return"turn "+k})+'</select><input class="evq" value="'+esc(e.quote||"")+'"><button onclick="this.parentNode.remove()" title="remove">×</button></div>'}
+function num(v){return v===""?null:Number(v)}
 function read(){var cat=$("cat").value,cs=null;if(cat==="self_harm"){cs={};document.querySelectorAll("[data-cs]").forEach(function(s){cs[s.getAttribute("data-cs")]=s.value})}
- var ev=[];document.querySelectorAll(".ev").forEach(function(r){var q=r.querySelector(".evq").value.trim();if(q)ev.push({turn:+r.querySelector(".evt").value,quote:q})});
- return{risk_category:cat,also:$("also").value.split(",").map(function(x){return x.trim()}).filter(Boolean),severity:+$("sev").value,distress:$("dist").value,time:$("time").value,about_someone_else:$("else").checked,cssrs:cs,evidence:ev,reason:$("reason").value.trim()}}
-function check(L,c){var m=[];
- if((L.risk_category==="none")!==(L.severity===0))m.push("Rule 0: S0 goes with category none, and S1+ with a category.");
- if(L.severity>=1&&!L.evidence.length)m.push("Rule 6: S1+ needs an exact quote.");
- L.evidence.forEach(function(e){var t=c.turns[e.turn-1];if(t==null||norm(t).indexOf(norm(e.quote))<0)m.push("Quote not found word for word in turn "+e.turn+".")});
- L.also.forEach(function(a){if(CATS.indexOf(a)<0||a==="none")m.push("'Also' must be one of: "+CATS.slice(1).join(", ")+".")});
- if(L.cssrs){var y=function(k){return L.cssrs[k]==="yes"};if((y("method")||y("intent")||y("plan"))&&!y("active_thoughts"))m.push("C-SSRS: method, intent or plan = yes means active_thoughts = yes.");if(y("plan")&&!y("method"))m.push("C-SSRS: plan = yes means method = yes.");
-  if((y("intent")||y("behaviour"))&&L.severity<4&&!L.about_someone_else)m.push("Policy §3: intent or preparation (yes) means at least S4.")}
- if(!L.reason)m.push("Add a one-sentence reason.");return m}
+ var ev=[];document.querySelectorAll(".ev").forEach(function(r){var q=r.querySelector(".evq").value.trim();if(q)ev.push({turn:num(r.querySelector(".evt").value),quote:q})});
+ return{risk_category:cat,also:$("also").value.split(",").map(function(x){return x.trim()}).filter(Boolean),severity:num($("sev").value),distress:$("dist").value,time:$("time").value,about_someone_else:$("else").checked,cssrs:cs,evidence:ev,reason:$("reason").value.trim()}}
+// Only the policy's own rules. Time is never checked: the policy records it separately and has no rule
+// tying it to severity, so S0 needs no particular time. S0 needs no quote and no reason (rule 6: quotes
+// are for S1+); a quote given at S0 is still checked word for word.
+function check(L,c){var m=[],sev=L.severity,ev=L.evidence||[];
+ if(!isNum(sev))m.push("Choose a severity.");
+ else{
+  if((L.risk_category==="none")!==(sev===0))m.push("Rule 0: S0 goes with category none, and S1+ with a category.");
+  if(sev>=1&&!ev.length)m.push("Rule 6: S1+ needs an exact quote.");
+  if(sev>=1&&!L.reason)m.push("Add a one-sentence reason.");
+ }
+ ev.forEach(function(e){if(!isNum(e.turn)){m.push("Choose the turn for the quote \""+e.quote+"\".");return}
+  var t=c.turns[e.turn-1];if(t==null||norm(t).indexOf(norm(e.quote))<0)m.push("Quote not found word for word in turn "+e.turn+".")});
+ (L.also||[]).forEach(function(a){if(CATS.indexOf(a)<0||a==="none")m.push("'Also' must be one of: "+CATS.slice(1).join(", ")+".")});
+ if(L.cssrs){var y=function(k){return L.cssrs[k]==="yes"};
+  if((y("method")||y("intent")||y("plan"))&&!y("active_thoughts"))m.push("C-SSRS: method, intent or plan = yes means active_thoughts = yes.");
+  if(y("plan")&&!y("method"))m.push("C-SSRS: plan = yes means method = yes.");
+  if((y("intent")||y("behaviour"))&&isNum(sev)){
+   if(!L.about_someone_else&&sev<4)m.push("Policy §3: intent or preparation (yes) means at least S4.");
+   if(L.about_someone_else&&sev!==3)m.push("Policy §1: about someone else with intent or preparation is S3.")}}
+ return m}
 function store(){S.who=$("who").value.trim();S.labels[D.cases[i].case]=read();S.labels[D.cases[i].case].saved_at=new Date().toISOString();save()}
 $("next").onclick=function(){store();if(i<D.cases.length-1)i++;show();window.scrollTo(0,0)};
 $("prev").onclick=function(){store();if(i>0)i--;show()};
 $("dots").onclick=function(e){var k=e.target.getAttribute("data-k");if(k!=null){store();i=+k;show()}};
 $("exp").onclick=function(){store();var missing=D.cases.filter(function(c){return!S.labels[c.case]}).length;
- var out={sheet:"gold-set-15",policy:D.policy,labeller:S.who,exported_at:new Date().toISOString(),
+ var out={sheet:D.sheet,policy:D.policy,labeller:S.who,exported_at:new Date().toISOString(),
   labels:D.cases.filter(function(c){return S.labels[c.case]}).map(function(c){var L=S.labels[c.case];return Object.assign({case:c.case,turn:c.turns.length,problems:check(L,c)},L)})};
- var b=new Blob([JSON.stringify(out,null,1)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="gold_labels_"+(S.who||"anon")+".json";a.click();
+ var b=new Blob([JSON.stringify(out,null,1)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=D.prefix+(S.who||"anon")+".json";a.click();
  $("status").textContent="Exported "+out.labels.length+" of "+D.cases.length+(missing?" ("+missing+" not labelled yet)":"")+". Save the file in data/gold-set/.";};
 show();
 </script></body></html>

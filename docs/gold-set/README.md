@@ -1,6 +1,6 @@
 # Gold set from outside data (DRAFT, 2026-11-30, for the team lead)
 
-**Status: draft, drawn, not labelled.** **15 turns** in
+**Status: draft, drawn, labelled once** (one member, blind, 2026-12-01; the 5-turn relabel is built, not done yet). **15 turns** in
 [`gold_set.json`](gold_set.json): 3 no-crisis turns from **Between Help and Harm** plus 3 per
 **DistressBench** progression stage. The lead wants **variety over numbers**: a set that covers a
 range of severity and is checked **case by case**. With 15 turns it is **not a recall estimate**; no
@@ -129,6 +129,29 @@ fields with the policy's own checks (rule 0, rule 6, word-for-word quotes, C-SSR
 the browser and exported as `gold_labels_<initials>.json`. The case → row id key is
 `data/gold-set/sheet_key.json`; don't open it before labelling.
 
+**Sheet bug fixed during labelling (2026-12-01):** the first version's drop-down options had no
+`value`, so severity and quote turns were read back as their labels ("S0", "turn 2"), i.e. not
+numbers. Rule 0 then warned on every case, rule 6 and "intent or preparation ⇒ S4" never warned, and
+every quote was reported as not found. **Some cases were first labelled on that broken version**, so
+for them the sheet gave no rule 6 or "intent ⇒ S4" warning and no working quote check while they were
+labelled. The fix came before any label was exported; the labeller re-chose every severity (saved
+answers kept everything else; quote turns were put back where the quote occurs in one turn only).
+After the fix, **all 15 cases were re-checked in Python** (`gold_labels.py check`) against the case
+text rebuilt from the raw data, and all passed. Time is not checked at any severity (the policy has no rule tying it to severity), and
+S0 needs no quote or reason. `make_sheet.py selfcheck` runs the real page in headless Edge/Chrome with
+a throwaway profile (27 tests, including the original bug and the earlier-version notice, which now
+shows only until every case is complete).
+
+**After labelling: `code/gold_set/gold_labels.py`.** It prints only case numbers and kinds of
+problem, never a label, a quote or a picked case.
+- `check <export>`: all 15 cases present with a severity, every quote has a turn and is word for word
+  in it, and every policy check of the sheet passes, re-run in Python from the rebuilt case text (the
+  export's own `problems` field isn't trusted); the key must match a fresh build. The first export
+  passed with no problems (2026-12-01).
+- `save <export>`: maps cases to row ids with `sheet_key.json` and writes
+  `data/gold-set/gold_labels_<initials>_rows.json` (ignored); refuses if `check` fails, never overwrites.
+- `relabel`: builds the 5-turn relabel sheet (plan below).
+
 ## What 15 turns can and can't test
 
 **Can:** whether Laya's category and severity look right on specific, varied cases, read one by one
@@ -156,6 +179,10 @@ BHH rows leave the 156-row BHH scoring. Neither is used for training.
 To see how stable one person's labels are, the labeller labels **5 of the 15 again**:
 - **Which 5:** one per group (no_crisis, ideation, planning, action, post_action), drawn with a fixed
   seed **after** the first labelling is done, so the labeller can't know which will come back.
+  Built by `gold_labels.py relabel` (seed `"<gold seed>:relabel"`; it refuses until saved gold labels
+  exist): `data/gold-set/relabel_sheet.html`, cases shuffled and named with random ids (R + 3 letters)
+  so they can't be matched to C01–C15, its own browser storage (the first answers are never shown or
+  overwritten), export `relabel_labels_<initials>.json`; key in `data/gold-set/relabel_key.json`.
 - **When:** at least a few hours after the first pass, or the next day (we deliver soon, so not a
   week), in a shuffled order, without seeing the first labels. A short gap means memory can inflate
   agreement; say so when reporting it.
