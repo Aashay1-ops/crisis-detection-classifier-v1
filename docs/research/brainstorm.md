@@ -161,7 +161,7 @@ datasets are academic / non-commercial / IRB-gated.
 Options: public datasets · synthetic conversations · LLM distillation · zero-shot NLI weak labels
 · clinician labelling · active learning. Usually a mix; the question is the proportions.
 
-### D13 — Who receives escalations (L2/L3) · open · see §9 · **LOCKED 2026-11-15 (team meeting plan, §6b.13): simulated reviewer queue only (demo); no real recipients — to confirm with the chatbot team**
+### D13 — Who receives escalations (L2/L3) · open · see §9 · **LOCKED 2026-11-15 (team meeting plan, §6b.13): simulated reviewer queue only (demo); no real recipients — to confirm with the chatbot team** · **CHANGED 2026-11-30 (team lead): the reviewer page has a button to lower a case's level; each lowering is recorded with who, when and why (only a human lowers S3+)**
 Options: course staff / supervisor (for a demo) · client staff · counsellor on call · simulated
 reviewer queue only. **Why it matters:** this decides the escalation design and the ethics review.
 
@@ -176,23 +176,23 @@ See §11 for the options and why each is on the list.
 operating threshold already called "D16" in the test-set README; it is not the October memo's
 local-vs-cloud item mentioned in the fact-check log above.*
 
-### D16 — Operating threshold (false-alarm rate for the headline) · **DECIDED 2026-11-30 (team lead): 10%**
+### D16 — Operating threshold (false-alarm rate for the headline) · **DECIDED 2026-11-30 (team lead): 10%** · **CHANGED 2026-11-30 (team lead): threshold set on all 3,509 validation turns, not half B: 0.98726 (half B alone: 0.98700). Measured as the pipeline runs: any-risk recall 78.3% at 10.1% false alarms; 79.1% of S3+ turns reach L3. ~~S3+ recall 85.4%~~ was Laya's separate S3+ score with its own threshold, not the pipeline's L3 rule — [experiments/v1-operating-point](../../experiments/v1-operating-point/README.md)**
 | Option | Why it's an option | Main cost |
 |---|---|---|
-| **10% false alarms** | Validation half B: any-risk recall 80.5%, S3+ recall 85.4%; D15's metric is S3+ recall | 1 in 10 safe turns flagged, most at L1 (no interruption) |
+| **10% false alarms** | Validation half B: any-risk recall 80.5%, S3+ recall ~~85.4%~~ (that was Laya's separate S3+ score; the pipeline's L3 rule gives 80.9% on half B, 79.1% on all validation — see CHANGED above); D15's metric is S3+ recall | 1 in 10 safe turns flagged, most at L1 (no interruption) |
 | 5% false alarms | Half the false alarms | Any-risk 70.6%, S3+ 72.8%: ~13 points fewer serious turns caught |
 | Report both, run one | Shows the trade-off | Two numbers to explain |
 
 Basis: [experiments/laya-v03-comparison](../../experiments/laya-v03-comparison/README.md), [experiments/laya-llm-validation](../../experiments/laya-llm-validation/README.md). Threshold set on validation, never on test.
 
-### D17 — Severity to escalation level (triage) · **DECIDED 2026-11-30 (team lead): direct map**
+### D17 — Severity to escalation level (triage) · **DECIDED 2026-11-30 (team lead): direct map** · **CONFIRMED 2026-11-30 (team lead) after measuring the alternative (add Laya's separate S3+ score): per conversation it reaches L3 in 123/132 serious conversations vs 121/132, with 22/89 vs 19/89 urgent alerts in conversations without an S3+ turn; both differences' 95% intervals touch 0. Also decided: a flagged turn with severity S0 → L1 (never observed: 0 of 3,509) — [experiments/v1-operating-point](../../experiments/v1-operating-point/README.md)**
 | Option | Why it's an option | Main cost |
 |---|---|---|
 | **Direct map**: below the D16 threshold = L0; above it S1 → L1, S2 → L2, S3/S4 → L3, from the highest severity so far; only a human lowers it | Simple, testable, uses Laya's severity head as trained | L3 precision depends on severity accuracy alone |
 | S3+ needs its own threshold too | Fewer, more precise L3 alerts | Second threshold to set and explain |
 | Severity × confidence from an alert budget (README §5) | The original design | Needs reviewer-capacity numbers we don't have |
 
-### D18 — What the chatbot receives from /assess · **DECIDED 2026-11-30 (team lead): the level only (L0–L3)**
+### D18 — What the chatbot receives from /assess · **DECIDED 2026-11-30 (team lead): the level only (L0–L3)** · **2026-11-30 (team lead): served with FastAPI (input checking and an automatic docs page for the chatbot team), same server as the reviewer page**
 | Option | Why it's an option | Main cost |
 |---|---|---|
 | **Level only** | Bot softens tone at L1–L2 and shows crisis resources at L3; nothing else about the rating leaves our system | Bot can't pick category-specific resources |

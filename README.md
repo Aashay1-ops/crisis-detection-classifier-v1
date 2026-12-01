@@ -395,12 +395,12 @@ All locked; every rejected option stays recorded with its reason in
 | D10 | Severity | One S0–S4 scale, per-category descriptions; S0 = no detection, S4 = needs immediate help; never goes down in a conversation (changed 2026-11-20) |
 | D11 | Data track | Research only |
 | D12 | Labels | ~~Public + synthetic + teacher + hand check~~ Claude labels once + ~~10%~~ human audit of at least 120 conversations of the 10% sample + ~~human gold set~~ (changed 2026-11-20; minimum 2026-11-22; no gold set in v1, changed 2026-11-30) |
-| D13 | Who gets escalations | Simulated reviewer queue |
+| D13 | Who gets escalations | Simulated reviewer queue; the reviewer can lower a level, recorded with who, when and why (changed 2026-11-30) |
 | D14 | Is the user told | Standing notice + L3 message; level never shown |
 | D15 | Main metric | S3+ recall at fixed false-alarm rate |
-| D16 | Operating threshold | 10% false alarms, set on validation (added 2026-11-30) |
-| D17 | Severity → level | Direct map: under the threshold L0; S1 → L1, S2 → L2, S3/S4 → L3, highest so far (added 2026-11-30) |
-| D18 | What the chatbot receives | The level only, L0–L3 (added 2026-11-30; to confirm with the chatbot team) |
+| D16 | Operating threshold | 10% false alarms on all validation turns: 0.98726 → any-risk recall 78.3%, 79.1% of S3+ turns reach L3 (added 2026-11-30, [evidence](experiments/v1-operating-point/README.md)) |
+| D17 | Severity → level | Direct map: under the threshold L0; S1 → L1, S2 → L2, S3/S4 → L3, highest so far; flagged + S0 → L1 (added 2026-11-30; confirmed against an S3+-score alternative) |
+| D18 | What the chatbot receives | The level only, L0–L3, served with FastAPI (added 2026-11-30; to confirm with the chatbot team) |
 | D19 | Test labels | Claude v0.3 on all frozen test turns (primary) + CRADLE's own labels, detection only (added 2026-11-30) |
 | D20 | Calibration | ~~Isotonic remap per output on validation half A~~ None in v1; the reviewer sees no probabilities (added and changed 2026-11-30) |
 

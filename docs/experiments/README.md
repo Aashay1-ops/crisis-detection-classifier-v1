@@ -51,3 +51,9 @@ each compared with Laya alone at the same false-alarm rate.
 Result: no setup beats Laya alone at matched false alarms (one marginal S3+ gain at 21% S3+ false alarms);
 replace mode loses 6.5–9.9 points of S3+ recall. **The LLM is dropped for v1** (D04, changed 2026-11-30).
 Details and the full table in that folder's README. Measured on one 24 GB laptop (Apple silicon, Ollama).
+
+## v1 operating point (`experiments/v1-operating-point/`): threshold and L3 rule (2026-11-30)
+Sets the D16 threshold at 10% false alarms on all 3,509 validation turns (0.98726) and measures the pipeline's
+own rule per turn and per conversation: any-risk recall 78.3%, 79.1% of S3+ turns reach L3, 121 of 132 serious
+half-B conversations reach L3. Compares D17 with adding Laya's separate S3+ score (no clear gain per
+conversation; D17 kept). Corrects the earlier "85.4% S3+ recall", which was a different rule.
