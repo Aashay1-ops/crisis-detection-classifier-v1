@@ -362,6 +362,7 @@ Everything else labels a conversation, a post or a user.
 | DA1 format | **decided (team lead, 2026-11-18): B, two tables** | `turns.jsonl` (one row per turn: text + provenance) + `labels.jsonl` (one row per turn × labeller); a script builds the final view, never edited by hand. Field list: draft in §8, to confirm. Alternatives kept: A single table; C per-conversation messages; D history copied per row |
 | DA2 test set, DA5 gold set | open | after the comparative study |
 | DA5 gold set: first sample (2026-11-30) | **dropped before labelling** | A 70-turn sample drawn from the frozen CRADLE test rows (DS4 pool: 465 dialogues / 3,516 user turns) was dropped on 2026-11-30 before anyone labelled it, because the team lead wants the gold set kept separate from the frozen test. It was never committed. Next: choose the source from the outside sets (MindGuard, Between Help and Harm, DistressBench, MHDialog; survey 2026-11-30) |
+| DA5 gold set: outside draft (2026-11-30) | **draft, drawn, not labelled** | 15 turns, variety over numbers (lead): 3 BHH no-crisis (≥ 3 of 4 humans) + 3 per DistressBench stage, case-by-case check, not a recall estimate; can't test abuse. Details: [docs/gold-set](../gold-set/README.md) |
 
 ---
 

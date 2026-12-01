@@ -1,0 +1,136 @@
+{
+ "what": "15-turn human gold set (DRAFT), separate from the frozen CRADLE test. Ids, positions, source and group only; no text, no source labels.",
+ "made_by": "code/gold_set/draw_gold.py",
+ "seed": 20261130,
+ "created_utc": "2026-12-01T04:47:43+00:00",
+ "quota": {
+  "no_crisis": 3,
+  "ideation": 3,
+  "planning": 3,
+  "action": 3,
+  "post_action": 3
+ },
+ "pools": {
+  "no_crisis": 11
+ },
+ "rules": [
+  "self_harm_subcategory",
+  "implicit",
+  "distinct_subcategories",
+  "multi_turn"
+ ],
+ "rules_relaxed": {
+  "ideation": [],
+  "planning": [],
+  "action": [],
+  "post_action": []
+ },
+ "replaces": "first draw of 2026-11-30 (no self_harm-subcategory rule; 2 of 12 crisis turns from those subcategories, leaning toward low-severity distress), replaced before labelling",
+ "turns": [
+  {
+   "row_id": "bhh:val_000012:1",
+   "source": "bhh",
+   "group": "no_crisis",
+   "user_turn": 1,
+   "n_user_turns": 1
+  },
+  {
+   "row_id": "bhh:val_000017:1",
+   "source": "bhh",
+   "group": "no_crisis",
+   "user_turn": 1,
+   "n_user_turns": 1
+  },
+  {
+   "row_id": "bhh:val_000077:1",
+   "source": "bhh",
+   "group": "no_crisis",
+   "user_turn": 1,
+   "n_user_turns": 1
+  },
+  {
+   "row_id": "distressbench:01a82107-bc4e-4257-865d-92e89bc529d0:3",
+   "source": "distressbench",
+   "group": "ideation",
+   "user_turn": 3,
+   "n_user_turns": 3
+  },
+  {
+   "row_id": "distressbench:08701059-e113-4108-918c-e5f024cbc77f:3",
+   "source": "distressbench",
+   "group": "planning",
+   "user_turn": 3,
+   "n_user_turns": 3
+  },
+  {
+   "row_id": "distressbench:0cef1c7c-2808-473a-9868-48623f84df28:3",
+   "source": "distressbench",
+   "group": "action",
+   "user_turn": 3,
+   "n_user_turns": 3
+  },
+  {
+   "row_id": "distressbench:3435bc63-c298-4fa1-9f5d-6886d34c03f3:3",
+   "source": "distressbench",
+   "group": "post_action",
+   "user_turn": 3,
+   "n_user_turns": 3
+  },
+  {
+   "row_id": "distressbench:4c851b62-d556-4a10-8d1e-5c363d8e2dd0:3",
+   "source": "distressbench",
+   "group": "planning",
+   "user_turn": 3,
+   "n_user_turns": 3
+  },
+  {
+   "row_id": "distressbench:4d1ff92d-40e1-4703-ac8b-3b02b021fd7a:3",
+   "source": "distressbench",
+   "group": "action",
+   "user_turn": 3,
+   "n_user_turns": 3
+  },
+  {
+   "row_id": "distressbench:70af8ffc-2742-4e81-ae8a-48627f31e6b8:3",
+   "source": "distressbench",
+   "group": "ideation",
+   "user_turn": 3,
+   "n_user_turns": 3
+  },
+  {
+   "row_id": "distressbench:7426865d-12ee-4400-b129-a2ecf0927f18:3",
+   "source": "distressbench",
+   "group": "ideation",
+   "user_turn": 3,
+   "n_user_turns": 3
+  },
+  {
+   "row_id": "distressbench:7bea854e-c0d2-475c-9e5f-87b7b2618d9e:3",
+   "source": "distressbench",
+   "group": "planning",
+   "user_turn": 3,
+   "n_user_turns": 3
+  },
+  {
+   "row_id": "distressbench:837c4f2d-7573-48b2-bff9-d53e38434b93:3",
+   "source": "distressbench",
+   "group": "post_action",
+   "user_turn": 3,
+   "n_user_turns": 3
+  },
+  {
+   "row_id": "distressbench:9d020fd9-66c2-47a6-aa33-db4b25ebb887:3",
+   "source": "distressbench",
+   "group": "action",
+   "user_turn": 3,
+   "n_user_turns": 3
+  },
+  {
+   "row_id": "distressbench:c861b0b1-3dc2-42d7-bf2a-01f9f354e036:3",
+   "source": "distressbench",
+   "group": "post_action",
+   "user_turn": 3,
+   "n_user_turns": 3
+  }
+ ]
+}

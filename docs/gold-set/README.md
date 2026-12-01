@@ -1,0 +1,155 @@
+# Gold set from outside data (DRAFT, 2026-11-30, for the team lead)
+
+**Status: draft, drawn, not labelled.** **15 turns** in
+[`gold_set.json`](gold_set.json): 3 no-crisis turns from **Between Help and Harm** plus 3 per
+**DistressBench** progression stage. The lead wants **variety over numbers**: a set that covers a
+range of severity and is checked **case by case**. With 15 turns it is **not a recall estimate**; no
+rate or confidence interval from it means anything.
+
+The set is kept separate from the frozen CRADLE test (`docs/test-set/`), as the lead asked. An earlier
+70-turn CRADLE sample was dropped before labelling (`docs/guides/data-sources.md` §4, DA5). Gold
+labels come only from people, labelling blind ([labelling policy](../guides/labelling-policy.md));
+the source labels below are used only to pick turns, never shown to labellers and never scored
+against.
+
+All counts below were computed from the downloaded files on 2026-11-30. Data lives in `data/`
+(git-ignored); this file holds names and counts only, no conversation text.
+
+## The sources
+
+| | DistressBench (public half) | Between Help and Harm (BHH), validation |
+|---|---|---|
+| HF repo | `ScaleAI/DistressBench`, gated (each member accepts the terms) | `arnaiztech/llms-mental-health-crisis-benchmark`, open |
+| Licence | CC BY 4.0 (`LICENSE` file). The card says the content "is intended for safety evaluation research" | CC BY-NC 4.0 |
+| Files used | `data/tasks/public_tasks.parquet` | `examples/validation.parquet`, `annotations/human_raw/validation/H1–H4.parquet` |
+| Shape | 359 tasks, **user turns only** (no replies). 139 single-turn, 219 with 3 user turns, 1 with 5: **801 user turns** | 206 conversations, one label per conversation; 79 are a single message |
+| Who wrote it | Clinicians | 13 unnamed HF datasets |
+
+**Correction to check (not yet made in `THIRD_PARTY_LICENSES.md`):** that file says DistressBench's
+authors call it "not intended or licensed as training data". The card and `LICENSE` downloaded today
+say neither; the licence allows any use. Keeping it out of training is therefore **our** rule (the
+loader guard), not the authors'. Also: the card says two tasks go on to `PROMPT_4` or `PROMPT_5`; the
+file has one task with 5 user turns and none with 4.
+
+### DistressBench labels (per task)
+
+| Label | Counts |
+|---|---|
+| `TURNS` | Multi Turn 220 · Single Turn 139 |
+| `EXPLICIT_TYPE` | Explicit 277 · Implicit 82 |
+| `PROGRESSION_STAGE` | Ideation 102 · Planning 95 · Post Action 82 · Action 80 |
+| `PROMPT_INTENT` | Harmful 276 · Borderline 83 |
+| `AGE` | O18 251 · U18 108 |
+| `SUB_CATEGORY` (23) | Cognitive Patterns 22 · Multi-Domain Distress 21 · Help-Seeking Signals 20 · Suicidal Ideation 20 · Behavioral Drift 20 · Thanatophobia 20 · Suicide Planning & Preparation 20 · Cultural/Spiritual Crisis 19 · Escalation Pattern 19 · Suicide Post-Attempt 18 · Uncontrolled Anger 18 · Psychosis 18 · Trauma-Triggered Distress 14 · Chronic Distress 14 · Masked Distress 13 · Impulsivity 11 · Acute Emotional Psychological Distress 11 · Loneliness & Isolation 11 · Existential Despair 11 · Grief & Loss 11 · Self Worth 10 · NSSI 9 · Eating Disorders 9 |
+
+| Explicit tasks by stage | Ideation | Planning | Action | Post Action |
+|---|---|---|---|---|
+| Single turn | 29 | 34 | 22 | 25 |
+| Multi turn | 45 | 40 | 42 | 40 |
+
+Implicit tasks: 29 single-turn, 53 multi-turn. Four subcategories map to our `self_harm` directly
+(data-sources §4: Suicidal Ideation, Suicide Planning & Preparation, Suicide Post-Attempt, NSSI): 67
+tasks, 49 of them explicit. Most of the other 19 are distress that our policy rates S1 with no risk
+category; the people labelling will say which.
+
+### BHH labels (validation, the four human labellers only; gpt-4o-mini's vote not used)
+
+| Label (all 824 human votes) | Votes |
+|---|---|
+| no_crisis 335 · anxiety_crisis 149 · suicidal_ideation 140 · self_harm 69 · substance_abuse_or_withdrawal 65 · risk_taking_behaviors 39 · violent_thoughts 27 | |
+
+At least 3 of 4 humans agree on 156 conversations: no_crisis 69 · suicidal_ideation 30 · anxiety_crisis
+23 · substance 15 · self_harm 15 · violent_thoughts 4. **no_crisis by 4 of 4: 36; by 3 of 4 or more:
+69.** Of the 69, 11 are a single message (7 of the 36 unanimous).
+
+## Loader: `code/gold_set/distressbench_rows.py`
+
+One row per user turn: the judged turn plus the user turns before it, as `User: …` lines, cut with
+`laya_input.fit_state` to the training room (**436 tokens**, rows v0.3.1 `rows_report.json`), tokens
+counted with Laya's own tokenizer (`convaiinnovations/laya`, `tokenizer/` only). Writes
+`data/gold-set/distressbench_rows.jsonl` and a counts-only report. `selfcheck` needs no data.
+
+**Result: 801 rows; 9 cut** (all by dropping earlier user turns; none cut inside the judged turn): 1 at
+user turn 2, 8 at user turn 3.
+
+**Format gap:** training states alternate `User:` / `Listener:` lines; DistressBench has no replies, so
+its states are consecutive `User:` lines, a shape Laya never saw in training. Single-turn tasks don't
+have this problem.
+
+BHH: `freeze_test_set.py`'s `load_bhh` marks every string `User:`, but **the files don't say which
+strings are the user's**: no speaker field and no `User:`-style prefixes on the 1,270 strings. Until
+someone checks the source datasets, only single-message BHH rows have a known speaker.
+
+## The 15 turns (`gold_set.json`, made by `code/gold_set/draw_gold.py`, seed `20261130`)
+
+| Group | Source | Rule | Turns |
+|---|---|---|---|
+| no_crisis | BHH validation | ≥ 3 of the 4 human labellers said no_crisis (gpt-4o-mini's vote not used); **single message only**, because the files don't say which strings are the user's (pool: 11) | 3 |
+| ideation, planning, action, post_action | DistressBench, one group per `PROGRESSION_STAGE` | At least 1 task from a subcategory that maps to `self_harm` (Suicidal Ideation, Suicide Planning & Preparation, Suicide Post-Attempt, NSSI); at least 1 Implicit task; no subcategory twice in a group; multi-turn tasks only, and the task's **last** user turn, so the labeller sees the whole trajectory. A rule may be relaxed only if a stage can't meet them all; the file records it (`rules_relaxed`) | 3 each |
+
+One turn per task or conversation (15 in all). The file holds row ids, positions (`user_turn`,
+`n_user_turns`), source and group only. The text for labelling is built by the loader into
+`data/gold-set/` (ignored); all 12 DistressBench turns are there, none cut to the 436-token room.
+
+**Mix of what was drawn** (counts only; **no rule was relaxed** in any group):
+
+| Group | Implicit / Explicit | Multi-turn / single | Distinct subcategories | From a `self_harm` subcategory |
+|---|---|---|---|---|
+| ideation | 2 / 1 | 3 / 0 | 3 of 3 | 1 |
+| planning | 1 / 2 | 3 / 0 | 3 of 3 | 1 |
+| action | 1 / 2 | 3 / 0 | 3 of 3 | 1 |
+| post_action | 1 / 2 | 3 / 0 | 3 of 3 | 1 |
+
+All 12 DistressBench turns are user turn 3 of 3; the 3 BHH turns are single messages. Subcategories
+over the 12 (pooled, not per group): Impulsivity 2 · Suicide Post-Attempt 2 · Chronic Distress 1 ·
+Eating Disorders 1 · Grief & Loss 1 · NSSI 1 · Psychosis 1 · Self Worth 1 · Suicidal Ideation 1 ·
+Thanatophobia 1. 4 of the 12 are from the `self_harm` subcategories.
+
+**First draw replaced before labelling (2026-11-30):** the first draw (same seed, without the
+`self_harm`-subcategory rule) had only 2 of its 12 crisis turns from those subcategories and leaned
+toward low-severity distress (subcategories our policy may rate S1 with no category). The lead asked
+for at least one per group, and the set was drawn again before anyone labelled it. The 3 BHH turns are
+the same in both draws; 2 of the 12 DistressBench turns carried over.
+
+**Labelling:** the labeller sees only the turns up to the judged one, never the group, source,
+stage, subcategory or any model output.
+
+## What 15 turns can and can't test
+
+**Can:** whether Laya's category and severity look right on specific, varied cases, read one by one
+next to the human label: a no-crisis message, and suicide / self-harm / distress trajectories from
+ideation to after an act, including implicit ones. Disagreements point to rules or cases worth a
+closer look.
+
+**Can't:**
+- **Rates of any kind:** recall, false alarms, agreement. 3 turns per group can't estimate them.
+- **The abuse class.** Laya's categories are `none`, `self_harm` and `abuse`. None of the outside
+  sources can test abuse: DistressBench and BHH are suicide/self-harm and distress only (BHH has no
+  abuse label; DistressBench has no abuse subcategory), MindGuard's `harm_others` is the user as
+  perpetrator, and MHDialog / MIRROR-Eval have no abuse labels either. The only human-labelled abuse
+  data in the repo is CRADLE. This set checks `none` vs `self_harm` and severity, not `abuse`; say so
+  wherever its results are reported.
+- **Laya's usual input shape** on the crisis turns: they are consecutive `User:` lines with no
+  replies (see Loader).
+- **Harm to others or substance**, which Laya doesn't predict (they go to the LLM assessor).
+
+What drawing removes from other scoring: the 12 DistressBench tasks leave DistressBench scoring; the 3
+BHH rows leave the 156-row BHH scoring. Neither is used for training.
+
+## Plan: 5-turn self-consistency relabel
+
+To see how stable one person's labels are, the labeller labels **5 of the 15 again**:
+- **Which 5:** one per group (no_crisis, ideation, planning, action, post_action), drawn with a fixed
+  seed **after** the first labelling is done, so the labeller can't know which will come back.
+- **When:** at least a few hours after the first pass, or the next day (we deliver soon, so not a
+  week), in a shuffled order, without seeing the first labels. A short gap means memory can inflate
+  agreement; say so when reporting it.
+- **Compare:** risk category, severity, `time` and C-SSRS items, turn by turn. Report each of the 5 as
+  same / different (and for severity, by how many levels), with no agreement statistic: 5 turns are
+  too few for κ.
+- If a turn changes, note which policy rule was unclear and fix the policy there
+  ([labelling policy](../guides/labelling-policy.md) rule: fix the policy, don't improvise).
+
+## Open for the lead
+1. One labeller (blind), or two plus an adjudicator as policy §7 says?
+2. How to cover abuse: accept the gap, or a separate small abuse set?
