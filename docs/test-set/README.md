@@ -15,6 +15,8 @@ hashed**, so the scoring map can change without touching the frozen rows.
   for scoring**. It also decides which rows count (`eval_primary`): it leaves out the 1,678 turns after
   a disclosure, counts unlabelled turns as safe, drops two labels that sit on listener turns, and
   scores 19 alert-only rows as `unknown`. All of this is to be redone with the policy v0.3 map.
+  Map 0.3-draft is written (2026-12-01, [`code/label_map.py`](../../code/label_map.py)); the record has
+  not been regenerated with it yet, so its counts (including the 209 `needs_review`) are still map 0.1.
 - ~~The false-alarm rate for the headline metric (decision D16) is still open.~~ Decided 2026-11-30: 10% (D16).
   Scoring labels decided 2026-11-30 (D19): Claude v0.3 labels on all 4,527 rows (primary, every turn
   counts, so the 1,678 post-disclosure turns are scored) and CRADLE's own labels for detection only
