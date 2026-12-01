@@ -20,7 +20,7 @@ Keep it true: `/sync-docs` and `/experiment-check` update it when something chan
 | Every dataset: source, size, licence, access | ✅ | `THIRD_PARTY_LICENSES.md` (verified 2026-11-15) |
 | Frozen test set defined and never trained on | ☐ | week 1 (DA2) |
 | Train / validation / test split method stated | ◐ | role of every source decided: `docs/guides/data-sources.md` §4; freeze (DA2) open |
-| Leakage check (ids and near-duplicates) | ☐ | `/experiment-check` item 3 |
+| Leakage check (ids and near-duplicates) | ◐ | test vs train: ids + near-duplicates (`docs/test-set/README.md`); validation vs train: ids + exact lines only (`experiments/cssrs-cut`, 2026-12-01); near-duplicates validation vs train ☐ |
 | Label source per row (dataset, generation intent, teacher, hand) | ◐ | DA1 decided (`labels.jsonl` with `label_source`, data-sources.md §8); field list to confirm |
 | Labelling policy versioned | ✅ | `docs/guides/labelling-policy.md` |
 | Hand-label agreement reported (κ) | ☐ | DA5 |
@@ -41,8 +41,8 @@ Keep it true: `/sync-docs` and `/experiment-check` update it when something chan
 | Metrics defined (primary + secondary) | ✅ | README §10, D15 |
 | 95% confidence intervals | ◐ | pre-study yes (`RESULTS.md`); main study ☐ |
 | Switching rule fixed in advance | ✅ | `docs/research/brainstorm.md` §6b.9 |
-| Trivial baselines scored (always safe, random) | ◐ | random + keyword in `RESULTS.md` §4; main study ☐ |
-| Repeatability across runs | ◐ | pre-study 29/29; main study ☐ |
+| Trivial baselines scored (always safe, random) | ◐ | random + keyword in `RESULTS.md` §4; C-SSRS cuts: random, always yes / no (`RESULTS.md` §6); main study ☐ |
+| Repeatability across runs | ◐ | pre-study 29/29; Laya statements repeated on 50 rows, same GPU: within 0.0003 (`experiments/cssrs-cut`); main study ☐ |
 | Results by category, incl. thin ones (C2, C4) | ☐ | |
 
 ## 5. Code

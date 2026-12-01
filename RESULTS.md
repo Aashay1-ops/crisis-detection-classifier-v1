@@ -130,5 +130,28 @@ paused at 64 of 974 turns and will be added here when it completes.
 
 Primary metric: recall on S3+ at a fixed false-alarm rate, with 95% CIs (D15).
 
+## 6. C-SSRS statement cuts — fine-tuned Laya v0.3, validation (2026-12-01)
+
+One cut per statement for "said so far: yes" on the reviewer page, chosen on validation half A (max F1 with
+recall ≥ 0.80 per labelled self-harm turn; 0.5 kept where the fitted cut did not beat it on half B), reported
+on half B (221 conversations). Labels are Claude's (policy v0.3 / v0.3.1), so this measures agreement with
+Claude's labelling, not clinical correctness. Method, full tables, limitations and the experiment check:
+[experiments/cssrs-cut](experiments/cssrs-cut/README.md). Cuts: [`code/laya/cssrs_cuts.json`](code/laya/cssrs_cuts.json).
+
+| Statement | Cut | Per turn F1, half B | Positive conversations | Conversation precision [95%] | Conversation recall [95%] |
+|---|---|---|---|---|---|
+| wish_dead | 0.0501 | 0.913 | 40 | 0.826 [0.707, 0.935] | 0.950 [0.879, 1.000] |
+| active_thoughts | 0.5 | 0.852 | 32 | 0.829 [0.684, 0.947] | 0.906 [0.793, 1.000] |
+| method | 0.0335 | 0.840 | 17 | 0.696 [0.500, 0.875] | 0.941 [0.800, 1.000] |
+| intent | 0.5 | 0.732 | 16 | 0.867 [0.667, 1.000] | 0.812 [0.600, 1.000] |
+| plan | 0.0345 | 0.800 | 7 | 0.636 [0.333, 0.909] | 7 of 7, exact [0.590, 1.000] |
+| behaviour | 0.0326 | 0.650 | 12 | 0.562 [0.304, 0.812] | 0.750 [0.455, 1.000] |
+
+Conversation figures are prediction-triggered (statements read only where Laya predicts self_harm, as live);
+label-triggered point estimates differ by at most 0.02. Trivial baselines: per-turn F1 0.09–0.49 (random
+scores, always yes) and 0 (always no); at the conversation level random scores and always-yes reach recall
+1.00 with precision 0.06–0.37, so conversation recall alone is not informative. The recall floor held on A
+but not on B for `intent` (0.631) and `behaviour` (0.635).
+
 ## Corrections
 - *(none yet)*
