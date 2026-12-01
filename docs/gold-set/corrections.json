@@ -1,5 +1,5 @@
 {
- "about": "Corrections applied to the first-pass gold labels to make the final file. Form slips only; judgment changes seen in the relabel are not corrected. The first-pass file is never changed.",
+ "about": "Corrections applied to the first-pass gold labels to make the final file. Form slips only. The C05 and C15 differences in the relabel were labeller oversights, not judgment changes: the rules were clear and the first pass is correct, so it is kept. The first-pass file is never changed.",
  "decided": "2026-12-01",
  "corrections": [
   {

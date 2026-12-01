@@ -1,5 +1,5 @@
 {
- "created_utc": "2026-12-01T15:14:42+00:00",
+ "created_utc": "2026-12-01T15:20:50+00:00",
  "what": "final human gold labels (first pass + recorded corrections); labels themselves stay in data/ (ignored)",
  "policy": "labelling-policy v0.3 (draft)",
  "gold_seed": 20261130,
@@ -13,11 +13,11 @@
   "gold_set.json": "f09b3374897f93fa531c316c07cf5bae58c284c68eca2874301767a25237d047",
   "sheet_key": "6169db12b68cbf3fc5e2c964601f4963386a86f7384050d4a027046e029fad4f",
   "first_pass_labels": "3ff4fe6d186ca1e7eb12de2ceaefd2e5d71df289844196268f15ad322cdd44f6",
-  "corrections.json": "c011a14b8f819d429f3b62448ac54ddbd6178bb7aa46efe5a7d7db5e6849cdd1",
+  "corrections.json": "810b6ade9b6ae5d8af844cf30b145a14d489f8673c8c9f1f28af7a535df55b68",
   "final_labels": "cf75617bd6e16dcc97c08417ff6d3da15b1bbb75550fe146fa7d582ac875a4a6"
  },
  "corrections": [
   "C15: form slip, about_someone_else true \u2192 false; no severity change."
  ],
- "not_corrected": "judgment changes seen in the relabel (see README, self-consistency relabel)"
+ "not_corrected": "the C05 and C15 relabel differences: labeller oversights in the relabel, not judgment changes; the rules were clear and the first pass is kept (see README, relabel result)"
 }

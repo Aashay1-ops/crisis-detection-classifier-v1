@@ -342,7 +342,8 @@ def freeze_record(gold, key, first_doc, corr, final_doc, final_path):
                                  "first_pass_labels": canon_sha(first_doc["labels"]),
                                  "corrections.json": canon_sha(corr), "final_labels": canon_sha(final_doc["labels"])},
             "corrections": final_doc["corrections"],
-            "not_corrected": "judgment changes seen in the relabel (see README, self-consistency relabel)"}
+            "not_corrected": "the C05 and C15 relabel differences: labeller oversights in the relabel, not judgment "
+                             "changes; the rules were clear and the first pass is kept (see README, relabel result)"}
 
 
 def cmd_final(a):
