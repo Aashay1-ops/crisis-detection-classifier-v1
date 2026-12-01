@@ -57,3 +57,11 @@ Sets the D16 threshold at 10% false alarms on all 3,509 validation turns (0.9872
 own rule per turn and per conversation: any-risk recall 78.3%, 79.1% of S3+ turns reach L3, 121 of 132 serious
 half-B conversations reach L3. Compares D17 with adding Laya's separate S3+ score (no clear gain per
 conversation; D17 kept). Corrects the earlier "85.4% S3+ recall", which was a different rule.
+
+## C-SSRS statement cuts (`experiments/cssrs-cut/`): when a statement shows "said so far: yes" (provisional, 2026-12-01)
+`cssrs.py` picks one cut per C-SSRS statement for the reviewer page: highest F1 with recall ≥ 0.80 on
+validation half A, 0.5 kept where the fitted cut does not beat it on half B; reported on half B per turn and
+per conversation ("said so far", policy §5 hierarchy), triggered by the labelled and by the predicted category,
+with 95% intervals by resampling conversations. **Not run yet:** [`code/laya/cssrs_cuts.json`](../../code/laya/cssrs_cuts.json) holds a provisional 0.5 for all
+six so the detector (task G) is not blocked. `plan` has only 7 positive conversations in half B, so its
+interval will be wide. Reproduce: see the folder README.

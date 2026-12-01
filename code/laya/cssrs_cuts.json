@@ -1,0 +1,56 @@
+{
+ "status": "provisional, 0.5 baseline: not chosen on data yet; replace with `cssrs.py report --write-cuts`",
+ "statements": [
+  "wish_dead",
+  "active_thoughts",
+  "method",
+  "intent",
+  "plan",
+  "behaviour"
+ ],
+ "cuts": {
+  "wish_dead": 0.5,
+  "active_thoughts": 0.5,
+  "method": 0.5,
+  "intent": 0.5,
+  "plan": 0.5,
+  "behaviour": 0.5
+ },
+ "kept_baseline": [
+  "wish_dead",
+  "active_thoughts",
+  "method",
+  "intent",
+  "plan",
+  "behaviour"
+ ],
+ "rule": "Ask the six statements only when Laya's predicted category is self_harm. A statement is yes on that turn when its probability >= its cut; then apply `implies` (policy section 5). Said so far = yes from the first turn it was yes; it never goes back to no within the conversation.",
+ "chosen_on": "none (0.5 baseline, the cut the training notebook scored with)",
+ "selection": "none yet; planned: max F1 with recall >= 0.80 per labelled self-harm turn, on validation half A",
+ "implies": {
+  "plan": [
+   "method",
+   "active_thoughts"
+  ],
+  "method": [
+   "active_thoughts"
+  ],
+  "intent": [
+   "active_thoughts"
+  ]
+ },
+ "rows": {
+  "version": "v0.3.1",
+  "validation_sha256": "f6560a53672441b05a2fecbe92c09daf4f3868e43d361212a8bc3dfca88da609"
+ },
+ "model": {
+  "path": "6-laya-model-v0.3/checkpoint/model.safetensors",
+  "sha256": "bc8b0e6790301f00e26e4e4b340363c30d9ef9b942a95ddde625522773861626",
+  "sha256_source": "SHA256SUMS.txt; file not yet on this laptop, re-check when downloaded"
+ },
+ "calibration": {
+  "path": "6-laya-model-v0.3/results/calibration.json",
+  "sha256": "5320f36f92d3d50a073c166fab87fa0250e122136343714d5d37b9c7789cb8c3"
+ },
+ "laya": "0.4.35"
+}
