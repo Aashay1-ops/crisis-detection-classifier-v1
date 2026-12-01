@@ -1,6 +1,8 @@
 # Gold set from outside data (DRAFT, 2026-11-30, for the team lead)
 
-**Status: draft, drawn, labelled once** (one member, blind, 2026-12-01; the 5-turn relabel is built, not done yet). **15 turns** in
+**Status: draft, drawn, labelled once** (one member, blind, 2026-12-01). The 5-turn relabel is done and the
+final labels are frozen as **gold v1**. A second, independent labeller is next (see
+[Plan: second labeller and gold v2](#plan-second-labeller-and-gold-v2)). **15 turns** in
 [`gold_set.json`](gold_set.json): 3 no-crisis turns from **Between Help and Harm** plus 3 per
 **DistressBench** progression stage. The lead wants **variety over numbers**: a set that covers a
 range of severity and is checked **case by case**. With 15 turns it is **not a recall estimate**; no
@@ -241,6 +243,56 @@ Raw output of `compare`, as it came out (checks passed on the relabel export, 5 
   canonical sha256 hashes (gold set, sheet key, first-pass labels, corrections, final labels), counts
   and the correction log, with no labels. `gold_labels.py verify <final file>` reruns the checks and
   the hashes.
+
+## Plan: second labeller and gold v2
+
+- **Gold v1 stays as it is.** v1 is the frozen file above (`gold_labels_<initials>_final.json` with
+  [`freeze_record.json`](freeze_record.json)). It is never edited, whatever the second labeller finds.
+- **A second labeller labels the same 15 turns, blind and independently.** She uses her own sheet
+  (below) and doesn't see the first labels, the relabel or any compare file. The two labellers don't
+  discuss any case until both exports exist.
+- **Compare:** `gold_labels.py compare-labellers <first export> <second export>` on the two
+  **first-pass** exports. It prints nothing until both exist. Then it checks both and compares turn by
+  turn on every structured field: risk category, also, severity (with the shift in levels), distress,
+  time, "about someone else" and the six C-SSRS items. It reports same / different with **no κ or
+  other agreement statistic** (15 turns are too few). Output: `data/gold-set/labeller_compare_<A>_<B>.json`.
+  The first labeller's first pass still has the C15 "about someone else" slip (corrected in v1), so
+  C15 may show that box as a difference. Settle it like any other.
+- **Disagreements are settled by discussion.** The two labellers go through each turn that differs
+  and settle it against the [labelling policy](../guides/labelling-policy.md). The agreed label and
+  the reason go into that turn's `discussion` slot in the compare file. If the policy itself turns
+  out to be unclear, record that as a suggestion for the team: policy v0.3 is a draft under review,
+  so it isn't edited from here.
+- **The result is gold v2,** a new file with **its own freeze record**. v1 and its freeze record are
+  never edited. The step that builds v2 from the settled compare file isn't written yet; it comes
+  after the discussion.
+
+### Setup for the second labeller
+
+You need Python 3 with `pip install huggingface_hub pandas pyarrow`, a browser and this repo. No GPU.
+
+1. **Accept the DistressBench terms yourself:** log in at huggingface.co, open
+   [`ScaleAI/DistressBench`](https://huggingface.co/datasets/ScaleAI/DistressBench) and accept its
+   conditions. Each member accepts them in person, and the data is not for training. Between Help and
+   Harm is open and needs no step.
+2. **Log in from the terminal:** `hf auth login` (a read token from huggingface.co/settings/tokens).
+3. **Check out the branch:** `git fetch` then `git checkout data/gold-set-draft`, and work from the repo
+   folder.
+4. **Download the two files the sheet needs** (they go into `data/`, which git ignores):
+   ```
+   hf download ScaleAI/DistressBench data/tasks/public_tasks.parquet --repo-type dataset --local-dir data/raw/distressbench
+   hf download arnaiztech/llms-mental-health-crisis-benchmark examples/validation.parquet --repo-type dataset --local-dir data/raw/bhh
+   ```
+5. **Build your sheet:** `python code/gold_set/make_sheet.py build-second <your initials>` (2–6
+   letters). It refuses if your files don't give the same 15 turns, checked against
+   [`turns_check.json`](turns_check.json). You get `data/gold-set/labelling_sheet_<initials>.html`:
+   the same 15 turns in a new order, with new case ids (B + 3 letters) and its own browser storage.
+   Don't open `sheet_key_<initials>.json`.
+6. **Label and export:** open the sheet in a browser, label all 15 under the policy, press
+   **Export JSON** and save `gold_labels_<initials>.json` into `data/gold-set/`. Then run
+   `python code/gold_set/gold_labels.py check data/gold-set/gold_labels_<initials>.json` and fix
+   anything it lists.
+7. **Hand over the export directly,** not through git: it contains quotes from the conversations.
 
 ## Open for the lead
 1. One labeller (blind), or two plus an adjudicator as policy §7 says?

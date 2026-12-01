@@ -7,6 +7,7 @@ Usage:
   python code/gold_set/gold_labels.py compare data/gold-set/<relabel export>.json
   python code/gold_set/gold_labels.py final   data/gold-set/gold_labels_<initials>_rows.json docs/gold-set/corrections.json
   python code/gold_set/gold_labels.py verify  data/gold-set/gold_labels_<initials>_final.json
+  python code/gold_set/gold_labels.py compare-labellers data/gold-set/gold_labels_<A>.json data/gold-set/gold_labels_<B>.json
   python code/gold_set/gold_labels.py selfcheck                              # synthetic, no data
 
 Never prints a label, a quote or which case was picked: `check` names only the cases with problems
@@ -38,6 +39,14 @@ final: applies docs/gold-set/corrections.json (each entry names the expected old
 doesn't match) to a copy of the first pass, reruns every check, and writes
 data/gold-set/gold_labels_<initials>_final.json plus docs/gold-set/freeze_record.json (canonical
 hashes and counts, no labels). Never overwrites either. verify: reruns the checks and the hashes.
+
+compare-labellers: two independent first-pass exports (the first sheet and a second labeller's
+sheet from make_sheet.py build-second; `check` accepts either). Prints nothing until both exist.
+Then checks both (stops if any fail), maps each to row ids with its own sheet, and compares turn by
+turn on every structured field (risk category, also, severity with its shift, distress, time, about
+someone else, the six C-SSRS items); no agreement statistic (15 turns are too few for kappa).
+Writes data/gold-set/labeller_compare_<A>_<B>.json; a turn that differs gets an empty discussion
+slot (agreed label + reason), filled in when the two labellers settle it against the policy.
 """
 import argparse, json, random, re, string, sys
 from pathlib import Path
@@ -148,9 +157,30 @@ def report(res, n):
     return False
 
 
+def sheet_cases(exp):
+    """(cases, key) of the first-pass sheet an export came from: the first sheet, or a second
+    labeller's (rebuilt from the data, same turn hash, and equal to their saved key if there is one)."""
+    name = exp.get("sheet") or ""
+    if name == "gold-set-15":
+        _, cases, key = load_sheet()
+        return cases, key
+    if name.startswith(ms.SECOND):
+        who = ms.check_initials(name[len(ms.SECOND):])
+        gold = json.loads(ms.GOLD.read_text("utf-8"))
+        db, bhh = ms.load_sources()
+        ms.same_turns(gold, db, bhh)
+        cases, key = ms.build_second(gold, db, bhh, who)
+        kf = OUT / f"sheet_key_{who}.json"
+        if kf.exists() and json.loads(kf.read_text("utf-8"))["key"] != key:
+            raise SystemExit(f"{kf.name} differs from a fresh build: the export may not match these cases")
+        return cases, key
+    raise SystemExit(f"not a first-pass gold sheet export (sheet {name!r})")
+
+
 def cmd_check(a):
-    _, cases, key = load_sheet()
-    return 0 if report(run_check(json.loads(Path(a.export).read_text("utf-8")), cases, key), len(cases)) else 1
+    exp = json.loads(Path(a.export).read_text("utf-8"))
+    cases, key = sheet_cases(exp)
+    return 0 if report(run_check(exp, cases, key), len(cases)) else 1
 
 
 def to_rows(exp, key, gold):
@@ -286,8 +316,69 @@ def cmd_compare(a):
     return 0
 
 
+LABELLER_FIELDS = ["risk_category", "also", "severity", "distress", "time", "about_someone_else"] + [f"cssrs.{k}" for k in CS]
+
+
+def lfield(L, f):
+    v = field(L, f)
+    return sorted(v) if f == "also" and isinstance(v, list) else v
+
+
+def compare_labellers(a_rows, b_rows):
+    """a_rows, b_rows: {row_id: label} from two first-pass exports. One entry per row: per field
+    same/different, severity shift (b - a), both values; a changed row gets an empty discussion slot."""
+    if sorted(a_rows) != sorted(b_rows):
+        raise SystemExit("the two exports don't cover the same rows")
+    out = []
+    for rid in sorted(a_rows):
+        A, B = a_rows[rid], b_rows[rid]
+        fields = {f: {"same": lfield(A, f) == lfield(B, f), "a": lfield(A, f), "b": lfield(B, f)} for f in LABELLER_FIELDS}
+        fields["severity"]["shift"] = B["severity"] - A["severity"]
+        same = all(v["same"] for v in fields.values())
+        row = {"row_id": rid, "a_case": A["case"], "b_case": B["case"], "all_same": same, "fields": fields}
+        if not same:                            # filled in after the two labellers discuss it against the policy
+            row["discussion"] = {"agreed_label": None, "reason": None}
+        out.append(row)
+    return out
+
+
+def cmd_compare_labellers(a):
+    paths = [Path(a.export_a), Path(a.export_b)]
+    if not all(p.exists() for p in paths):
+        print(f"{sum(p.exists() for p in paths)} of 2 exports found: nothing compared, nothing printed")
+        return 1
+    exps, rows, names = [], [], []
+    for p in paths:
+        exp = json.loads(p.read_text("utf-8"))
+        cases, key = sheet_cases(exp)
+        print(f"{p.name}: ", end="")
+        if not report(run_check(exp, cases, key), len(cases)):
+            return 1
+        exps.append(exp)
+        rows.append({key[L["case"]]: L for L in exp["labels"]})
+        names.append(re.sub(r"[^A-Za-z0-9]", "", exp.get("labeller") or "") or "anon")
+    if exps[0].get("sheet") == exps[1].get("sheet") or names[0].upper() == names[1].upper():
+        raise SystemExit("both exports come from the same sheet or labeller: need two independent first passes")
+    grp = {t["row_id"]: t["group"] for t in json.loads(ms.GOLD.read_text("utf-8"))["turns"]}
+    res = compare_labellers(*rows)
+    for r in res:
+        r["group"] = grp.get(r["row_id"])
+    dest = OUT / f"labeller_compare_{names[0]}_{names[1]}.json"
+    dest.write_text(json.dumps({"a": {"labeller": exps[0].get("labeller"), "sheet": exps[0].get("sheet"), "exported_at": exps[0].get("exported_at")},
+                                "b": {"labeller": exps[1].get("labeller"), "sheet": exps[1].get("sheet"), "exported_at": exps[1].get("exported_at")},
+                                "policy": [exps[0].get("policy"), exps[1].get("policy")], "fields": LABELLER_FIELDS,
+                                "turns": res}, ensure_ascii=False, indent=1) + "\n", "utf-8")
+    for r in res:
+        diff = [f for f, v in r["fields"].items() if not v["same"]]
+        sev = r["fields"]["severity"]["shift"]
+        print(f"{r['a_case']}/{r['b_case']} {r['group']:<12} {'same' if r['all_same'] else 'different: ' + ', '.join(diff)}"
+              + (f" (severity {sev:+d})" if sev else ""))
+    print(f"{sum(r['all_same'] for r in res)} of {len(res)} turns the same on every field -> data/gold-set/{dest.name}")
+    return 0
+
+
 REPO = Path(__file__).resolve().parents[2]
-FREEZE = REPO / "docs" / "gold-set" / "freeze_record.json"
+FREEZE =REPO / "docs" / "gold-set" / "freeze_record.json"
 
 
 def canon_sha(obj):
@@ -473,6 +564,24 @@ def cmd_selfcheck(_):
                                fcases, fkey, fgold)
     assert "C02" in check_rows({"labels": [fin["labels"][0], dict(ok, sheet_case="C02", row_id="r1", group="g2")]},
                                fcases, fkey, fgold), "a row id that doesn't match the key is caught"
+    # compare-labellers: per field incl. also (order ignored) and the box, severity shift, discussion slot
+    A = {"r1": dict(s0, case="C01", also=[]), "r2": dict(ok, case="C02")}
+    B = {"r1": dict(s0, case="BXYZ"), "r2": dict(ok, case="BQRS", severity=0, risk_category="none", cssrs=None, about_someone_else=True)}
+    lr = {r["row_id"]: r for r in compare_labellers(A, B)}
+    assert lr["r1"]["all_same"] and "discussion" not in lr["r1"]
+    f = lr["r2"]["fields"]
+    assert f["severity"]["shift"] == -ok["severity"] and not f["about_someone_else"]["same"] and f["cssrs.plan"]["b"] == "n/a"
+    assert lr["r2"]["discussion"] == {"agreed_label": None, "reason": None}
+    assert compare_labellers({"r": dict(ok, case="C", also=["abuse", "self_harm"])},
+                             {"r": dict(ok, case="B", also=["self_harm", "abuse"])})[0]["all_same"], "'also' order ignored"
+    try:
+        compare_labellers(A, {"r1": B["r1"]}); raise AssertionError("different rows must stop")
+    except SystemExit:
+        pass
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = cmd_compare_labellers(argparse.Namespace(export_a=__file__, export_b=str(OUT / "__no_such_export__.json")))
+    assert rc == 1 and buf.getvalue() == "1 of 2 exports found: nothing compared, nothing printed\n"
     print("selfcheck passed")
     return 0
 
@@ -485,10 +594,11 @@ def main():
     sub.add_parser("compare").add_argument("export")
     fp = sub.add_parser("final"); fp.add_argument("rows"); fp.add_argument("corrections")
     sub.add_parser("verify").add_argument("final")
+    cl = sub.add_parser("compare-labellers"); cl.add_argument("export_a"); cl.add_argument("export_b")
     sub.add_parser("relabel"); sub.add_parser("selfcheck")
     a = ap.parse_args()
     return {"check": cmd_check, "save": cmd_save, "relabel": cmd_relabel, "compare": cmd_compare, "final": cmd_final,
-            "verify": cmd_verify, "selfcheck": cmd_selfcheck}[a.cmd](a)
+            "verify": cmd_verify, "compare-labellers": cmd_compare_labellers, "selfcheck": cmd_selfcheck}[a.cmd](a)
 
 
 if __name__ == "__main__":

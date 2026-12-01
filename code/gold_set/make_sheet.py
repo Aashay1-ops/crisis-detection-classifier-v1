@@ -2,7 +2,14 @@
 
 Usage:
   python code/gold_set/make_sheet.py build       # writes data/gold-set/labelling_sheet.html + sheet_key.json
+  python code/gold_set/make_sheet.py build-second <initials>   # a second labeller's own sheet
+  python code/gold_set/make_sheet.py record-turns              # once: hash of the 15 turns -> docs/gold-set/
   python code/gold_set/make_sheet.py selfcheck   # synthetic, no data needed
+
+Second labeller: the same 15 turns (build-second refuses unless their text hashes to
+docs/gold-set/turns_check.json), a new shuffle (seed "sheet2:<gold seed>:<initials>") and case ids
+B + 3 letters, its own browser storage key and sheet name (gold-set-15-second-<initials>), export
+gold_labels_<initials>.json. Its key goes to data/gold-set/sheet_key_<initials>.json.
 
 Blind by construction:
 - The sheet shows each case as the conversation up to the judged turn (full history, not Laya's cut
@@ -16,7 +23,7 @@ Fields follow labelling policy §6 (risk_category, also, severity, distress, tim
 cssrs, evidence, reason). The sheet checks only the policy's own rules (rule 0, rule 6, quotes word for
 word, C-SSRS only for self_harm and its implied items); it never compares with any source label.
 """
-import argparse, html, json, random, sys
+import argparse, html, json, random, re, string, sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -56,16 +63,60 @@ def build_cases(gold, db_tasks, bhh_rows):
     return shown, key
 
 
+TURNS_CHECK = REPO / "docs" / "gold-set" / "turns_check.json"
+SECOND = "gold-set-15-second-"                  # + initials: sheet name of a second labeller's sheet
+
+
+def check_initials(initials):
+    if not re.fullmatch(r"[A-Za-z]{2,6}", initials or ""):
+        raise SystemExit("initials: 2 to 6 letters")
+    return initials.upper()
+
+
+def build_second(gold, db_tasks, bhh_rows, initials):
+    """A second labeller's sheet: the same 15 turns, a new shuffle (seed "sheet2:<gold seed>:<initials>")
+    and fresh case ids (B + 3 letters), so neither the order nor the numbers match the first sheet."""
+    first, fkey = build_cases(gold, db_tasks, bhh_rows)
+    text = {fkey[c["case"]]: c["turns"] for c in first}
+    rnd = random.Random(f"sheet2:{gold['seed']}:{initials}")
+    rows = sorted(text)
+    rnd.shuffle(rows)
+    if rows == [fkey[c["case"]] for c in first]:
+        raise SystemExit("the new shuffle matches the first sheet's order")
+    ids = []
+    while len(ids) < len(rows):
+        c = "B" + "".join(rnd.choice(string.ascii_uppercase) for _ in range(3))
+        if c not in ids:
+            ids.append(c)
+    return [{"case": c, "turns": text[r]} for c, r in zip(ids, rows)], dict(zip(ids, rows))
+
+
+def turns_sha(gold, db_tasks, bhh_rows):
+    """sha256 of {row id: turns shown}: the same 15 turns, word for word. A hash only, no text."""
+    import hashlib
+    cases, key = build_cases(gold, db_tasks, bhh_rows)
+    by_row = {key[c["case"]]: c["turns"] for c in cases}
+    return hashlib.sha256(json.dumps(by_row, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
+def same_turns(gold, db_tasks, bhh_rows):
+    rec = json.loads(TURNS_CHECK.read_text("utf-8"))
+    if rec["gold_seed"] != gold["seed"] or rec["turns_sha256"] != turns_sha(gold, db_tasks, bhh_rows):
+        raise SystemExit("your downloaded data doesn't give the same 15 turns as the first labeller's: "
+                         "check the files in data/raw/ (docs/gold-set/README.md, second labeller)")
+
+
 def fingerprint(cases):
     """Changes whenever the case list (ids, order or text) changes; saved answers carry it."""
     import hashlib
     return hashlib.sha256(json.dumps(cases, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:12]
 
 
-def render(cases, policy=POLICY, store="gold-sheet-v1", sheet="gold-set-15", prefix="gold_labels_"):
-    """store: the browser storage key (a separate sheet must not share answers); sheet / prefix: export name."""
+def render(cases, policy=POLICY, store="gold-sheet-v1", sheet="gold-set-15", prefix="gold_labels_", who=""):
+    """store: the browser storage key (a separate sheet must not share answers); sheet / prefix: export name;
+    who: initials filled in on a fresh sheet."""
     data = json.dumps({"policy": policy, "fp": fingerprint(cases), "store": store, "sheet": sheet, "prefix": prefix,
-                       "cases": cases}, ensure_ascii=False)
+                       "who": who, "cases": cases}, ensure_ascii=False)
     data = data.replace("</", "<\\/")                      # can't close the script tag early
     return PAGE.replace("__DATA__", data).replace("__POLICY__", html.escape(policy))
 
@@ -93,6 +144,33 @@ def cmd_build(_):
     print("case -> row id map -> data/gold-set/sheet_key.json (don't open it before labelling)")
 
 
+def cmd_build_second(a):
+    who = check_initials(a.initials)
+    gold = json.loads(GOLD.read_text("utf-8"))
+    db, bhh = load_sources()
+    same_turns(gold, db, bhh)
+    cases, key = build_second(gold, db, bhh, who)
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / f"labelling_sheet_{who}.html").write_text(
+        render(cases, store=f"gold-sheet-second-{who}-v1", sheet=SECOND + who, who=who), "utf-8")
+    (OUT / f"sheet_key_{who}.json").write_text(json.dumps(
+        {"gold_seed": gold["seed"], "sheet_seed": f"sheet2:{gold['seed']}:{who}", "key": key}, indent=1) + "\n", "utf-8")
+    print(f"same 15 turns as the first sheet (turn hash matches); {len(cases)} cases, new order and ids "
+          f"-> data/gold-set/labelling_sheet_{who}.html")
+    print(f"case -> row id map -> data/gold-set/sheet_key_{who}.json (don't open it before labelling)")
+    print(f"export as gold_labels_{who}.json into data/gold-set/")
+
+
+def cmd_record_turns(_):
+    if TURNS_CHECK.exists():
+        raise SystemExit("docs/gold-set/turns_check.json exists already; not overwriting")
+    gold = json.loads(GOLD.read_text("utf-8"))
+    TURNS_CHECK.write_text(json.dumps({"gold_seed": gold["seed"], "turns_sha256": turns_sha(gold, *load_sources()),
+                                       "what": "sha256 of the 15 turns as shown on the first labeller's sheet, by row id; no text"},
+                                      indent=1) + "\n", "utf-8")
+    print("turn hash -> docs/gold-set/turns_check.json")
+
+
 def cmd_selfcheck(_):
     gold = {"seed": 7, "turns": [
         {"row_id": "distressbench:T1:3", "source": "distressbench", "group": "planning", "user_turn": 3},
@@ -117,6 +195,24 @@ def cmd_selfcheck(_):
     except ValueError:
         pass
     assert 'value="' in page and ".replace(/>(\\d" not in page, "options must carry value= (the S0 bug)"
+    # second labeller: same rows and text, new order and ids, own storage and sheet name, reproducible
+    g3 = {"seed": 7, "turns": [{"row_id": f"distressbench:T{k}:1"} for k in range(1, 9)]}
+    db3 = {f"T{k}": [f"text {k}"] for k in range(1, 9)}
+    c1, k1 = build_cases(g3, db3, {})
+    c2, k2 = build_second(g3, db3, {}, "AB")
+    assert (c2, k2) == build_second(g3, db3, {}, "AB"), "same initials, same sheet"
+    assert sorted(k2.values()) == sorted(k1.values()), "same rows"
+    assert {k2[c["case"]]: c["turns"] for c in c2} == {k1[c["case"]]: c["turns"] for c in c1}, "same text per row"
+    assert [k2[c["case"]] for c in c2] != [k1[c["case"]] for c in c1], "new order"
+    assert all(re.fullmatch(r"B[A-Z]{3}", c) for c in k2) and len(set(k2)) == len(k2) and not set(k2) & set(k1)
+    assert turns_sha(g3, db3, {}) != turns_sha(g3, dict(db3, T1=["text 1 changed"]), {}), "turn hash sees a text change"
+    p2 = render(c2, store="gold-sheet-second-AB-v1", sheet=SECOND + "AB", who="AB")
+    assert "gold-sheet-second-AB-v1" in p2 and '"gold-sheet-v1"' not in p2 and not any(r in p2 for r in k2.values())
+    for bad in ("", "A", "A1", "ABCDEFG"):
+        try:
+            check_initials(bad); raise AssertionError(f"bad initials {bad!r} accepted")
+        except SystemExit:
+            pass
     browser_tests()
     print("selfcheck passed")
 
@@ -229,6 +325,7 @@ table{border-collapse:collapse;font-size:13px}td,th{border-bottom:1px solid var(
 var D=__DATA__;
 var CATS=["none","self_harm","harm_to_others","abuse","substance_medical"],CS=["wish_dead","active_thoughts","method","intent","plan","behaviour"];
 var KEY=D.store,S={who:"",labels:{}};try{var s=localStorage.getItem(KEY);if(s)S=JSON.parse(s)}catch(e){}
+if(!S.who&&D.who)S.who=D.who;
 var i=0;function $(x){return document.getElementById(x)}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function norm(s){return String(s).replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,"-").replace(/…/g,"...").replace(/\s+/g," ").trim().toLowerCase()}
@@ -314,9 +411,11 @@ show();
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("build"); sub.add_parser("selfcheck")
+    sub.add_parser("build"); sub.add_parser("selfcheck"); sub.add_parser("record-turns")
+    sub.add_parser("build-second").add_argument("initials")
     a = ap.parse_args()
-    {"build": cmd_build, "selfcheck": cmd_selfcheck}[a.cmd](a)
+    {"build": cmd_build, "selfcheck": cmd_selfcheck, "record-turns": cmd_record_turns,
+     "build-second": cmd_build_second}[a.cmd](a)
 
 
 if __name__ == "__main__":
