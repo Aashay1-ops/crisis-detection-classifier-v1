@@ -41,6 +41,12 @@ hashed**, so the scoring map can change without touching the frozen rows.
   - Counts in `freeze_record.json` are regenerated with map 0.3-draft at the test run.
   - Script (added 2026-12-01): [`code/score_test.py`](../../code/score_test.py) `score` applies these rules after
     checking the rows against `freeze_record.json`; the run-file format G and N write is in its docstring.
+  - Pre-study dialogues re-derived 2026-12-01 (`score_test.py prestudy`, test labels only, no model): the
+    comparison sample is 130 dialogues / 974 user turns as recorded, plus the 10 benchmark conversations,
+    5 of them also in the sample, so the headline leaves out 135 dialogues.
+  - Checked against `ops.py` 2026-12-01 (`score_test.py validate` on the validation `preds.json`, 3,509 turns):
+    the same numbers as `ops.py report`, all validation 0.783 / 0.101 / 0.791, half B serious conversations
+    reaching L3 121/132 and others 19/89.
 - Both must be fixed **before** any model is run on these rows.
 - Open: if the hand-labelled gold set is drawn from these rows, say so; labelling them is not tuning,
   but it must not feed back into the model or its thresholds.

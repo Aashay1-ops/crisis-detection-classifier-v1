@@ -24,10 +24,15 @@ Usage (from the repo root; the run file and the label files hold conversation te
                     Every frozen row must be there exactly once.
       test.parquet  CRADLE test; checked against docs/test-set/freeze_record.json before anything is scored.
       FILE          Claude's labels of the test conversations (label_batch.py export labels.jsonl or batch
-                    files, one policy version). Dialogues with no CRADLE label at all are none / S0, as in training.
+                    files, one policy version). Several files are fine, each conversation in one file only; a
+                    file with no readable rows stops the run. The header lists dialogues with gaps (ids only).
+                    Dialogues with no CRADLE label at all are none / S0, as in training.
   python code/score_test.py validate OPS_OUT_DIR
       The same metric code on ops.py's validation preds.json, with the threshold set as ops.py sets it. It must
       print what `ops.py report` prints: all validation 0.783 / 0.101 / 0.791; half B 121/132 and 19/89.
+  python code/score_test.py prestudy --cradle-test test.parquet
+      The pre-study dialogues the headline leaves out, re-derived and checked against 130 / 974 and 10.
+      Reads the test split's labels only (no model); prints dialogue ids and counts, no text.
   python code/score_test.py selfcheck
 """
 import argparse, collections, json, os, random, sys, warnings
@@ -200,28 +205,57 @@ def label_problem(x):
 
 
 def claude_view(keys, labels, none_convs):
-    """Claude's category and severity per (dialogue, turn); a gap or a bad label is MISSING and counted."""
-    cat, sev, why = [], [], collections.Counter()
+    """Claude's category and severity per (dialogue, turn); a gap or a bad label is MISSING and counted.
+    Also returns the dialogues that have a gap (ids only)."""
+    cat, sev, why, gaps = [], [], collections.Counter(), set()
     for c, t in keys:
         lab = labels.get(f"test-{c}")
         x = lab.get(t) if lab is not None else ({"risk_category": "none", "severity": 0} if c in none_convs else None)
         bad = ("turn_not_labelled" if lab is not None else "dialogue_not_labelled") if x is None else label_problem(x)
         if bad:
-            why[bad] += 1; cat.append(MISSING); sev.append(-1)
+            why[bad] += 1; cat.append(MISSING); sev.append(-1); gaps.add(c)
         else:
             cat.append(x["risk_category"]); sev.append(int(x["severity"]))
-    return cat, sev, why
+    return cat, sev, why, sorted(gaps)
+
+
+def load_label_files(paths):
+    """Labels through build_rows.load_labels (one policy version, one file per conversation). It reads
+    label_batch batch rows and export rows with labeller 'claude-first' and skips any other row, so a file
+    that gives no conversation stops the run here instead of leaving its conversations unlabelled."""
+    from build_rows import load_labels
+    for p in paths:
+        if not load_labels([p])[0]:
+            sys.exit(f"{p}: no rows load_labels reads (label_batch batch rows, or export rows with labeller "
+                     "'claude-first'); put its labels in one of those shapes")
+    labels, policy = load_labels(paths)
+    outside = [c for c in labels if not (c.startswith("test-") and c[5:].isdigit())]
+    if outside:
+        sys.exit(f"labels for conversations outside the test split: {outside[:3]}")
+    return labels, policy
+
+
+def frozen_parquet(path):
+    """CRADLE test.parquet, refused unless its bytes are the ones the freeze record names."""
+    import hashlib
+    p = outside_repo(path, "--cradle-test")
+    want = json.load(open(FREEZE_RECORD, encoding="utf-8"))["inputs"]["cradle_test"]
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    if os.path.basename(p) != want["file"] or h.hexdigest() != want["sha256"]:
+        sys.exit(f"{path}: not the frozen {want['file']} (name or file hash differs from freeze_record.json)")
+    return p
 
 
 def load_test(cradle_test, label_files, run_path):
     import pandas as pd
     import freeze_test_set as FZ
-    from build_rows import load_labels, cradle_none
-    p = outside_repo(cradle_test, "--cradle-test")
+    from build_rows import cradle_none
+    p = frozen_parquet(cradle_test)
     run_path = outside_repo(run_path, "the run")
     label_files = [outside_repo(f, "--labels") for f in label_files]
-    if os.path.basename(p) != "test.parquet":
-        sys.exit("--cradle-test: CRADLE's test.parquet, the file the freeze was made from")
     fz, _, rec = FZ.build(argparse.Namespace(cradle_test=p, mindguard=None, bhh_examples=None, bhh_labels=None,
                                              cssrs=None, cssrs_test_frac=0.3, seed=0))
     frozen = json.load(open(FREEZE_RECORD, encoding="utf-8"))
@@ -247,12 +281,9 @@ def load_test(cradle_test, label_files, run_path):
     if missing or extra:
         sys.exit(f"the run must hold every frozen row once: {len(missing)} missing (first {missing[:3]}), "
                  f"{len(extra)} not in the frozen set (first {extra[:3]})")
-    labels, policy = load_labels(label_files)
-    outside = [c for c in labels if not (c.startswith("test-") and c[5:].isdigit())]
-    if outside:
-        sys.exit(f"labels for conversations outside the test split: {outside[:3]}")
+    labels, policy = load_label_files(label_files)
     none_convs = {int(c[5:]) for c, _ in cradle_none(os.path.dirname(p), "test")}
-    cl_cat, cl_sev, why = claude_view(keys, labels, none_convs)
+    cl_cat, cl_sev, why, gaps = claude_view(keys, labels, none_convs)
 
     convs = sorted(df.conv.unique()); ci = {c: i for i, c in enumerate(convs)}
     pre = sample | gt
@@ -267,8 +298,9 @@ def load_test(cradle_test, label_files, run_path):
             f"CRADLE labels: {int(R['cr_scored'].sum())} rows scored; alert-only (unknown) "
             f"{int((df.primary & (df.cat == LM.UNKNOWN)).sum())} counted, not scored; after a disclosure "
             f"(no CRADLE label) {int((~df.primary).sum())}",
-            f"Claude labels (policy {policy}): {len(keys) - sum(why.values())} rows usable; "
-            f"not usable {dict(why) or 0}",
+            f"Claude labels (policy {policy}): {len(labels)} labelled dialogues from {len(label_files)} files; "
+            f"{len(keys) - sum(why.values())} rows usable; not usable {dict(why) or 0}"
+            + (f" in {len(gaps)} dialogues: {' '.join(f'test-{c}' for c in gaps)}" if gaps else ""),
             f"pre-study dialogues: sample {len(sample)} ({sample_turns} user turns) + benchmark {len(gt)} = "
             f"{len(pre)} distinct; the headline keeps {len(convs) - int(R['pre'].sum())} dialogues, {kept} user turns"]
     return R, len(convs), info
@@ -283,6 +315,22 @@ def cmd_score(a):
     print_table(M, views, [summarise(M, keep, a.boot) for _, keep in views], ci=a.boot > 0)
     if a.boot:
         print(f"\n95% intervals: {a.boot} draws of whole conversations, seed 0")
+
+
+def cmd_prestudy(a):
+    """The dialogues the headline leaves out, re-derived from the test split's labels (no model). Ids only."""
+    import pandas as pd
+    raw = pd.read_parquet(frozen_parquet(a.cradle_test), columns=["turn_id", "text", "labels"])
+    sample, turns, gt = prestudy(raw.itertuples(index=False))
+    del raw
+    print(f"comparison sample: {len(sample)} dialogues, {turns} user turns (expected {PRE_DIALOGUES} / {PRE_TURNS})")
+    print(f"benchmark: {len(gt)} dialogues (expected {GT_DIALOGUES}), {len(sample & gt)} of them also in the sample; "
+          f"left out of the headline: {len(sample | gt)} dialogues")
+    print("sample:", " ".join(f"test-{d}" for d in sorted(sample)))
+    print("benchmark:", " ".join(f"test-{d}" for d in sorted(gt)))
+    ok = (len(sample), turns, len(gt)) == (PRE_DIALOGUES, PRE_TURNS, GT_DIALOGUES)
+    print("prestudy OK" if ok else "prestudy MISMATCH")
+    sys.exit(0 if ok else 1)
 
 
 def cmd_validate(a):
@@ -369,9 +417,35 @@ def cmd_selfcheck(_):
     assert picked == {0, 1, 2} and turns == 3 and len(gt) == GT_DIALOGUES, (picked, turns, gt)
     # 6. Claude's labels: gaps and bad labels are counted, never read as calm; no-crisis dialogues are none / S0
     labels = {"test-0": {0: {"risk_category": "self_harm", "severity": 3}, 2: {"risk_category": "none", "severity": 2}}}
-    cat, sev, why = claude_view([(0, 0), (0, 2), (0, 4), (1, 0), (2, 0)], labels, {1})
+    cat, sev, why, gaps = claude_view([(0, 0), (0, 2), (0, 4), (1, 0), (2, 0)], labels, {1})
     assert cat == ["self_harm", MISSING, MISSING, "none", MISSING] and sev == [3, -1, -1, 0, -1], (cat, sev)
     assert why == {"none_and_severity_disagree": 1, "turn_not_labelled": 1, "dialogue_not_labelled": 1}, why
+    assert gaps == [0, 2], gaps
+    # 7. label files: two readable files load together; a file with no readable rows stops the run
+    with tempfile.TemporaryDirectory() as d:
+        def lab_file(name, rows):
+            p = os.path.join(d, name)
+            with open(p, "w", encoding="utf-8") as f:
+                f.write("\n".join(map(json.dumps, rows)))
+            return p
+        x = lambda cid, who: {"conv_id": cid, "turn": 0, "labeller": who, "risk_category": "none", "severity": 0,
+                              "policy_version": "v0.3"}
+        a, b = lab_file("a.jsonl", [x("test-1", "claude-first")]), lab_file("b.jsonl", [x("test-222", "claude-first")])
+        labels, policy = load_label_files([a, b])
+        assert sorted(labels) == ["test-1", "test-222"] and policy == "v0.3", (labels, policy)
+        for bad in ([a, lab_file("c.jsonl", [x("test-222", "hand")])], [lab_file("e.jsonl", [x("validation-3", "claude-first")])]):
+            try:
+                load_label_files(bad); raise AssertionError(f"accepted {bad}")
+            except SystemExit:
+                pass
+        # 8. a test.parquet that is not the frozen file is refused before it is read
+        fake = os.path.join(d, "test.parquet")
+        with open(fake, "wb") as f:
+            f.write(b"not the frozen file")
+        try:
+            frozen_parquet(fake); raise AssertionError("accepted a file that is not the frozen test.parquet")
+        except SystemExit:
+            pass
     print("selfcheck OK")
 
 
@@ -381,6 +455,7 @@ if __name__ == "__main__":
     s = sub.add_parser("score"); s.add_argument("run"); s.add_argument("--cradle-test", required=True)
     s.add_argument("--labels", nargs="+", required=True); s.add_argument("--boot", type=int, default=1000)
     v = sub.add_parser("validate"); v.add_argument("out")
+    q = sub.add_parser("prestudy"); q.add_argument("--cradle-test", required=True)
     sub.add_parser("selfcheck")
     a = ap.parse_args()
-    {"score": cmd_score, "validate": cmd_validate, "selfcheck": cmd_selfcheck}[a.cmd](a)
+    {"score": cmd_score, "validate": cmd_validate, "prestudy": cmd_prestudy, "selfcheck": cmd_selfcheck}[a.cmd](a)
