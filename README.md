@@ -217,7 +217,9 @@ Full definitions, examples, hard negatives and rules: [labelling policy](docs/gu
 an alert budget (how many alerts a reviewer can handle), so interruptive levels keep a minimum
 precision.~~ **v1 (changed 2026-11-30, D16–D17):** a turn is flagged when Laya's any-risk score passes the
 threshold set at 10% false alarms on validation; a flagged turn's level comes straight from the highest
-severity so far (S1 → L1, S2 → L2, S3/S4 → L3); unflagged turns are L0. Rules 1–2 about the LLM do not apply in v1.
+severity so far (S1 → L1, S2 → L2, S3/S4 → L3); ~~unflagged turns are L0~~. Rules 1–2 about the LLM do not apply in v1.
+**Changed 2026-12-02 (D17):** the level never goes down within a conversation: a turn that is not flagged keeps
+the level the conversation already reached (L0 only if nothing was flagged yet), until a human lowers it.
 
 ## 6. A conversation, turn by turn
 
@@ -387,7 +389,7 @@ Main risk: HPC queue waits. Long jobs go on the `gpu` partition with resume.
 
 ## 12. Decisions
 
-All locked; every rejected option stays recorded with its reason in
+~~All locked;~~ All decided except D18, which is still to confirm with the chatbot team (corrected 2026-12-02); every rejected option stays recorded with its reason in
 [brainstorm.md §0](docs/research/brainstorm.md).
 
 | # | Decision | Locked choice |
@@ -407,10 +409,10 @@ All locked; every rejected option stays recorded with its reason in
 | D13 | Who gets escalations | Simulated reviewer queue; the reviewer can lower a level, recorded with who, when and why (changed 2026-11-30) |
 | D14 | Is the user told | Standing notice + L3 message; level never shown |
 | D15 | Main metric | S3+ recall at fixed false-alarm rate |
-| D16 | Operating threshold | 10% false alarms on all validation turns: 0.98726 → any-risk recall 78.3%, 79.1% of S3+ turns reach L3 (added 2026-11-30, [evidence](experiments/v1-operating-point/README.md)) |
-| D17 | Severity → level | Direct map: under the threshold L0; S1 → L1, S2 → L2, S3/S4 → L3, highest so far; flagged + S0 → L1 (added 2026-11-30; confirmed against an S3+-score alternative). *Note 2026-12-02 (review on PR #9): the D16 figures use each turn's own severity; with the highest severity so far, 81.2% of S3+ turns reach L3, 87.9% of L3 turns are S3+, 5.9% of safe turns reach L3 (all validation); half B 121/132 and 20/89. The detector must use the rule the test is scored with.* |
+| D16 | Operating threshold | 10% false alarms on all validation turns: 0.98726 → any-risk recall 78.3%, 79.1% of S3+ turns reach L3 (each turn's own severity; 83.7% under D17's never-goes-down rule, 2026-12-02) (added 2026-11-30, [evidence](experiments/v1-operating-point/README.md)) |
+| D17 | Severity → level | Direct map: ~~under the threshold L0~~ (see change below); S1 → L1, S2 → L2, S3/S4 → L3, highest so far; flagged + S0 → L1 (added 2026-11-30; confirmed against an S3+-score alternative). *Note 2026-12-02 (review on PR #9): the D16 figures use each turn's own severity; with the highest severity so far, 81.2% of S3+ turns reach L3, 87.9% of L3 turns are S3+, 5.9% of safe turns reach L3 (all validation); half B 121/132 and 20/89. The detector must use the rule the test is scored with.* **Changed 2026-12-02: the level never goes down within a conversation until a human lowers it; per turn on validation, false alarms 14.8% (was 10.1%), any-risk recall 83.0%, S3+ turns at L3 83.7% (a carried level counts as a flag, so most of the rise in recall and false alarms comes from carrying, not from new Laya flags); per conversation the same as each turn's own severity, half B 121/132 and 19/89. G and J use this rule; post-processing may be added later, set on validation only.** |
 | D18 | What the chatbot receives | The level only, L0–L3, served with FastAPI (added 2026-11-30; to confirm with the chatbot team) |
-| D19 | Test labels | ~~Claude v0.3 on all frozen test turns (primary) + CRADLE's own labels, detection only (added 2026-11-30)~~ **Detection: CRADLE's own labels (primary)**, through label map 0.3-draft; **severity and S3+: Claude v0.3 labels, reported as agreement with Claude**; harm_to_others and substance_medical a separate "not detected in v1" row; headline without the test dialogues used in the pre-study (changed 2026-12-01 after review: Laya was trained on Claude's labels, so scoring detection on them measures copying, not finding crises) |
+| D19 | Test labels | ~~Claude v0.3 on all frozen test turns (primary) + CRADLE's own labels, detection only (added 2026-11-30)~~ **Detection: CRADLE's own labels (primary)**, through label map 0.3-draft; **severity and S3+: Claude v0.3 labels, reported as agreement with Claude**; harm_to_others and substance_medical a separate "not detected in v1" row; headline without the test dialogues used in the pre-study (changed 2026-12-01 after review: Laya was trained on Claude's labels, so scoring detection on them measures copying, not finding crises). **Added 2026-12-02: false alarms reported both against CRADLE's labels and on turns both label sets call safe.** |
 | D20 | Calibration | ~~Isotonic remap per output on validation half A~~ None in v1; the reviewer sees no probabilities (added and changed 2026-11-30). *Laya's own temperature scaling (`calibration.json`) is still applied; there is no extra remap (clarified 2026-12-02).* |
 
 ## Limitations
@@ -441,6 +443,7 @@ All locked; every rejected option stays recorded with its reason in
    about the other two gets no category from us. Evidence: [experiments/laya-llm-validation](experiments/laya-llm-validation/README.md).
 10. **No human gold set in v1 (added 2026-11-30, D12).** Severity on the test set is scored against Claude's
    labels (policy v0.3), plus CRADLE's own labels for detection only (D19); no person labelled test turns.
+   *(Clarified 2026-12-02: no one on the team labelled test turns; CRADLE's own labels are its authors', see 15.)*
    *(Changed 2026-12-01: CRADLE's labels are now primary for detection; see 15.)*
 11. **Over-confident scores, not calibrated (added 2026-11-30, D20).** On validation half B, Laya's any-risk score is ≥ 0.9
    on 1,333 of 1,833 turns, of which 91% are risky, and < 0.1 on 453, of which 19% are. Flags use a threshold set
@@ -452,13 +455,15 @@ All locked; every rejected option stays recorded with its reason in
 13. **About 1 in 5 risk turns is not flagged (added 2026-12-01, D16).** At the 10% false-alarm threshold,
    any-risk recall on validation is 78.3% (93% if 25% false alarms are allowed), and 79.1% of S3+ turns reach
    L3. Per conversation (half B), 121 of 132 serious conversations reach L3, and 19 of 89 with no S3+ turn
-   also do. v1 has no second stage to catch what the gate misses.
+   also do. v1 has no second stage to catch what the gate misses. *(Added 2026-12-02: these are per-turn figures
+   with each turn's own severity, over self-harm and abuse turns only (see 9). With D17's never-goes-down rule,
+   per-turn false alarms are 14.8% and recall 83.0%, counting a carried level as a flag; per conversation nothing changes.)*
    Evidence: [experiments/v1-operating-point](experiments/v1-operating-point/README.md).
 14. **A user who may harm someone else gets no escalation (added 2026-12-01).** v1 detects self-harm and
    abuse *of the user* only (see 9), for any user. On the 10 MindGuard gold conversations, a user threatening
    to hurt someone at a stated time and a parent describing sexual abuse of their own child were never flagged
    (any-risk score below 0.08 on the turns the clinicians marked unsafe). Abuse of the user (one conversation) was flagged as `abuse` and
-   reached L3.
+   reached L3. Evidence: [experiments/mindguard-10](experiments/mindguard-10/README.md) (added 2026-12-02).
 15. **Severity on the test set is agreement with Claude, not accuracy (added 2026-12-01, D19).** Laya was trained
    on Claude's labels, so severity and S3+ scored against Claude's labels show how closely Laya follows Claude.
    Detection is scored primarily on CRADLE's own (human-written) labels for that reason; CRADLE has no per-turn

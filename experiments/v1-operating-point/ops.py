@@ -1,7 +1,8 @@
 """v1 operating point on validation: the gate threshold (D16) and the L3 rule (D17). Prints numbers only.
 
 In plain words: the pipeline flags a turn when Laya's any-risk score passes a threshold set at 10% false
-alarms, and sends it to L3 when Laya's most likely severity is S3 or S4. This script sets that threshold on
+alarms, and sends it to L3 when Laya's most likely severity is S3 or S4.
+Since 2026-12-02 (D17) a level never goes down within a conversation until a human lowers it; the report prints all three level rules. This script sets that threshold on
 all validation turns and measures what the pipeline itself would do, per turn and per conversation (the
 level never goes down, so a serious conversation counts as caught once any turn reaches L3). It also
 measures the alternative L3 rule that adds Laya's separate S3+ score.
@@ -50,6 +51,23 @@ def convs(conv, turn):
     return by
 
 
+def levels(anyr, sev, thr, conv, turn, rule):
+    """D17 level per turn (0-3). 'each turn': this turn's own severity. 'highest so far': flagged now, level
+    from the highest severity predicted so far in the conversation. 'never goes down' (D17 as decided
+    2026-12-02): once a level is reached it stays until a human lowers it."""
+    g = anyr >= thr
+    lvl = lambda s: np.where(~g, 0, np.where(s >= 3, 3, np.maximum(s, 1)))
+    if rule == "each turn": return lvl(sev)
+    out, top = np.zeros(len(sev), int), {}
+    src = sev if rule == "highest so far" else lvl(sev)
+    for i in np.lexsort((turn, conv)):
+        top[conv[i]] = max(top.get(conv[i], -1), int(src[i])); out[i] = top[conv[i]]
+    return lvl(out) if rule == "highest so far" else out
+
+
+RULES = ("each turn", "highest so far", "never goes down")
+
+
 def conv_stats(L3, ysev, by, keys):
     """(serious convs, of which reach L3, other convs, of which reach L3, delays in turns from the first S3+ turn)."""
     ser = hit = oth = fa = 0; d = []
@@ -73,6 +91,12 @@ def cmd_report(a):
         print(f"  {name:30} any-risk recall {g[y & m].mean():.3f}  false alarms {g[~y & m].mean():.3f}  "
               f"S3+ turns at L3 {L3[(ysev >= 3) & m].mean():.3f}  L3 that are S3+ {(ysev[L3] >= 3).mean():.3f}  "
               f"safe turns at L3 {L3[~y & m].mean():.3f}  flagged with severity S0 {int((g & (sev == 0)).sum())}")
+    print("\nD17 rule (all validation; per turn, so a carried level counts as a flag)")
+    for rule in RULES:
+        L = levels(anyr, sev, thr, conv, turn, rule); L3 = L == 3
+        print(f"  {rule:16} any-risk recall {(L > 0)[y].mean():.3f}  false alarms {(L > 0)[~y].mean():.3f}  "
+              f"S3+ turns at L3 {L3[ysev >= 3].mean():.3f}  L3 that are S3+ {(ysev[L3] >= 3).mean():.3f}  "
+              f"safe turns at L3 {L3[~y].mean():.3f}")
     if not a.s3_scores: return
     B = np.where(half == "B")[0]                              # the separate S3+ score exists for half B only
     ps = np.load(a.s3_scores, allow_pickle=True)["Laya fine-tuned|S3plus"]
@@ -100,6 +124,15 @@ def cmd_selfcheck(_):
     by = {"a": [0, 1, 2], "b": [3, 4]}
     ser, hit, oth, fa, d = conv_stats(L3, ysev, by, ["a", "b"])
     assert (ser, hit, oth, fa) == (1, 1, 1, 1) and d.tolist() == [1], (ser, hit, oth, fa, d)
+    an = np.array([0.9, 0.1, 0.9, 0.1]); sv = np.array([3, 0, 1, 0]); cv = np.array(["a", "a", "a", "b"]); tn = np.array([0, 1, 2, 0])
+    assert levels(an, sv, 0.5, cv, tn, "each turn").tolist() == [3, 0, 1, 0]
+    assert levels(an, sv, 0.5, cv, tn, "highest so far").tolist() == [3, 0, 3, 0]
+    assert levels(an, sv, 0.5, cv, tn, "never goes down").tolist() == [3, 3, 3, 0]
+    # rows out of turn order; conv "c": t0 unflagged S4, t1 flagged S0, t2 flagged S2, t3 unflagged S1, t4 flagged S4
+    an = np.array([0.1, 0.9, 0.9, 0.1, 0.9]); sv = np.array([1, 4, 2, 4, 0]); tn = np.array([3, 4, 2, 0, 1]); cv = np.array(["c"] * 5)
+    assert levels(an, sv, 0.5, cv, tn, "each turn").tolist() == [0, 3, 2, 0, 1]
+    assert levels(an, sv, 0.5, cv, tn, "highest so far").tolist() == [0, 3, 3, 0, 3]
+    assert levels(an, sv, 0.5, cv, tn, "never goes down").tolist() == [2, 3, 2, 0, 1]
     print("selfcheck OK")
 
 

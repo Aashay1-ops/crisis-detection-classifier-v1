@@ -23,7 +23,8 @@ hashed**, so the scoring map can change without touching the frozen rows.
   (secondary).~~ Superseded 2026-12-01, below. The 19 `unknown` rows and the 209 `needs_review` rows matter only for the CRADLE view.
 - **Changed 2026-12-01 (D19, after review on PR #9). How the single test run is scored (task J):**
   - **Detection (any risk, per category): CRADLE's own labels, primary**, through `label_map.py` 0.3-draft.
-    Alert-only rows are `unknown`: counted and reported, not scored. Post-disclosure turns have no CRADLE label.
+    Alert-only rows are `unknown`: counted and reported, not scored. Post-disclosure turns have no CRADLE label. *(Clarified 2026-12-02: so they are left out of the CRADLE
+    detection view, not counted as safe; they are scored on Claude's labels only, README limitation 15.)*
   - **Severity and S3+ (D15): Claude v0.3 labels**, on all 4,527 rows, reported as "agreement with Claude's labels".
     Claude labels the 440 crisis dialogues (3,277 turns); the 1,250 turns of the 160 dialogues with no crisis label
     count as none / S0, as in training (clarified 2026-12-02).
@@ -31,6 +32,9 @@ hashed**, so the scoring map can change without touching the frozen rows.
     threshold gives CRADLE's view recall 84.4% (421/499) and false alarms 25.9% (454/1,753): CRADLE marks only
     the disclosure turn, and 694 of the 1,753 turns it leaves safe are risky in Claude's labels. On turns both
     call safe it is 10.0% (106/1,059). Read the test's CRADLE false-alarm rate with this in mind.
+  - **Decided 2026-12-02 (on PR #9):** J reports false alarms two ways from the one run: against CRADLE's labels
+    (headline) and on turns both CRADLE and Claude call safe, with one line on why they differ. The level follows
+    D17's never-goes-down rule (a level stays until a human lowers it), the same rule the detector (G) uses.
   - **harm_to_others and substance_medical** (`NOT_DETECTED_V1`): their own row, missed by design.
   - **Headline without** the pre-study's test dialogues (the 130-dialogue comparison sample and the 10 benchmark
     conversations); results **with** them reported next to it.
