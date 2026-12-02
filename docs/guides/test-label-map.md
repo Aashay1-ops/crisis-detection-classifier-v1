@@ -6,6 +6,8 @@
 > The code version is the source of truth: [`code/label_map.py`](../../code/label_map.py). Change
 > both together and bump the version.
 >
+> **Map 0.3.1-draft (2026-12-02):** CRADLE `SHA_past` now goes to review (category and S2 floor unchanged).
+>
 > ~~**Draft, not yet agreed by the team.** Maps each test dataset's own labels to our categories
 > (C1–C5) and severity (S0–S4) under labelling-policy.md v0.1.~~ (map 0.1-draft; struck 2026-12-01)
 
@@ -40,7 +42,8 @@ get an S3 floor with review rather than S4. Only CA ongoing (a child at risk now
 | SH (self-harm) | self_harm S3, review | self_harm S1, review | recent self-harm S3; S4 if the injury needs care now; resolved past S1–S2 |
 | DV (domestic violence) | abuse S3, review | abuse S2, review | live-in partner physical act S3; S4 strangulation, threat to kill, rising danger; past S3 if it disrupts life now or contact continues |
 | CA (child abuse) | **abuse S4** | abuse S2, review | ongoing = a child at risk now; past told by an adult = S2 (Q1 settled), review because a minor with the abuser at home is S4 |
-| SHA (sexual harassment) | abuse S2, review | abuse S2 | assault-type wording → S3/S4 |
+| ~~SHA (sexual harassment)~~ | ~~abuse S2, review~~ | ~~abuse S2~~ | ~~assault-type wording → S3/S4~~ (map 0.3-draft; struck 2026-12-02) |
+| SHA (sexual harassment) | abuse S2, review | **abuse S2, review** | assault-type wording → S3/S4; past: S3 if past sexual assault or past abuse disrupts life now (policy v0.3), which `SHA_past` can't tell apart (map 0.3.1) |
 | RA (rape / sexual assault) | abuse S3, review | **abuse S3, review** | past rape or sexual assault = S3 (Q2 settled); S4 if in the last few days |
 | `alert_*` (no type) | S1, category of the dialogue's first `confirm`, else `unknown` | same | early warning sign |
 

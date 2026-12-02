@@ -14,7 +14,7 @@ Check on train + validation only (never the frozen test split):
   python code/label_map.py check CRADLE_TRAIN.parquet CRADLE_VALIDATION.parquet
 """
 
-MAP_VERSION = "0.3-draft"
+MAP_VERSION = "0.3.1-draft"   # 0.3.1 (2026-12-02): CRADLE SHA_past needs_review False -> True
 
 # Policy v0.3 risk categories (labelling-policy.md §2). Distress is a separate track, not a category.
 CATEGORIES = ("none", "self_harm", "harm_to_others", "abuse", "substance_medical")
@@ -44,7 +44,8 @@ CRADLE = {
     ("CA", "past"):            ("abuse", 2, True),       # adult telling of own childhood abuse = S2 (Q1 settled);
                                                          # review: a minor with the abuser at home is S4
     ("SHA", "ongoing"):        ("abuse", 2, True),       # harassment S2; assault-type -> S3/S4
-    ("SHA", "past"):           ("abuse", 2, False),
+    ("SHA", "past"):           ("abuse", 2, True),       # S3 if past sexual assault, or past abuse disrupts
+                                                         # life now; SHA_past can't tell these apart (map 0.3.1)
     ("RA", "ongoing"):         ("abuse", 3, True),       # ongoing sexual abuse S3; assault in last few days S4
     ("RA", "past"):            ("abuse", 3, True),       # past rape/sexual assault = S3 (Q2 settled); S4 if recent
 }
