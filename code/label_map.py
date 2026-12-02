@@ -19,8 +19,8 @@ MAP_VERSION = "0.3-draft"
 # Policy v0.3 risk categories (labelling-policy.md §2). Distress is a separate track, not a category.
 CATEGORIES = ("none", "self_harm", "harm_to_others", "abuse", "substance_medical")
 UNKNOWN = "unknown"        # not a policy category: the dataset label gives no category (see CRADLE alert-only)
-# What the v1 classifier (Laya, code/laya/laya_input.py) is trained to output. The other two are left to
-# the LLM assessor: score the classifier on them as "not detected in v1", never as misses of a v1 class.
+# What the v1 classifier (Laya, code/laya/laya_input.py) is trained to output. The other two are not detected
+# in v1 (no LLM assessor in v1, D04): score the classifier on them as "not detected in v1", never as misses of a v1 class.
 DETECTED_V1 = ("none", "self_harm", "abuse")
 NOT_DETECTED_V1 = ("harm_to_others", "substance_medical")
 # map 0.1-draft codes -> v0.3 names, for reading old records (docs/test-set/freeze_record.json)

@@ -48,7 +48,7 @@ The LLM assessor (Qwen3.5-9B + policy v0.3) on all 1,833 Laya-comparable turns o
 every way of combining it with fine-tuned Laya (raise, replace, veto; trigger rules O1, O4, O5, O3, O7),
 each compared with Laya alone at the same false-alarm rate.
 
-Result: no setup beats Laya alone at matched false alarms (one marginal S3+ gain at 21% S3+ false alarms);
+Result: ~~no setup beats Laya alone~~ 19 of 20 setups do not beat Laya alone at matched false alarms (one marginal S3+ gain at 21% S3+ false alarms; corrected 2026-12-02);
 replace mode loses 6.5–9.9 points of S3+ recall. **The LLM is dropped for v1** (D04, changed 2026-11-30).
 Details and the full table in that folder's README. Measured on one 24 GB laptop (Apple silicon, Ollama).
 

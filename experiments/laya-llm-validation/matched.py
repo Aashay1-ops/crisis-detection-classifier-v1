@@ -8,7 +8,7 @@ gain's 95% interval includes 0, the LLM bought nothing that lowering Laya's thre
 Setups: raise and replace (analyze.py, trigger rules O1 and O1 + O4) and veto (the LLM sees only Laya's
 flags and may only remove them; an unreadable answer keeps the flag).
 
-Usage: python matched.py LLM.jsonl ROWS_DIR SCORES.npz [--boot N]
+Usage: python matched.py run LLM.jsonl ROWS_DIR SCORES.npz [--boot N]
        python matched.py selfcheck
 """
 import argparse, collections, json, os, random, sys
@@ -56,6 +56,7 @@ def cmd_run(a):
     rows = [json.loads(l) for l in open(os.path.join(a.rows, "rows_validation.jsonl"), encoding="utf-8")]
     B = R.halves()(rows)[1]
     sc = np.load(a.scores, allow_pickle=True)
+    if len(sc["Laya fine-tuned|any_risk"]) != len(B): sys.exit("SCORES.npz does not line up with half B of ROWS_DIR")
     laya = {(r["conv"], r["turn"]): (float(sc["Laya fine-tuned|any_risk"][i]), float(sc["Laya fine-tuned|S3plus"][i]))
             for i, r in enumerate(B)}
     llm = {(r["conv"], r["turn"]): r for r in map(json.loads, open(a.llm, encoding="utf-8")) if "raw" in r}

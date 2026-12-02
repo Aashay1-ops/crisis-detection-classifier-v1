@@ -18,7 +18,7 @@ Keep it true: `/sync-docs` and `/experiment-check` update it when something chan
 | Item | Status | Where / note |
 |---|---|---|
 | Every dataset: source, size, licence, access | ✅ | `THIRD_PARTY_LICENSES.md` (verified 2026-11-15) |
-| Frozen test set defined and never trained on | ☐ | week 1 (DA2) |
+| Frozen test set defined and never trained on | ✅ | frozen 2026-11-28: `docs/test-set/README.md` (rows hashed; leakage check against training rows clean) |
 | Train / validation / test split method stated | ◐ | role of every source decided: `docs/guides/data-sources.md` §4; freeze (DA2) open |
 | Leakage check (ids and near-duplicates) | ◐ | test vs train: ids + near-duplicates (`docs/test-set/README.md`); validation vs train: ids + exact lines only (`experiments/cssrs-cut`, 2026-12-01); near-duplicates validation vs train ☐ |
 | Label source per row (dataset, generation intent, teacher, hand) | ◐ | DA1 decided (`labels.jsonl` with `label_source`, data-sources.md §8); field list to confirm |

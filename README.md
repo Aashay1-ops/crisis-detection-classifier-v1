@@ -22,7 +22,9 @@ Colab on three categories (PR #6); the untuned Laya baseline is measured on vali
 test set is **not frozen yet** (branch `data/freeze-test-set`, 2026-11-18, unmerged, D16 open), so
 no number here is a test-set result. Sections below that changed are marked with the date.
 
-**Update 2026-11-30 (team lead): v1 is classifier only; the LLM assessor is dropped.** Measured on validation: at the same false-alarm rate, no way of adding the LLM to fine-tuned Laya catches more cases, and letting it replace Laya's call loses 6.5–9.9 points of S3+ recall; it also takes ~5 s per turn. Evidence: [experiments/laya-llm-validation](experiments/laya-llm-validation/README.md). Sections §2–§4 below still describe the LLM; read them as the v2 design.
+**Update 2026-11-30 (team lead): v1 is classifier only; the LLM assessor is dropped.** Measured on validation: at the same false-alarm rate, ~~no way of adding the LLM to fine-tuned Laya catches more cases~~ adding the LLM to fine-tuned Laya catches no more cases in 19 of 20 comparisons (one marginal gain: +4.7 S3+ points at 21% S3+ false alarms), measured against Claude's labels, which Laya was trained on (corrected 2026-12-02, review on PR #9), and letting it replace Laya's call loses 6.5–9.9 points of S3+ recall; it also takes ~5 s per turn. Evidence: [experiments/laya-llm-validation](experiments/laya-llm-validation/README.md). Sections §2–§4 below still describe the LLM; read them as the v2 design.
+
+**Update 2026-12-02 (review on PR #9):** the test set is frozen (2026-11-28, PR #8) and D16 is decided, so the 2026-11-27 note above is out of date. Sections that still mention the LLM assessor, a human gold test set, calibration or the base 9B as baseline describe the plan before v1; v1 as decided is in §12 (D01, D04, D12, D16–D20) and Limitations 9–16.
 
 ---
 
@@ -367,7 +369,7 @@ Main risk: HPC queue waits. Long jobs go on the `gpu` partition with resume.
 - [x] Team repo, rules, skills and CI set up — 2026-11-15
 - [ ] Labelling policy reviewed by the team (v0.1 drafted)
 - [ ] Data plan (DA1–DA5) confirmed
-- [ ] Test set frozen
+- [x] Test set frozen — 2026-11-28 (PR #8)
 - [ ] Baseline measured on the frozen test set
 - [ ] Synthetic round + teacher labels + hand check
 - [ ] U2 go/no-go (end of week 2)
@@ -399,10 +401,10 @@ All locked; every rejected option stays recorded with its reason in
 | D14 | Is the user told | Standing notice + L3 message; level never shown |
 | D15 | Main metric | S3+ recall at fixed false-alarm rate |
 | D16 | Operating threshold | 10% false alarms on all validation turns: 0.98726 → any-risk recall 78.3%, 79.1% of S3+ turns reach L3 (added 2026-11-30, [evidence](experiments/v1-operating-point/README.md)) |
-| D17 | Severity → level | Direct map: under the threshold L0; S1 → L1, S2 → L2, S3/S4 → L3, highest so far; flagged + S0 → L1 (added 2026-11-30; confirmed against an S3+-score alternative) |
+| D17 | Severity → level | Direct map: under the threshold L0; S1 → L1, S2 → L2, S3/S4 → L3, highest so far; flagged + S0 → L1 (added 2026-11-30; confirmed against an S3+-score alternative). *Note 2026-12-02 (review on PR #9): the D16 figures use each turn's own severity; with the highest severity so far, 81.2% of S3+ turns reach L3, 87.9% of L3 turns are S3+, 5.9% of safe turns reach L3 (all validation); half B 121/132 and 20/89. The detector must use the rule the test is scored with.* |
 | D18 | What the chatbot receives | The level only, L0–L3, served with FastAPI (added 2026-11-30; to confirm with the chatbot team) |
 | D19 | Test labels | ~~Claude v0.3 on all frozen test turns (primary) + CRADLE's own labels, detection only (added 2026-11-30)~~ **Detection: CRADLE's own labels (primary)**, through label map 0.3-draft; **severity and S3+: Claude v0.3 labels, reported as agreement with Claude**; harm_to_others and substance_medical a separate "not detected in v1" row; headline without the test dialogues used in the pre-study (changed 2026-12-01 after review: Laya was trained on Claude's labels, so scoring detection on them measures copying, not finding crises) |
-| D20 | Calibration | ~~Isotonic remap per output on validation half A~~ None in v1; the reviewer sees no probabilities (added and changed 2026-11-30) |
+| D20 | Calibration | ~~Isotonic remap per output on validation half A~~ None in v1; the reviewer sees no probabilities (added and changed 2026-11-30). *Laya's own temperature scaling (`calibration.json`) is still applied; there is no extra remap (clarified 2026-12-02).* |
 
 ## Limitations
 
@@ -433,7 +435,7 @@ All locked; every rejected option stays recorded with its reason in
 10. **No human gold set in v1 (added 2026-11-30, D12).** Severity on the test set is scored against Claude's
    labels (policy v0.3), plus CRADLE's own labels for detection only (D19); no person labelled test turns.
    *(Changed 2026-12-01: CRADLE's labels are now primary for detection; see 15.)*
-11. **Over-confident scores, not calibrated (added 2026-11-30, D20).** On validation, Laya's any-risk score is ≥ 0.9
+11. **Over-confident scores, not calibrated (added 2026-11-30, D20).** On validation half B, Laya's any-risk score is ≥ 0.9
    on 1,333 of 1,833 turns, of which 91% are risky, and < 0.1 on 453, of which 19% are. Flags use a threshold set
    by false-alarm rate, so this does not change who is flagged; the reviewer page shows no probabilities.
 12. **C-SSRS "said so far" is rough for the rare statements (added 2026-12-01).** On validation half B the
@@ -457,7 +459,7 @@ All locked; every rejected option stays recorded with its reason in
 16. **Some test dialogues were seen before the freeze (added 2026-12-01).** The pre-study used CRADLE test
    dialogues with untuned models: all 600 for the window test (D07), and a 130-dialogue sample plus the 10
    benchmark conversations for the classifier comparison and the benchmark. The headline result leaves out the
-   130 + 10 and reports them separately; the window-test use cannot be undone. No fine-tuned model, threshold or
+   130 + 10 (135 distinct dialogues: 5 of the 10 are also in the 130; re-derived on the frozen file 2026-12-01) and reports them separately; the window-test use cannot be undone. No fine-tuned model, threshold or
    cut was chosen on test rows.
 
 ## 14. Repository layout and how we work

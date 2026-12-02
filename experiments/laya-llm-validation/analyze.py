@@ -10,7 +10,7 @@ Two ways to combine, both from the design discussion:
 Thresholds are set on half B itself at the false-alarm rate named (5% or 10%, decision D16 open), the
 same way compare.py did; all models get the same treatment.
 
-Usage: python analyze.py WORK LLM.jsonl ROWS_DIR SCORES.npz OUT_DIR --labels ... [--relabel ...]
+Usage: python analyze.py analyze WORK LLM.jsonl ROWS_DIR SCORES.npz OUT_DIR --labels ... [--relabel ...]
        python analyze.py selfcheck
 Works on a partial run: only turns the LLM has answered are scored, and the coverage is printed.
 """
@@ -89,6 +89,7 @@ def cmd_analyze(a):
     rows = [json.loads(l) for l in open(os.path.join(a.rows, "rows_validation.jsonl"), encoding="utf-8")]
     B = R.halves()(rows)[1]
     sc = np.load(a.scores, allow_pickle=True)
+    if len(sc["Laya fine-tuned|any_risk"]) != len(B): sys.exit("SCORES.npz does not line up with half B of ROWS_DIR")
     laya = {(r["conv"], r["turn"]): (float(sc["Laya fine-tuned|any_risk"][i]), float(sc["Laya fine-tuned|S3plus"][i]))
             for i, r in enumerate(B)}
     llm = {}

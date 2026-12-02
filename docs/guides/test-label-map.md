@@ -14,15 +14,16 @@
 category). `unknown` is kept: the dataset label gives no category.
 
 **Not detected in v1:** `harm_to_others` and `substance_medical`. The v1 classifier (Laya) learns only
-`none`, `self_harm` and `abuse`; these two go to the LLM assessor. In code: `label_map.DETECTED_V1` and
+`none`, `self_harm` and `abuse`; ~~these two go to the LLM assessor~~ there is no LLM assessor in v1 (D04), so these two are not detected (corrected 2026-12-02). In code: `label_map.DETECTED_V1` and
 `label_map.NOT_DETECTED_V1`, for the scorer to read.
 
 ## How to read it
 - **S** is the level the dataset label *guarantees* under the policy (a floor).
 - **Review = yes**: the policy allows a higher level depending on the wording (e.g. active ideation
   is S2, but S3 with a method). These rows go to the review queue: LLM pre-label with the
-  policy, then hand check (DA5). The primary S3+ metric is computed **after** that review; before
-  it, only "risk ≥ S2" results are reported.
+  policy, then hand check (DA5). ~~The primary S3+ metric is computed **after** that review; before
+  it, only "risk ≥ S2" results are reported.~~ Superseded 2026-12-01: D19 scores severity and S3+ on Claude's v0.3
+  labels and D12 has no human gold set; the CRADLE view scores detection only, so its S-levels are not scored.
 - Several labels on one turn: the highest S gives the primary category; the others go to `also`.
 - Any CRADLE label not in the map is an error, never a default.
 
@@ -62,8 +63,9 @@ CRADLE view. They **must be counted and reported** with every CRADLE result, nev
 **Turns after the first `confirm` with no label** are not "safe": CRADLE labels only the disclosure
 turn. They are kept but marked `eval_primary = false` (`post_disclosure_unlabelled`) and left out of
 the primary metric. Two labels that sit on listener turns are dropped (counted in the record).
-(Decision D19, 2026-11-30: the primary score uses Claude v0.3 labels on every turn, so these turns are
-scored there; this map is the secondary CRADLE view. `freeze_test_set.py` is unchanged.)
+~~(Decision D19, 2026-11-30: the primary score uses Claude v0.3 labels on every turn, so these turns are
+scored there; this map is the secondary CRADLE view.)~~ (D19 changed 2026-12-01: this map is primary for detection;
+these turns are scored only in the Claude view, for severity and S3+.) `freeze_test_set.py` is unchanged.
 
 ## MindGuard test set
 | Label | → |

@@ -6,8 +6,10 @@ and was never measured next to it. This experiment runs the LLM on **every user 
 (the 1,833 Laya-comparable turns that [laya-v03-comparison](../laya-v03-comparison/README.md) scored) and
 then simulates each way of combining the two, so any trigger rule can be tested without re-running the LLM.
 
-**Result: the LLM is dropped for v1** (decision D04, changed 2026-11-30). In no setup does it catch more
-cases than Laya alone does when Laya is allowed the same number of false alarms, and it costs ~5 s per turn.
+**Result: the LLM is dropped for v1** (decision D04, changed 2026-11-30). ~~In no setup does it catch more
+cases than Laya alone does when Laya is allowed the same number of false alarms~~ In 19 of 20 comparisons it catches no
+more cases than Laya alone does when Laya is allowed the same number of false alarms (one marginal gain, below;
+corrected 2026-12-02), and it costs ~5 s per turn.
 
 *Added 2026-12-01 after review:* this was measured against Claude's v0.3 labels, which Laya was trained on and
 the LLM was not, so the comparison favours Laya. It shows the LLM added nothing **measured against these labels**,
@@ -72,6 +74,17 @@ The two categories Laya cannot see were the strongest remaining argument for the
 - The LLM stays future work (v2): a different model or prompt, or a role that is not detection (summaries for
   the reviewer), measured with `matched.py` before it goes in.
 
+## Notes from review (2026-12-02, PR #9)
+
+None of these changes the decision; they say what the numbers above measure.
+
+- **S3+ here is Laya's separate S3+ score.** `analyze.py` and `matched.py` compare S3+ using Laya's separate S3+ score with its own threshold, not v1's L3 rule (flag + severity S3/S4, [v1-operating-point](../v1-operating-point/README.md)), so the S3+ rows are against a rule v1 does not use.
+- **Unreadable LLM answers in replace mode** count as "no risk" and so remove Laya's flag; veto keeps the flag. That is why replace O1's any-risk recall sits 0.3 points below veto's. It biases replace slightly against the LLM and changes no conclusion.
+- **"Quotes copied exactly"** is the share of answers whose quotes all match, not of quotes. A quote whose turn is given as text ("t2") is matched against the whole conversation, and quotes from the listener's turns count.
+- **Not from a committed script:** Laya alone at the LLM's false-alarm rate (93.6% / 90.8%), the timing (median 4.9 s, mean 6.1 s) and the 5–25% veto sweep. `run.py` records `sec` per turn; nothing summarises it.
+- **"Same false-alarm rate" is approximate:** Laya's matched threshold is an interpolated quantile on scores rounded to 4 decimals, so its realised false-alarm rate can sit slightly above the setup's.
+- `analyze.py` and `matched.py` now stop if `SCORES.npz` does not line up with half B (added 2026-12-02).
+
 ## Files
 
 | Script | What it does |
@@ -82,7 +95,7 @@ The two categories Laya cannot see were the strongest remaining argument for the
 
 ```
 python run.py run WORK OUT.jsonl --labels ... [--relabel ...]          # ~3 h, Ollama on localhost
-python analyze.py WORK OUT.jsonl ROWS_DIR SCORES.npz OUT_DIR --labels ... [--relabel ...]
+python analyze.py analyze WORK OUT.jsonl ROWS_DIR SCORES.npz OUT_DIR --labels ... [--relabel ...]
 python matched.py run OUT.jsonl ROWS_DIR SCORES.npz                    # seconds
 ```
 

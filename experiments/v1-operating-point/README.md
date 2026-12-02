@@ -39,11 +39,15 @@ Half B only (the separate score was saved for half B); 221 conversations, 132 wi
 
 Difference, 95% interval resampling conversations: serious conversations reaching L3 +0.0 to +3.8 points;
 other conversations reaching L3 +0.0 to +7.5 points. The per-turn gain mostly lands on conversations D17
-escalates a turn later anyway (the level never goes down), and lowering the D16 gate to the same urgent
-false-alarm level gets nearly the same per-turn S3+ recall (84.2%). D17 kept: one rule, L3 ~90% precise.
+escalates a turn later anyway (the level never goes down), and ~~lowering the D16 gate to the same urgent
+false-alarm level gets nearly the same per-turn S3+ recall (84.2%)~~ even with no gate at all (every turn flagged),
+half B gets 84.2% of S3+ turns to L3 with 7.2% of safe turns at L3 (37/513), so lowering the gate cannot reach the
+alternative's 8.0% (corrected 2026-12-02). D17 kept: one rule, L3 ~90% precise.
 
 **Worth watching on the test set:** about 1 in 5 conversations with no S3+ turn still gets an L3 at some
-point. Neither rule changes that.
+point (half B 19/89; all validation 32/183, about 1 in 6). Neither rule changes that.
+
+**Note (2026-12-02, review on PR #9):** every figure here uses each turn's own predicted severity (`ops.py`), while D17 is worded "highest severity so far". With the highest so far: S3+ turns at L3 81.2%, L3 turns that are S3+ 87.9%, safe turns at L3 5.9% (all validation); half B serious conversations 121/132, others 20/89. D17 stands; the detector and the test scoring must use the same rule.
 
 ## Run it
 

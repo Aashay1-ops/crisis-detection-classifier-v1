@@ -82,6 +82,7 @@ def cmd_predict(a):
     if old_meta and old_meta != meta: sys.exit(f"{part} was made with another model, calibration or rows: {old_meta}")
     unknown = set(done) - set(keys)
     if unknown: sys.exit(f"{part} has {len(unknown)} rows not in rows_validation.jsonl")
+    if old_meta: drop_cut_line(part)                 # else the next row is appended onto the cut-off line
     if not old_meta:
         with open(part, "w", encoding="utf-8") as f: f.write(json.dumps({"meta": meta}) + "\n")
     want = rows[:a.limit] if a.limit else rows
@@ -130,6 +131,15 @@ def load_partial(path):
         if k in done: raise SystemExit(f"{path}: row {k} saved twice")
         done[k] = x
     return meta, done
+
+
+def drop_cut_line(path):
+    """Cut a half-written last line (a stop mid-write) off partial.jsonl, so rows appended on --resume start on a
+    line of their own. Added 2026-12-02 (review on PR #9): before, the next row was glued onto the fragment and
+    every later load failed."""
+    with open(path, "rb+") as f:
+        data = f.read()
+        if data and not data.endswith(b"\n"): f.truncate(data.rfind(b"\n") + 1)
 
 
 # ---- choosing and scoring ---------------------------------------------------------------------------
@@ -285,6 +295,8 @@ def cmd_selfcheck(_):
         f = os.path.join(d, "partial.jsonl"); row = lambda t: json.dumps({"conv": "c", "turn": t})
         open(f, "w").write(json.dumps({"meta": {"m": 1}}) + "\n" + row(0) + "\n" + row(1) + "\n" + '{"conv": "c", "tu')
         meta, done = load_partial(f); assert meta == {"m": 1} and sorted(done) == [("c", 0), ("c", 1)]
+        drop_cut_line(f); open(f, "a").write(row(2) + "\n")                     # --resume appends after the cut
+        assert sorted(load_partial(f)[1]) == [("c", 0), ("c", 1), ("c", 2)]
         open(f, "w").write(row(0) + "\n" + row(0) + "\n")
         try: load_partial(f); raise AssertionError("duplicate accepted")
         except SystemExit: pass
