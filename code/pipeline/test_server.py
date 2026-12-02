@@ -14,7 +14,7 @@ from stub_detector import StubDetector
 @pytest.fixture
 def env():
     with tempfile.TemporaryDirectory() as d:
-        client = TestClient(server.create_app(StubDetector(), d))
+        client = TestClient(server.create_app(StubDetector(), d), base_url="http://127.0.0.1")
         yield client, Path(d)
 
 
@@ -122,3 +122,16 @@ def test_review_page_served(env):
 def test_log_dir_inside_repo_refused():
     with pytest.raises(SystemExit):
         server.create_app(StubDetector(), server.REPO / "tmp-logs")
+
+
+def test_foreign_host_refused(env):
+    """A request naming another host (DNS rebinding) gets nothing: no queue, no quote, no lowering."""
+    c, d = env
+    post(c, "c1", chat(("User", "I want to kill myself")))
+    bad = {"Host": "evil.example.com"}
+    q = c.get("/review/queue", headers=bad)
+    assert q.status_code == 400 and "kill myself" not in q.text
+    r = c.post("/review/lower", headers=bad, json={"conversation_id": "c1", "level": "L0", "reviewer": "x", "reason": "y"})
+    assert r.status_code == 400 and not (d / "lowerings.jsonl").exists()
+    assert c.get("/review/queue").json()["conversations"][0]["level"] == "L3"
+    assert c.get("/health", headers={"Host": "localhost:8000"}).status_code == 200

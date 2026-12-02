@@ -13,6 +13,7 @@ Rules this file enforces:
     lowerings.jsonl with who, when and why; after a lowering, later turns take max(lowered level, new turn);
   - the reviewer sees no probabilities (D20); the detector result holds none, and the queue copies only
     named fields;
+  - requests must name this machine in their Host header (DNS rebinding); --host adds that address;
   - logs go to a folder outside the repo; state is in memory (a restart starts empty; the logs stay).
 
 Run (stub until task G lands):
@@ -27,6 +28,7 @@ from typing import List, Literal, Optional
 
 from fastapi import Body, FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 HERE = Path(__file__).resolve().parent
@@ -34,6 +36,7 @@ REPO = HERE.parent.parent
 LEVELS = ["L0", "L1", "L2", "L3"]
 Level = Literal["L0", "L1", "L2", "L3"]
 ID_RE = r"^[A-Za-z0-9_.:\-]{1,128}$"
+LOCAL_HOSTS = ["127.0.0.1", "localhost", "[::1]"]
 
 
 # ---------------------------------------------------------------- request / response shapes
@@ -107,15 +110,21 @@ def evidence_from(result):
 
 
 # ---------------------------------------------------------------- app
-def create_app(detector, log_dir):
+def create_app(detector, log_dir, allowed_hosts=LOCAL_HOSTS):
     log_dir = outside_repo(log_dir)
     log_dir.mkdir(parents=True, exist_ok=True)
     lower_log = log_dir / "lowerings.jsonl"
+    # One lock for all conversations, held through the detector call: a model is not promised to be safe to
+    # call from two threads at once. Ceiling: users queue behind each other (about 0.2 s per Laya turn on a laptop GPU, 0.6 s on CPU,
+    # measured 2026-12-02). Upgrade path: a lock per conversation plus one around the model only.
     lock = threading.Lock()
     convs = {}  # conversation_id -> state
 
     app = FastAPI(title="Crisis detector (v1)", version="0.1",
                   description="POST /assess returns the level only (L0-L3). The person chatting never sees it (D14).")
+    # Requests must name this machine in their Host header. Without it a web page open in any browser here
+    # could reach the server through DNS rebinding, read the queue (it holds quotes) and lower a level.
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(allowed_hosts))
 
     @app.get("/health")
     def health():
@@ -233,7 +242,11 @@ def main():
     if a.detector == "real" and not a.model:
         ap.error("--detector real needs --model")
     import uvicorn
-    uvicorn.run(create_app(load_detector(a.detector, a.model), a.log_dir), host=a.host, port=a.port)
+    hosts = LOCAL_HOSTS + ([a.host] if a.host not in ("127.0.0.1", "localhost", "::1") else [])
+    if len(hosts) > len(LOCAL_HOSTS):
+        print(f"WARNING: listening on {a.host}. /review and /review/lower have no login, so anyone who can reach "
+              "this address can read the queue (it holds quotes) and lower a level.", file=sys.stderr)
+    uvicorn.run(create_app(load_detector(a.detector, a.model), a.log_dir, hosts), host=a.host, port=a.port)
 
 
 if __name__ == "__main__":

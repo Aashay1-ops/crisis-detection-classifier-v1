@@ -22,7 +22,9 @@ python -m pytest code/pipeline/test_server.py -q
 Then open `http://127.0.0.1:8000/docs` (API page for the chatbot team) and `http://127.0.0.1:8000/review`.
 Once G lands: `--detector real --model <model dir>` (the folder with `checkpoint/` and
 `results/calibration.json`). The server binds to `127.0.0.1` by default; it has no login, so do not
-expose it beyond the laptop.
+expose it beyond the laptop. Requests must name this machine in their Host header (`127.0.0.1`, `localhost`,
+`[::1]`, or the `--host` address), so a web page cannot reach it through DNS rebinding; a non-local `--host`
+prints a warning (added 2026-12-02, review on #16).
 
 ## The API
 
@@ -65,4 +67,6 @@ those named fields from the detector's result.
 ## Limits
 - State is in memory: restarting the server empties the queue (the lowering log stays on disk).
 - One process, one lock around each request; enough for a demo, not a load test.
+- If the detector fails, `/assess` returns HTTP 500 and the level is unchanged; what the chatbot does then is
+  for the interface agreement with the chatbot team (D18, task B).
 - The stub's levels are fake. Never report a number from `--detector stub`.
