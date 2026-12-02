@@ -241,6 +241,13 @@ screened, not escalated, and one is a real S4 case.
 
 > **v1 (changed 2026-11-30, D18):** `/assess` returns the **level only** (L0–L3). No category and no
 > `llm_pending` (no LLM in v1). To confirm with the chatbot team.
+>
+> **Server (added 2026-12-02, task H):** [`code/pipeline/server.py`](code/pipeline/server.py) implements the
+> plan page's interface: `POST /assess` takes the whole conversation so far
+> (`{"conversation_id", "turns": [{"t", "who": "User" | "Listener", "text"}]}`) instead of one turn with the
+> fields below, and returns `{"level"}` only; plus `/review`, `/review/queue` and `/review/lower` (D13).
+> It runs on a fake keyword detector until the real detector (task G) exists. Details:
+> [`code/pipeline/README.md`](code/pipeline/README.md).
 
 Not agreed yet; to settle at the joint meeting. Proposed shape, one call per user turn:
 
