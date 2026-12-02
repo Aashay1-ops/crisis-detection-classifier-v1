@@ -12,8 +12,13 @@ The headline leaves out the dialogues the pre-study already saw (the 130-dialogu
 10 benchmark conversations); the same numbers with them are printed next to it. 95% intervals resample whole
 conversations (1,000 draws, seed 0, percentiles 2.5 and 97.5), the method of analyze.boot used by matched.py.
 
-A turn is at L3 when it is flagged and its severity is S3 or S4 (D17), judged on that turn alone as ops.py
-does; a conversation reaches L3 when any of its turns does (the level never goes down).
+The level follows D17 (changed 2026-12-02): a flagged turn's level is S0/S1 -> L1, S2 -> L2, S3/S4 -> L3, and
+the level never goes down within a conversation, so a turn after a flagged one keeps the level already reached
+and counts as flagged (and at L3) in every per-turn number. CRADLE any-risk recall and the "not detected in v1"
+rows are also printed with each turn's own flag beside them, to show how much comes from carrying (2026-12-02). Carrying is applied here, so a run may give each
+turn's own call or an already carried one; the result is the same. A conversation reaches L3 when any turn does.
+False alarms on CRADLE's labels are reported twice (D19, 2026-12-02): on every turn CRADLE calls safe, and on
+the turns both CRADLE and Claude call safe.
 
 Usage (from the repo root; the run file and the label files hold conversation text and stay outside the repo):
   python code/score_test.py score RUN.jsonl --cradle-test test.parquet --labels FILE [FILE ...] [--boot N]
@@ -29,7 +34,9 @@ Usage (from the repo root; the run file and the label files hold conversation te
                     Dialogues with no CRADLE label at all are none / S0, as in training.
   python code/score_test.py validate OPS_OUT_DIR
       The same metric code on ops.py's validation preds.json, with the threshold set as ops.py sets it. It must
-      print what `ops.py report` prints: all validation 0.783 / 0.101 / 0.791; half B 121/132 and 19/89.
+      print what `ops.py report` prints for "never goes down": all validation 0.830 / 0.148 / 0.837 / 0.856 /
+      0.091 (its D17 table); conversations, half B 121/132 and 19/89 (its --s3-scores table; carrying cannot
+      change which conversations reach L3).
   python code/score_test.py prestudy --cradle-test test.parquet
       The pre-study dialogues the headline leaves out, re-derived and checked against 130 / 974 and 10.
       Reads the test split's labels only (no model); prints dialogue ids and counts, no text.
@@ -57,25 +64,43 @@ TITLES = {"CRADLE": "Detection on CRADLE's own labels (primary, D19)",
           "not detected in v1": "Not detected in v1 (NOT_DETECTED_V1): by design, not counted as misses"}
 
 
+CARRY_NOTE = ("Per-turn numbers use the D17 carried level: a turn after a flagged one in the same conversation counts\n"
+              "as flagged at the level already reached, so they are not comparable with D16's 10% (each turn's own flag).")
+
+
 # ---------------------------------------------------------------- metrics
 def per_conv(conv, mask, C):
     return np.bincount(conv, weights=np.asarray(mask, float), minlength=C)
 
 
+def carried_level(conv, turn, flagged, psev):
+    """D17: each turn's level (not flagged 0; S0/S1 1, S2 2, S3/S4 3), then the highest so far within its
+    conversation in turn order, so the level never goes down. Same rule as ops.levels(..., "never goes down")."""
+    own = np.where(~flagged, 0, np.where(psev >= 3, 3, np.maximum(psev, 1)))
+    out, top = np.zeros(len(own), int), {}
+    for i in np.lexsort((turn, conv)):
+        top[conv[i]] = max(top.get(conv[i], 0), int(own[i])); out[i] = top[conv[i]]
+    return out
+
+
 def build_metrics(R, C):
     """{name: (hits per conversation, denominator per conversation)}; each metric is sum(hits) / sum(den)."""
-    conv, f = R["conv"], R["flagged"]
-    L3 = f & (R["psev"] >= 3)                                     # D17, on this turn alone (as ops.py)
+    conv = R["conv"]
+    lvl = carried_level(conv, R["turn"], R["flagged"], R["psev"])
+    f, L3 = lvl > 0, lvl == 3                                     # D17: a carried level counts as a flag
+    own, own3 = R["flagged"], R["flagged"] & (R["psev"] >= 3)     # each turn's own call, shown beside (2026-12-02)
+    cl, cs = R["cl_cat"], R["cl_sev"]
     M = {}
     def turns(name, den, hit): M[name] = (per_conv(conv, den & hit, C), per_conv(conv, den, C))
     def convs(name, den, hit): M[name] = ((den & hit).astype(float), den.astype(float))
     if "cr_cat" in R:
         cc, sc = R["cr_cat"], R["cr_scored"]
         turns("CRADLE | any-risk recall", sc & np.isin(cc, RISK), f)
+        turns("CRADLE | any-risk recall, each turn's own flag", sc & np.isin(cc, RISK), own)
         for c in RISK:
             turns(f"CRADLE | recall, {c}", sc & (cc == c), f)
         turns("CRADLE | false alarms", sc & (cc == "none"), f)
-    cl, cs = R["cl_cat"], R["cl_sev"]
+        turns("CRADLE | false alarms, turns Claude also calls safe", sc & (cc == "none") & (cl == "none"), f)
     nd, none = np.isin(cl, LM.NOT_DETECTED_V1), cl == "none"
     risk = (cl != MISSING) & ~none & ~nd
     s3 = risk & (cs >= 3)
@@ -91,7 +116,9 @@ def build_metrics(R, C):
     convs("Claude | other conversations reaching L3", ~serious & ~serious_nd & whole, reach)
     for c in LM.NOT_DETECTED_V1:
         turns(f"not detected in v1 | {c} turns flagged anyway", cl == c, f)
+        turns(f"not detected in v1 | {c} turns flagged anyway, own flag", cl == c, own)
         turns(f"not detected in v1 | {c} S3+ turns at L3 anyway", (cl == c) & (cs >= 3), L3)
+        turns(f"not detected in v1 | {c} S3+ turns at L3 anyway, own flag", (cl == c) & (cs >= 3), own3)
     convs("not detected in v1 | conversations serious only there, reaching L3", serious_nd & whole, reach)
     return M
 
@@ -287,7 +314,7 @@ def load_test(cradle_test, label_files, run_path):
 
     convs = sorted(df.conv.unique()); ci = {c: i for i, c in enumerate(convs)}
     pre = sample | gt
-    R = {"conv": np.array([ci[c] for c in df.conv]), "flagged": np.array([run[k][0] for k in keys]),
+    R = {"conv": np.array([ci[c] for c in df.conv]), "turn": df.turn.to_numpy(), "flagged": np.array([run[k][0] for k in keys]),
          "psev": np.array([run[k][1] for k in keys]), "cr_cat": df.cat.to_numpy(str),
          "cr_scored": (df.primary & (df.cat != LM.UNKNOWN)).to_numpy(),
          "cl_cat": np.array(cl_cat), "cl_sev": np.array(cl_sev), "pre": np.array([c in pre for c in convs])}
@@ -313,6 +340,9 @@ def cmd_score(a):
     M = build_metrics(R, C)
     views = (("without pre-study (headline)", ~R["pre"]), ("with pre-study", np.ones(C, bool)))
     print_table(M, views, [summarise(M, keep, a.boot) for _, keep in views], ci=a.boot > 0)
+    print(CARRY_NOTE)
+    print("CRADLE marks only the disclosure turn, so turns it leaves safe can be risky in Claude's labels; the second\n"
+          "false-alarm line keeps only the turns both label sets call safe (D19).")
     if a.boot:
         print(f"\n95% intervals: {a.boot} draws of whole conversations, seed 0")
 
@@ -346,12 +376,13 @@ def cmd_validate(a):
             sys.exit("a conversation is in both halves")
     hc = np.array([h[i] for i in range(len(convs))])
     # preds.json keeps risk / no risk only, not which v1 category: "any_v1_risk" stands for self_harm or abuse
-    R = {"conv": conv, "flagged": anyr >= thr, "psev": g("sev").astype(int),
+    R = {"conv": conv, "turn": g("turn").astype(int), "flagged": anyr >= thr, "psev": g("sev").astype(int),
          "cl_cat": np.where(y, "any_v1_risk", "none"), "cl_sev": ysev}
     M = {k: v for k, v in build_metrics(R, len(convs)).items() if k.startswith("Claude")}
     views = (("all validation", np.ones(len(convs), bool)), ("half B", hc == "B"), ("half A", hc == "A"))
     print(f"threshold set as ops.py sets it (10% false alarms, all {len(P)} validation turns): {thr:.5f}")
     print_table(M, views, [summarise(M, keep, 0) for _, keep in views], ci=False)
+    print(CARRY_NOTE)
 
 
 def cmd_selfcheck(_):
@@ -363,12 +394,15 @@ def cmd_selfcheck(_):
     conv = np.repeat(np.arange(60), rng.integers(1, 9, 60)); n = len(conv)
     ysev = np.where(rng.random(n) < 0.4, rng.integers(1, 5, n), 0); y = ysev > 0
     anyr = np.clip(rng.random(n) * 0.5 + y * 0.4, 0, 1); sev = rng.integers(0, 5, n)
-    g = anyr >= float(np.quantile(anyr[~y], 0.90)); L3 = g & (sev >= 3)
-    R = {"conv": conv, "flagged": g, "psev": sev, "cl_cat": np.where(y, "any_v1_risk", "none"), "cl_sev": ysev}
+    turn = np.concatenate([rng.permutation(k) for k in np.bincount(conv)])   # turn order differs from row order
+    thr = float(np.quantile(anyr[~y], 0.90)); g = anyr >= thr
+    lv = ops.levels(anyr, sev, thr, conv, turn, "never goes down"); L3, gl = lv == 3, lv > 0
+    assert (gl != g).any() and (carried_level(conv, turn, g, sev) == lv).all()   # carrying matters here, and matches ops
+    R = {"conv": conv, "turn": turn, "flagged": g, "psev": sev, "cl_cat": np.where(y, "any_v1_risk", "none"), "cl_sev": ysev}
     S = summarise(build_metrics(R, 60), np.ones(60, bool), 0)
     by = ops.convs(conv, np.arange(n)); ser, hit, oth, fa, _ = ops.conv_stats(L3, ysev, by, list(by))
     assert ser and oth
-    want = {"Claude | any-risk recall": g[y].mean(), "Claude | false alarms": g[~y].mean(),
+    want = {"Claude | any-risk recall": gl[y].mean(), "Claude | false alarms": gl[~y].mean(),
             "Claude | S3+ turns at L3": L3[ysev >= 3].mean(), "Claude | L3 turns that are S3+": (ysev[L3] >= 3).mean(),
             "Claude | safe turns at L3": L3[~y].mean(), "Claude | serious conversations reaching L3": hit / ser,
             "Claude | other conversations reaching L3": fa / oth}
@@ -379,10 +413,10 @@ def cmd_selfcheck(_):
     lo, hi = summarise(M, np.ones(60, bool), 200)["x"][3:]
     r2, rows_of, vals = np.random.default_rng(0), [np.flatnonzero(conv == c) for c in range(60)], []
     for _ in range(200):
-        idx = np.concatenate([rows_of[j] for j in r2.choice(60, 60)]); vals.append(g[idx][y[idx]].mean())
+        idx = np.concatenate([rows_of[j] for j in r2.choice(60, 60)]); vals.append(gl[idx][y[idx]].mean())
     assert np.isclose(lo, np.percentile(vals, 2.5)) and np.isclose(hi, np.percentile(vals, 97.5)), (lo, hi)
     # 3. not-detected categories and gaps stay out of the v1 numbers
-    R = {"conv": np.array([0, 1, 1, 2, 2, 3, 4, 4]), "flagged": np.array([1, 0, 1, 1, 0, 1, 1, 0], bool),
+    R = {"conv": np.array([0, 1, 1, 2, 2, 3, 4, 4]), "turn": np.array([0, 0, 1, 0, 1, 0, 0, 1]), "flagged": np.array([1, 0, 1, 1, 0, 1, 1, 0], bool),
          "psev": np.array([3, 0, 4, 3, 0, 1, 4, 0]), "cl_sev": np.array([3, 0, 3, 0, -1, 2, 3, -1]),
          "cl_cat": np.array(["harm_to_others", "none", "self_harm", "none", MISSING, "abuse", "self_harm", MISSING])}
     S = {k: v[:2] for k, v in summarise(build_metrics(R, 5), np.ones(5, bool), 0).items()}
@@ -392,6 +426,25 @@ def cmd_selfcheck(_):
     assert S["Claude | other conversations reaching L3"] == (0, 1)    # conv 0 is harm_to_others, conv 2 has a gap
     assert S["not detected in v1 | harm_to_others turns flagged anyway"] == (1, 1)
     assert S["not detected in v1 | conversations serious only there, reaching L3"] == (1, 1)
+    # 3b. D17 carry and the two false-alarm views. conv 0: t0 flagged S3, t1 calm and unflagged, t2 flagged S1.
+    #     conv 1: rows out of turn order, t1 flagged S2, t0 unflagged. conv 2: flagged turns Claude has no usable
+    #     label for (MISSING) and calls harm_to_others: neither is "Claude calls safe". conv 3: t0 a flagged false
+    #     alarm, t1 CRADLE's disclosure turn, unflagged itself but carried, so it counts as detected (D17).
+    R = {"conv": np.array([0, 0, 0, 1, 1, 2, 2, 3, 3]), "turn": np.array([0, 1, 2, 1, 0, 0, 1, 0, 1]),
+         "flagged": np.array([1, 0, 1, 1, 0, 1, 0, 1, 0], bool), "psev": np.array([3, 0, 1, 2, 4, 1, 1, 2, 0]),
+         "cl_cat": np.array(["self_harm", "none", "self_harm", "none", "none", MISSING, "harm_to_others", "self_harm", "self_harm"]),
+         "cl_sev": np.array([3, 0, 2, 0, 0, -1, 2, 2, 3]),
+         "cr_cat": np.array(["self_harm", "none", "none", "none", "none", "none", "none", "none", "self_harm"]),
+         "cr_scored": np.ones(9, bool)}
+    assert carried_level(R["conv"], R["turn"], R["flagged"], R["psev"]).tolist() == [3, 3, 3, 2, 0, 1, 1, 2, 2]
+    S = {k: v[:2] for k, v in summarise(build_metrics(R, 4), np.ones(4, bool), 0).items()}
+    assert S["Claude | safe turns at L3"] == (1, 3) and S["Claude | false alarms"] == (2, 3)    # carried conv 0 t1 counts
+    assert S["CRADLE | any-risk recall"] == (2, 2)                                              # conv 3 t1 by carry
+    assert S["CRADLE | any-risk recall, each turn's own flag"] == (1, 2)                        # conv 3 t1 not by itself
+    assert S["not detected in v1 | harm_to_others turns flagged anyway"] == (1, 1)              # conv 2 t1 carried
+    assert S["not detected in v1 | harm_to_others turns flagged anyway, own flag"] == (0, 1)
+    assert S["CRADLE | false alarms"] == (6, 7)
+    assert S["CRADLE | false alarms, turns Claude also calls safe"] == (2, 3)                   # not MISSING, not harm_to_others
     # 4. the run file: ids, duplicates, one kind, severity spellings, the D16 gate on scores
     with tempfile.TemporaryDirectory() as d:
         def run(rows):

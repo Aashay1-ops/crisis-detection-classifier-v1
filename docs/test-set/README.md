@@ -46,7 +46,11 @@ hashed**, so the scoring map can change without touching the frozen rows.
     5 of them also in the sample, so the headline leaves out 135 dialogues.
   - Checked against `ops.py` 2026-12-01 (`score_test.py validate` on the validation `preds.json`, 3,509 turns):
     the same numbers as `ops.py report`, all validation 0.783 / 0.101 / 0.791, half B serious conversations
-    reaching L3 121/132 and others 19/89.
+    reaching L3 121/132 and others 19/89. *Changed 2026-12-02 (D17 never goes down, D19 two false-alarm views):
+    `score_test.py` now carries the level within each conversation and adds false alarms on turns both CRADLE and
+    Claude call safe; `validate` matches `ops.py report`'s "never goes down" line, all validation 0.830 / 0.148 /
+    0.837 / 0.856 / 0.091, half B 121/132 and 19/89. CRADLE any-risk recall and the "not detected in v1" rows are also printed with each
+    turn's own flag beside them (D17 note).*
 - Both must be fixed **before** any model is run on these rows.
 - Open: if the hand-labelled gold set is drawn from these rows, say so; labelling them is not tuning,
   but it must not feed back into the model or its thresholds.
