@@ -58,7 +58,7 @@ Positives among the 1,833 turns: any risk 1,320, S3+ 817. Bold = interval exclud
 | LLM alone, every turn | any-risk recall 88.0% at 28.9% false alarms; **Laya alone at 28.9%: 93.6%**. S3+ 82.3% at 26.0%; Laya 90.8% |
 | Speed | median **4.9 s**, mean 6.1 s per turn (24 GB Apple-silicon laptop, Ollama, one request at a time); a useful trigger rule makes it read **52–77% of turns**. Laya: milliseconds. Teammates' laptops cannot run a 9B model at that rate |
 | Quotes copied exactly from the conversation | **47.8%** (the design needs every quote verbatim; Laya-based explanations quote the turn itself, so 100%) |
-| Parse failures | 5 of 1,846 |
+| Parse failures | 5 of 1,846 (every half-B turn the LLM read; 1,833 of them are the Laya-comparable turns above, recounted 2026-12-02) |
 | harm_to_others (Laya does not cover it; the LLM was meant to) | names 2 of 13 labelled turns, and names it on 26 turns where it is not labelled |
 | substance_medical (same) | names 43 of 93, and 22 times where it is not labelled |
 

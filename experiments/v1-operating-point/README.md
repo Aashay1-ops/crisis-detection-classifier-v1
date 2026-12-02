@@ -49,6 +49,19 @@ point (half B 19/89; all validation 32/183, about 1 in 6). Neither rule changes 
 
 **Note (2026-12-02, review on PR #9):** every figure here uses each turn's own predicted severity (`ops.py`), while D17 is worded "highest severity so far". With the highest so far: S3+ turns at L3 81.2%, L3 turns that are S3+ 87.9%, safe turns at L3 5.9% (all validation); half B serious conversations 121/132, others 20/89. D17 stands; the detector and the test scoring must use the same rule.
 
+**Changed 2026-12-02 (D17, on PR #9): the level never goes down within a conversation.** `ops.py report` now prints
+all three rules (all validation, per turn):
+
+| Rule | Any-risk recall | False alarms | S3+ turns at L3 | L3 that are S3+ | Safe turns at L3 |
+|---|---|---|---|---|---|
+| Each turn's own severity (figures above) | 78.3% | 10.1% | 79.1% | 89.5% | 5.3% |
+| Flagged now, highest severity so far | 78.3% | 10.1% | 81.2% | 87.9% | 5.9% |
+| **Never goes down (D17)** | 83.0% | 14.8% | 83.7% | 85.6% | 9.1% |
+
+Per conversation nothing changes (half B 121/132 serious, 19/89 others reach L3): a conversation counts once
+any turn reaches L3. The threshold stays 0.98726; post-processing to cut the extra false alarms may be added
+later, set on validation only.
+
 ## Run it
 
 ```
