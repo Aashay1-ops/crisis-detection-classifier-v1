@@ -1,9 +1,11 @@
 """Claude labels the CRADLE training turns once, under the labelling policy (docs/guides/labelling-policy.md).
 
 Usage (from the repo root). WORK must be OUTSIDE the repo: it receives dataset text.
-  python code/labelling/label_batch.py prepare WORK [--shares 3]
-      Downloads CRADLE (pinned, hash-checked), lists every crisis conversation in train + validation and
-      the user turns to label, splits them into shares, and draws the fixed 10% audit sample.
+  python code/labelling/label_batch.py prepare WORK [--shares 3] [--splits train,validation] [--audit-share 0.10]
+      Downloads CRADLE (pinned, hash-checked), lists every crisis conversation in the given splits and
+      the user turns to label, splits them into shares, and draws the fixed audit sample.
+      Frozen test set (decision D19): --splits test --audit-share 0 --shares 1, in a WORK of its own.
+      Labelling the test rows is not tuning: nothing is changed after they are labelled.
   python code/labelling/label_batch.py run WORK --share K [--pass first|second] [--parallel 3] [--limit N]
       Runs `claude -p` on share K. first = every conversation in the share; second = the independent
       second pass, audit conversations only. Resumable: run it again and it skips what is done.
@@ -44,11 +46,11 @@ Return ONLY a JSON array, one object per turn, with the fields of the policy's o
 
 
 # ---------- conversations ----------
-def conversations(raw_dir):
-    """Crisis conversations in train + validation, with the user turns to label (every user turn, policy v0.3 §7)."""
+def conversations(raw_dir, splits=("train", "validation")):
+    """Crisis conversations in the given splits, with the user turns to label (every user turn, policy v0.3 §7)."""
     import pandas as pd
     out = []
-    for split in ("train", "validation"):
+    for split in splits:
         df = pd.read_parquet(os.path.join(raw_dir, f"{split}.parquet"))
         dial, turns = -1, []
         rows = list(df.itertuples()) + [None]
@@ -193,14 +195,16 @@ def cmd_prepare(a):
     sys.path.insert(0, os.path.join(REPO, "experiments", "classifier-comparison"))
     from reproduce import download  # pinned CRADLE revision + SHA-256 check, shared with the comparison
     raw = os.path.join(W, "cradle", "raw"); download(raw)
-    convs = conversations(raw)
+    splits = tuple(x.strip() for x in a.splits.split(",") if x.strip())
+    if not splits or not set(splits) <= {"train", "validation", "test"}: sys.exit("--splits: train, validation and/or test")
+    convs = conversations(raw, splits)
     ids = [c["id"] for c in convs]
-    audit = sorted(random.Random(AUDIT_SEED).sample(ids, round(len(ids) * AUDIT_SHARE)))
+    audit = sorted(random.Random(AUDIT_SEED).sample(ids, round(len(ids) * a.audit_share)))
     with open(os.path.join(W, "conversations.jsonl"), "w", encoding="utf-8") as f:
         for i, c in enumerate(convs):
             c["share"] = i % a.shares
             f.write(json.dumps(c, ensure_ascii=False) + "\n")
-    json.dump({"shares": a.shares, "audit": audit, "n_conversations": len(convs),
+    json.dump({"shares": a.shares, "splits": list(splits), "audit": audit, "n_conversations": len(convs),
                "n_turns": sum(len(c["marked"]) for c in convs), "policy_sha": policy_sha()},
               open(os.path.join(W, "manifest.json"), "w"), indent=1)
     print(f"{len(convs)} conversations, {sum(len(c['marked']) for c in convs)} turns to label, "
@@ -432,6 +436,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("prepare"); p.add_argument("work"); p.add_argument("--shares", type=int, default=3)
+    p.add_argument("--splits", default="train,validation", help="CRADLE splits to label (test only for the frozen test set)")
+    p.add_argument("--audit-share", type=float, default=AUDIT_SHARE, help="fraction drawn for the human audit (0 for test)")
     p = sub.add_parser("run"); p.add_argument("work"); p.add_argument("--share", type=int, required=True)
     p.add_argument("--pass", dest="pass_", choices=["first", "second"], default="first")
     p.add_argument("--model", default="opus", help="pinned so every share uses the same model (agreed: Opus)")

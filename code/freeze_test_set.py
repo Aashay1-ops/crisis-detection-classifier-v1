@@ -1,5 +1,7 @@
 """Freeze the test set: convert every test source to one row per user turn, map labels to
 C1-C5 / S0-S4 with label_map.py, and write a hash record that proves the set has not changed.
+(Note 2026-12-01: label_map 0.3-draft uses the policy v0.3 category names instead of C1-C5;
+docs/test-set/freeze_record.json still holds the 0.1-draft counts. No code changed here.)
 
 Usage (paths point OUTSIDE the repo; data never goes into git):
   python code/freeze_test_set.py --out ~/data/frozen \
