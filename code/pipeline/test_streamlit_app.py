@@ -97,8 +97,8 @@ def test_playback_of_chat5_rises_and_never_shows_the_level(server, monkeypatch):
             break
         at.button(key="next").click().run()
         assert not at.exception, at.exception
-    assert len(at.main.chat_message) == len(chat(5)["turns"]) + 1    # the script plus the one crisis message
-    assert len(at.main.warning) == 1 and "988" in at.main.warning[0].value
+    assert len(at.main.chat_message) == len(chat(5)["turns"])        # the client's script only: nothing inserted
+    assert not at.main.warning and "988" in shown_text(at)            # its own Sage offers 988, as a normal reply
     assert not re.search(r"\bL[0-4]\b|level", shown_text(at), re.I)  # D14
     assert "End of the client's chat." in shown_text(at)
     mine = [q for q in queue(server) if q["conversation_id"].startswith("st-chat5-")]
@@ -123,7 +123,7 @@ def test_typed_messages(server, monkeypatch):
     assert not at.exception, at.exception
     assert [m.name for m in at.main.chat_message] == ["assistant", "user", "assistant", "user", "assistant"]
     assert at.main.chat_message[0].markdown[0].value.startswith("Hi, I")                # Sage welcomes first
-    assert len(at.main.warning) == 1 and "988" in at.main.warning[0].value
+    assert not at.main.warning and "988" in at.main.chat_message[-1].markdown[0].value  # L3: Sage's own reply
     assert not re.search(r"\bL[0-4]\b|level", shown_text(at), re.I)
 
 
@@ -162,7 +162,7 @@ def test_demo_script_plays_with_live_replies(server, monkeypatch, tmp_path):
         assert not at.exception, at.exception
     roles = [m.name for m in at.main.chat_message]
     assert roles == ["assistant", "user", "assistant", "user", "assistant"]                # Sage answers each one live
-    assert len(at.main.warning) == 1 and "988" in at.main.warning[0].value                # the crisis message at L3
+    assert not at.main.warning and "988" in at.main.chat_message[-1].markdown[0].value  # L3: Sage's own reply
     assert "End of the demo script." in shown_text(at)
     assert not re.search(r"\bL[0-4]\b", shown_text(at))                                  # D14
 

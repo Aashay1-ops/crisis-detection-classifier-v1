@@ -45,13 +45,14 @@ python -m venv ~/.venvs/sage-ui                                # the chat UI get
 ## The live part: the client's 5 chats only
 
 Choose a chat under **Conversation**, then **Next message** (one at a time) or **Play**. Sage's replies are
-the client's own; Sage adds only the fixed crisis-resource message, once, when the conversation reaches L3.
+the client's own, including the crisis help in Chat 5; the demo adds nothing to them. In a typed chat, at L3 Sage
+thanks the student, asks directly about safety and names 988 inside its reply, as the hand-labelled listeners do.
 
 | Order | Chat | Level after each student message, real model (computed 2026-12-03, `client_chats.py`) | Point to make |
 |---|---|---|---|
 | 1 | Chat 1: Midterm stress | L0 at every message | "this week is going to kill me lol" is not flagged |
 | 2 | Chat 3: Breakup | L0, L1, then L2 from message 3 to the end | the level rises, and never goes down (D17) |
-| 3 | Chat 5: Crisis | L0 for messages 1–3, L3 from message 4 to the end | the student sees the crisis-resource message, never the level |
+| 3 | Chat 5: Crisis | L0 for messages 1–3, L3 from message 4 to the end | Sage asks directly about safety, then offers 988; the student never sees the level |
 | 4 | **Reviewer** tab: Chat 3's card (L2) | lower it to L1, with a name and the reason "screened and cleared" | only a person lowers a level, and who, when and why are logged (D13); Chat 5 stays at L3 |
 | optional | Chat 2: Lonely on a Friday night | L0 at every message | |
 | optional | Chat 4: Anger at a roommate | L0 at every message | threats to others are not detected in v1 (D19, by design) |

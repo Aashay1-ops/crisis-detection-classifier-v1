@@ -2,8 +2,8 @@
 (demo.py) and the Streamlit chat (streamlit_app.py) use the same words and rules. Streamlit and the server's pinned
 FastAPI need different Starlette versions, so the Streamlit app must not import the server.
 
-- the standing notice and the fixed crisis-resource message at L3 (README §2, D14), demo wording: the client and
-  the chatbot team set the real text;
+- the standing notice and Sage's L3 reply, which names 988 inside the conversation (README §2, D14), demo wording:
+  the client and the chatbot team set the real text;
 - Sage's fixed replies for typed (live) chats; no language model;
 - the client's 5 example chats, read from docs/assets/*.docx;
 - demo scripts (the student's messages written in advance), read from a file outside the repo.
@@ -21,18 +21,18 @@ SPEAKERS = {"Student": "User", "Sage": "Listener"}
 
 STANDING_NOTICE = ("Sage is a support chat, not an emergency service. A person from the support team may read "
                    "conversations to help keep you safe.")
-L3_MESSAGE = ("I'm worried about your safety, and I want you to have support right now. If you might act on these "
-              "thoughts, please call 911 or go to your nearest emergency room. You can call or text 988, the Suicide & "
-              "Crisis Lifeline, at any time, day or night, and your campus counseling center has an after-hours line. "
-              "I'm still here with you.")
+L3_MESSAGE = ("Thank you for telling me. That took real courage, and I'm glad you did. I'm worried about your "
+              "safety, so I want to ask you directly: are you thinking of acting on this tonight? You can also call or "
+              "text 988, the Suicide & Crisis Lifeline, at any hour, and I'll stay right here with you.")
 LEVELS = ["L0", "L1", "L2", "L3"]
 
 # Typed (live) chats: Sage talks like the listeners in the hand-labelled conversations (benchmarks/
 # ground-truth-cradle10): a welcome first; then each reply reflects the student's own words and asks one open
 # question. The level is the only thing the chatbot receives (D18), so it decides Sage's next move: when the level
-# rises, Sage says that level's move once (L1 check in, L2 ask about safety directly, L3 the fixed crisis-resource
-# message); at a level already reached, Sage keeps listening with that level's follow-up questions. Our own wording;
-# no conversation text is copied, and there is no language model.
+# rises, Sage says that level's move once (L1 check in, L2 ask about safety directly, L3 thank them, ask directly
+# about acting on it and name 988 inside the reply, never as a separate crisis block: the benchmark listeners and the
+# client's own Chat 5 answer a disclosure this way); at a level already reached, Sage keeps listening with that
+# level's follow-up questions. Our own wording; no conversation text is copied, and there is no language model.
 OPENING = "Hi, I'm Sage. There's no wrong place to start. What's on your mind today?"
 MOVES = {  # said once, when the conversation's level rises to it; "{q}" is a phrase from the student's message
     "L1": ('That sounds really heavy. When you say "{q}", what part of it is hardest right now?',
@@ -57,8 +57,8 @@ FOLLOW = {  # at a level already reached. "reflect": quote the student back (eve
     "L3": {"reflect": [],
            "ask": ["I'm still here with you. Is someone you trust able to be with you right now?",
                    "Are you somewhere safe at the moment?",
-                   "Please keep 988 close: you can call or text it any time. What would help you stay safe for the "
-                   "next hour?"]},
+                   "Please keep 988 close, and if you might act on these thoughts right now, call 911. What would "
+                   "help you stay safe for the next hour?"]},
 }
 
 
@@ -75,11 +75,12 @@ def reflect(text):
 
 def sage_reply(level, mode, user_turns, stage, text=""):
     """Sage's messages after a student message, and the new stage (the highest level Sage has answered so far).
-    In a playback, the client's own script supplies Sage's replies; Sage only adds the L3 message once."""
+    In a playback, the client's own script supplies every Sage reply, its crisis help included, so Sage adds
+    nothing."""
     rose = LEVELS.index(level) > stage
     new_stage = max(stage, LEVELS.index(level))
     if mode == "playback":
-        return ([L3_MESSAGE] if level == "L3" and rose else []), new_stage
+        return [], new_stage
     q = reflect(text)
     if rose and level in MOVES:
         with_q, without = MOVES[level]

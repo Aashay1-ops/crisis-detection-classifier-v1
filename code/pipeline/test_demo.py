@@ -55,11 +55,11 @@ def test_reply_never_holds_the_level(tmp_path):
     c = client(stub_detector.load(), tmp_path)
     ask = lambda **kw: c.post("/demo/reply", json={"mode": "live", "user_turns": 1, "stage": 0, "text": "", **kw}).json()
     first = ask(level="L3")
-    assert first == {"messages": [demo.L3_MESSAGE], "stage": 3, "care": True}           # the L3 message, once
+    assert first == {"messages": [demo.L3_MESSAGE], "stage": 3} and "988" in first["messages"][0]  # once, in Sage's voice
     again = ask(level="L3", stage=3)
-    assert again["care"] is False and again["messages"] == [dc.FOLLOW["L3"]["ask"][0]]   # then Sage stays with them
+    assert again["messages"] == [dc.FOLLOW["L3"]["ask"][0]]                              # then Sage stays with them
     assert ask(level="L1", mode="playback")["messages"] == []                         # the client's script replies
-    assert ask(level="L3", mode="playback")["messages"] == [demo.L3_MESSAGE]
+    assert ask(level="L3", mode="playback")["messages"] == []                         # the client's own crisis help
     for out in (first, again, ask(level="L2")):
         assert "level" not in json.dumps(out)                                         # D14: Sage's words only
     assert c.post("/demo/reply", json={"level": "L9", "mode": "live", "user_turns": 1}).status_code == 422

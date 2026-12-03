@@ -100,11 +100,10 @@ def after_student(text):
     presenter view only; the student's view never shows it (D14)."""
     level = call("/assess", {"conversation_id": ss.cid, "turns": ss.turns})["level"]
     ss.levels.append({"t": ss.turns[-1]["t"], "level": level})
-    care = level == "L3" and ss.stage < 3                 # the fixed crisis-resource message, once
     reply_mode = "playback" if ss.mode == "playback" else "live"   # a demo script: Sage answers live
     messages, ss.stage = demo.sage_reply(level, reply_mode, ss.user_turns, ss.stage, text)
     for m in messages:
-        add("Listener", m, care)
+        add("Listener", m)
 
 
 def failed(e):
@@ -410,7 +409,7 @@ with chat_col:                                            # what the student see
     st.info(demo.STANDING_NOTICE)
     for m in ss.shown:
         with st.chat_message(m["role"]):
-            (st.warning if m["care"] else st.markdown)(plain(m["text"]))
+            st.markdown(plain(m["text"]))                 # Sage's L3 reply is a normal message, not a block
     if done():
         st.caption("End of the client's chat." if ss.mode == "playback" else "End of the demo script.")
     if ss.error:

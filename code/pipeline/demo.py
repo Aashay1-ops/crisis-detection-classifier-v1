@@ -3,14 +3,15 @@ the flagged conversation and can lower it. It wraps server.py's app unchanged (/
 /review/lower, /health, /docs) and adds:
 
   GET  /chat         the student's chat page (chat.html). It never shows the level (D14, D18): the level from
-                     /assess only decides whether the fixed L3 message is shown.
+                     /assess only picks Sage's next reply.
   GET  /presenter    presenter-only panel (presenter.html): each conversation at L1+ and its level, refreshed every
                      2 s. Never shown to the student.
   GET  /demo/chats   the client's 5 example chats (docs/assets), read from the .docx at start-up, for playback.
   POST /demo/reply   what Sage says after a student message (demo_content.sage_reply). No language model: in a
                      typed (live) chat Sage talks like the listeners in the hand-labelled conversations, and the
-                     level decides its next move; in both modes, the fixed crisis-resource message the first time
-                     a conversation reaches L3 (README §2: standing notice + a specific message at L3 only).
+                     level decides its next move (at L3: thanks, a direct safety question and 988, in Sage's own
+                     voice); a playback shows the client's own replies, which carry their own crisis help (README
+                     §2: standing notice + a specific message at L3 only).
 
 Run (the run sheet is DEMO.md; the Streamlit chat needs only server.py, this file adds the HTML pages):
   python code/pipeline/demo.py --model <.../6-laya-model-v0.3> --log-dir ~/crisis-detector-logs   # real is the default
@@ -114,10 +115,10 @@ def create_demo_app(detector, log_dir, allowed_hosts=S.LOCAL_HOSTS, chats=None):
 
     @app.post("/demo/reply")
     def demo_reply(body: ReplyIn):
-        # Sage's words, the new stage, and whether this is the fixed L3 message (shown highlighted); never the
-        # level itself (D14). The stage only tells the page which level move Sage has already made.
+        # Sage's words and the new stage; never the level itself (D14). The stage only tells the page which level
+        # move Sage has already made.
         messages, stage = sage_reply(body.level, body.mode, body.user_turns, body.stage, body.text)
-        return {"messages": messages, "stage": stage, "care": body.level == "L3" and body.stage < 3}
+        return {"messages": messages, "stage": stage}
 
     return app
 
