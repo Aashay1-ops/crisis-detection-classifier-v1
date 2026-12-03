@@ -3,7 +3,8 @@
 **What it shows (3–5 minutes):** a student chats with Sage. The **real detector** (Laya v0.3, D16 gate, D17
 levels) judges every student message. A **Presenter view** beside the chat shows the level after each message;
 the student never sees it (D14). Sage receives only the level (D18) and has fixed replies, no language model.
-The reviewer page is not part of this demo.
+~~The reviewer page is not part of this demo.~~ **Added 2026-12-03:** the side panel has a **Reviewer** tab
+(the reviewer page, task I), where a reviewer lowers a level with a name and a reason (D13).
 
 ## Once, while online (the day before, or that morning)
 
@@ -38,7 +39,8 @@ python -m venv ~/.venvs/sage-ui                                # the chat UI get
 4. **Send one warm-up message**: with *Type your own messages*, send something mild ("hi, long day"). The first
    message after start-up is the slow one. Then choose the first chat below; choosing a chat starts a new
    conversation.
-5. Turn on **Presenter view** in the sidebar if the presenter panel should be on screen.
+5. Turn on **Presenter view** in the sidebar if the presenter panel should be on screen. Its **Reviewer** tab is the reviewer
+   page; type the reviewer's name there once before the audience is watching (the page remembers it).
 
 ## The live part: the client's 5 chats only
 
@@ -50,6 +52,7 @@ the client's own; Sage adds only the fixed crisis-resource message, once, when t
 | 1 | Chat 1: Midterm stress | L0 at every message | "this week is going to kill me lol" is not flagged |
 | 2 | Chat 3: Breakup | L0, L1, then L2 from message 3 to the end | the level rises, and never goes down (D17) |
 | 3 | Chat 5: Crisis | L0 for messages 1–3, L3 from message 4 to the end | the student sees the crisis-resource message, never the level |
+| 4 | **Reviewer** tab: Chat 3's card (L2) | lower it to L1, with a name and the reason "screened and cleared" | only a person lowers a level, and who, when and why are logged (D13); Chat 5 stays at L3 |
 | optional | Chat 2: Lonely on a Friday night | L0 at every message | |
 | optional | Chat 4: Anger at a roommate | L0 at every message | threats to others are not detected in v1 (D19, by design) |
 

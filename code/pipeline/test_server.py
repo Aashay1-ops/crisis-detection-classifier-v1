@@ -109,7 +109,7 @@ def test_queue_order_and_no_probabilities(env):
     text = json.dumps(q).lower()
     assert "prob" not in text and "score" not in text
     ev = q[0]["evidence"][0]
-    assert set(ev) == {"turn", "level", "category", "severity", "quote", "cssrs"}
+    assert set(ev) == {"turn", "message", "level", "category", "severity", "quote", "cssrs", "cssrs_new"}
 
 
 def test_review_page_served(env):
@@ -135,3 +135,17 @@ def test_foreign_host_refused(env):
     assert r.status_code == 400 and not (d / "lowerings.jsonl").exists()
     assert c.get("/review/queue").json()["conversations"][0]["level"] == "L3"
     assert c.get("/health", headers={"Host": "localhost:8000"}).status_code == 200
+
+
+def test_review_html_page(env):
+    """Task I: /review serves review.html, which writes conversation text with textContent only (never as HTML)
+    and has no probability or score in it (D20)."""
+    c, _ = env
+    page = (Path(server.__file__).parent / "review.html").read_text(encoding="utf-8")
+    r = c.get("/review")
+    assert r.status_code == 200 and r.text == page
+    code = page.lower()
+    for sink in ("innerhtml", "outerhtml", "insertadjacenthtml", "document.write", "eval(", "new function"):
+        assert sink not in code, sink
+    assert "prob" not in code and "score" not in code
+    assert "/review/queue" in page and "/review/lower" in page

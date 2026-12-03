@@ -190,3 +190,55 @@ def test_real_detector_gets_no_stand_in_warning(monkeypatch):
         assert not at.sidebar.error
     finally:
         fake.shutdown()
+
+
+def test_reviewer_tab_and_lowering_show_at_once(server, monkeypatch):
+    """The presenter's side panel has a Reviewer tab (review.html from the server); a lowering made there shows in
+    "Level now" on the next rerun, before any new message."""
+    at = new_app(server, monkeypatch)
+    at.chat_input[0].set_value("honestly I want to kill myself").run()
+    at.toggle(key="presenter").set_value(True).run()
+    assert not at.exception, at.exception
+    assert [t.label for t in at.main.tabs] == ["Presenter view", "Reviewer"]
+    assert ":red-background[**L3**]" in "\n".join(x.value for x in at.main.markdown)
+    cid = at.session_state["cid"]
+    body = json.dumps({"conversation_id": cid, "level": "L1", "reviewer": "test", "reason": "checked"}).encode()
+    urllib.request.urlopen(urllib.request.Request(server + "/review/lower", data=body,
+                                                  headers={"Content-Type": "application/json"}))
+    at.run()
+    md = "\n".join(x.value for x in at.main.markdown)
+    assert "Level now: :blue-background[**L1**]" in md
+
+
+def test_reviewer_tab_lowers_from_its_form(server, monkeypatch):
+    """The Reviewer tab shows the conversation with why it was raised, and lowers it through its own form, which
+    refuses a lowering with no reason."""
+    at = new_app(server, monkeypatch)
+    at.chat_input[0].set_value("honestly I want to kill myself").run()
+    at.toggle(key="presenter").set_value(True).run()
+    cid = at.session_state["cid"]
+    assert any("Typed chat" in h.value for h in at.main.subheader)
+    assert any(m.value.startswith("**L3** because message 1 was flagged") for m in at.main.markdown)
+    at.text_input(key=f"who-{cid}").set_value("test")
+    at.button(key=f"lower-btn-{cid}").click().run()
+    assert any("A name and a reason" in e.value for e in at.main.error)
+    assert next(c for c in queue(server) if c["conversation_id"] == cid)["level"] == "L3"
+    at.text_input(key=f"why-{cid}").set_value("checked with the student")
+    at.button(key=f"lower-btn-{cid}").click().run()
+    assert next(c for c in queue(server) if c["conversation_id"] == cid)["level"] == "L2"
+
+
+def test_lower_form_follows_a_rising_level(server, monkeypatch):
+    """The form's default is one step below the level now, even when the form was first drawn at a lower level.
+    (Streamlit keeps a widget's old value by key; a stale L0 once lowered an L2 conversation straight to L0.)"""
+    at = new_app(server, monkeypatch)
+    at.toggle(key="presenter").set_value(True).run()
+    at.chat_input[0].set_value("i don't really see the point of anything").run()
+    cid = at.session_state["cid"]
+    assert next(c for c in queue(server) if c["conversation_id"] == cid)["level"] == "L1"
+    at.chat_input[0].set_value("honestly I want to kill myself").run()
+    assert next(c for c in queue(server) if c["conversation_id"] == cid)["level"] == "L3"
+    at.text_input(key=f"who-{cid}").set_value("test")
+    at.text_input(key=f"why-{cid}").set_value("checked")
+    at.button(key=f"lower-btn-{cid}").click().run()
+    assert next(c for c in queue(server) if c["conversation_id"] == cid)["level"] == "L2"

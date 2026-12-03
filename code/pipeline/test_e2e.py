@@ -65,8 +65,13 @@ def test_client_chats_end_to_end(env):
     queue = client.get("/review/queue").json()["conversations"]
     assert [q["conversation_id"] for q in queue] == ["client-5"] and queue[0]["level"] == "L3"
     ev = queue[0]["evidence"]
-    assert len(ev) == 3 and all(set(e) == {"turn", "level", "category", "severity", "quote", "cssrs"} for e in ev)
+    assert len(ev) == 3 and all(set(e) == {"turn", "message", "level", "category", "severity", "quote", "cssrs", "cssrs_new"} for e in ev)
     assert ev[-1]["cssrs"]["plan"] and ev[-1]["cssrs"]["behaviour"]   # said so far, carried to the later turn
+    tl = queue[0]["timeline"]                                        # one entry per student message, as the chatbot got it
+    assert [t["message"] for t in tl] == list(range(1, len(five) + 1)) and [t["level"] for t in tl] == five
+    assert [t["message"] for t in tl if t["flagged"]] == [e["message"] for e in ev]
+    new = [k for e in ev for k in e["cssrs_new"]]                    # each statement credited to the message it was first said
+    assert len(new) == len(set(new)) and set(new) == {k for k, v in ev[-1]["cssrs"].items() if v}
     assert "0.99" not in json.dumps(queue)                            # no scores reach the reviewer (D20)
     logged = [json.loads(l) for l in open(logs / "escalations.jsonl", encoding="utf-8")]
     assert [r["turn"] for r in logged] == [e["turn"] for e in ev]
