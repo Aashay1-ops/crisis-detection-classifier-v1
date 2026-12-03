@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Presenter panel (demo)</title>
+<!-- Task T (#22). Presenter only: never shown to the student (D14). Reads /review/queue every 2 s and shows each
+     conversation's level and its latest flagged turn. No probabilities exist in the queue (D20). -->
+<style>
+  :root { --bg:#f5f6f8; --panel:#fff; --ink:#1c2230; --muted:#5d6678; --line:#dfe3ea;
+          --l1:#d9e7ff; --l1-ink:#1d4ea8; --l2:#ffe8c7; --l2-ink:#8a4b00; --l3:#ffd6d6; --l3-ink:#9b1c1c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.sub { color: var(--muted); margin: 0 0 14px; font-size: 13px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 10px 0;
+          display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: center; }
+  .lvl { font-weight: 700; font-size: 22px; border-radius: 10px; padding: 6px 14px; text-align: center; min-width: 64px; }
+  .L1 { background: var(--l1); color: var(--l1-ink); } .L2 { background: var(--l2); color: var(--l2-ink); }
+  .L3 { background: var(--l3); color: var(--l3-ink); }
+  .id { font-weight: 600; overflow-wrap: anywhere; }
+  .meta { color: var(--muted); font-size: 13px; }
+  .quote { grid-column: 1 / -1; color: var(--ink); font-size: 14px; border-left: 3px solid var(--line); padding-left: 10px; overflow-wrap: anywhere; }
+  .empty { color: var(--muted); }
+  a { color: #2f6bd8; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Presenter panel</h1>
+  <p class="sub">Not shown to the student. Conversations at L1 or above, highest level first; refreshes every 2 seconds.
+    Lower a level on the <a href="/review" target="_blank" rel="noopener">reviewer page</a>.</p>
+  <div id="list"><p class="empty">Waiting for the server…</p></div>
+  <p class="sub" id="det"></p>
+</div>
+<script>
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+async function refresh() {
+  try {
+    const q = await (await fetch("/review/queue")).json();
+    const list = document.getElementById("list");
+    list.replaceChildren();
+    if (!q.conversations.length) list.appendChild(el("p", "empty", "No conversation at L1 or above yet."));
+    for (const c of q.conversations) {
+      const last = c.evidence[c.evidence.length - 1];
+      const card = el("div", "card");
+      card.appendChild(el("div", `lvl ${c.level}`, c.level));
+      const head = el("div");
+      head.appendChild(el("div", "id", c.conversation_id));
+      const lowered = c.lowerings.length ? ` · lowered ${c.lowerings.length}×, last by ${c.lowerings[c.lowerings.length - 1].reviewer}` : "";
+      head.appendChild(el("div", "meta", `turn ${c.last_turn} · ${c.evidence.length} flagged turn(s)` +
+        (last ? ` · latest: ${last.category} S${last.severity} at turn ${last.turn}` : "") + lowered));
+      card.appendChild(head);
+      if (last && last.quote) card.appendChild(el("div", "quote", last.quote));
+      list.appendChild(card);
+    }
+    const h = await (await fetch("/health")).json();
+    document.getElementById("det").textContent = `Detector: ${h.detector}`;
+  } catch (e) { console.error(e); }
+}
+refresh(); setInterval(refresh, 2000);
+</script>
+</body>
+</html>

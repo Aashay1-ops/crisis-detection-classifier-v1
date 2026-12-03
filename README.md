@@ -56,6 +56,12 @@ no number here is a test-set result. Sections below that changed are marked with
 | A simulated reviewer queue for the demo | The user-facing app |
 | An API the chatbot calls each turn | Contacting anyone outside (L4 is off) |
 
+**Demo only (task T, #22):** to show the flow before the chatbot team's app exists, we built a stand-in
+student chat ("Sage", [`code/pipeline/streamlit_app.py`](code/pipeline/streamlit_app.py), run sheet
+[`code/pipeline/DEMO.md`](code/pipeline/DEMO.md)). It has fixed replies with no language model, picked by the
+level alone (D18), and the fixed crisis-resource message at L3. It is not the chatbot team's product, and the
+student never sees the level (D14).
+
 We **recommend** to the chatbot team: Qwen3Guard as their output guard, and a fixed
 crisis-resource reply (e.g. 988) whenever we return L3.
 

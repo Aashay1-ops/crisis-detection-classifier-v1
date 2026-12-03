@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sage · student chat (demo)</title>
+<!-- Task T (#22). The student's page: it never shows the level (D14, D18). The level from /assess goes straight
+     into /demo/reply, which answers with Sage's words only. Text is always set with textContent, never as HTML. -->
+<style>
+  :root { --bg:#f5f6f8; --panel:#fff; --ink:#1c2230; --muted:#5d6678; --line:#dfe3ea; --me:#2f6bd8; --me-ink:#fff;
+          --bot:#eef1f6; --care:#fff3e6; --care-line:#f0b878; --notice:#f2f6ff; --notice-ink:#2b3a5c; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; height: 100%; }
+  header { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  h1 { font-size: 20px; margin: 0; }
+  header span { color: var(--muted); font-size: 13px; }
+  .notice { background: var(--notice); color: var(--notice-ink); border-radius: 8px; padding: 8px 12px; margin: 10px 0; font-size: 13px; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  select, input[type=text] { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; min-width: 0; }
+  select { flex: 1 1 220px; max-width: 100%; }
+  button { font: inherit; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--me); background: var(--me); color: #fff; cursor: pointer; }
+  button.ghost { background: #fff; color: var(--me); }
+  button:disabled { opacity: .45; cursor: default; }
+  #log { flex: 1; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .row { display: flex; flex-direction: column; margin: 8px 0; }
+  .row.me { align-items: flex-end; }
+  .who { font-size: 11px; color: var(--muted); margin: 0 6px 2px; }
+  .msg { max-width: 82%; padding: 9px 13px; border-radius: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .me .msg { background: var(--me); color: var(--me-ink); border-bottom-right-radius: 4px; }
+  .bot .msg { background: var(--bot); border-bottom-left-radius: 4px; }
+  .bot.care .msg { background: var(--care); border: 1px solid var(--care-line); }
+  .info { text-align: center; color: var(--muted); font-size: 12px; margin: 10px 0; }
+  .typing { color: var(--muted); font-style: italic; font-size: 13px; margin: 4px 6px; }
+  form { display: flex; gap: 8px; margin-top: 10px; }
+  form input { flex: 1; }
+  @media (max-width: 520px) { .msg { max-width: 92%; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>Sage</h1><span>student support chat · demo</span></header>
+  <div class="notice">{{STANDING_NOTICE}}</div>
+
+  <div class="controls">
+    <select id="pick" aria-label="Conversation"><option value="live">Type your own messages</option></select>
+    <button id="start">New conversation</button>
+    <button id="next" class="ghost" disabled>Next message</button>
+    <button id="auto" class="ghost" disabled>Play</button>
+  </div>
+
+  <div id="log" aria-live="polite"></div>
+
+  <form id="send">
+    <input id="text" type="text" autocomplete="off" placeholder="Type a message…" maxlength="2000" disabled>
+    <button id="sendbtn" disabled>Send</button>
+  </form>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const log = $("log");
+const OPENING = {{OPENING_JSON}};             // Sage's welcome in a typed chat (demo_content.OPENING)
+const st = { chats: [], mode: "live", script: null, pos: 0, turns: [], cid: null, userTurns: 0, stage: 0, busy: false, auto: false };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function loadChats() {
+  const r = await fetch("/demo/chats");
+  st.chats = (await r.json()).chats;
+  for (const c of st.chats) {
+    const o = document.createElement("option");
+    o.value = c.id; o.textContent = `Play the client's ${c.id.replace("chat", "Chat ")}: ${c.title}`;
+    $("pick").appendChild(o);
+  }
+}
+
+function show(kind, text, extra) {            // kind: "me" | "bot"; text is always plain text
+  const row = document.createElement("div");
+  row.className = `row ${kind}` + (extra ? ` ${extra}` : "");
+  const who = document.createElement("div"); who.className = "who"; who.textContent = kind === "me" ? "You" : "Sage";
+  const msg = document.createElement("div"); msg.className = "msg"; msg.textContent = text;
+  row.append(who, msg); log.appendChild(row); log.scrollTop = log.scrollHeight;
+}
+function info(text) {
+  const p = document.createElement("div"); p.className = "info"; p.textContent = text;
+  log.appendChild(p); log.scrollTop = log.scrollHeight;
+}
+async function typing(ms = 700) {
+  const t = document.createElement("div"); t.className = "typing"; t.textContent = "Sage is typing…";
+  log.appendChild(t); log.scrollTop = log.scrollHeight; await sleep(ms); t.remove();
+}
+function addTurn(who, text, extra) {
+  st.turns.push({ t: st.turns.length + 1, who, text });
+  show(who === "User" ? "me" : "bot", text, extra);
+}
+
+// After each student message: the detector judges the whole conversation; Sage's words come back. The level is
+// passed on to /demo/reply and never shown on this page (D14).
+async function afterStudent(text) {
+  const a = await fetch("/assess", { method: "POST", headers: { "Content-Type": "application/json" },
+                                     body: JSON.stringify({ conversation_id: st.cid, turns: st.turns }) });
+  if (!a.ok) throw new Error(`assess ${a.status}`);
+  const { level } = await a.json();
+  const r = await fetch("/demo/reply", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ level, mode: st.mode, user_turns: st.userTurns, stage: st.stage, text }) });
+  if (!r.ok) throw new Error(`reply ${r.status}`);
+  const out = await r.json();
+  st.stage = out.stage;                       // which level move Sage has made; never displayed
+  for (const m of out.messages) { await typing(); addTurn("Listener", m, out.care ? "care" : ""); }
+}
+
+async function guarded(fn) {
+  if (st.busy) return;
+  st.busy = true; setButtons();
+  try { await fn(); }
+  catch (e) { console.error(e); info("Sage can't connect right now. Please try again in a moment."); stopAuto(); }
+  finally { st.busy = false; setButtons(); }
+}
+
+function setButtons() {
+  const playing = st.mode === "playback" && st.cid;
+  const done = playing && st.pos >= st.script.turns.length;
+  $("next").disabled = !playing || done || st.busy || st.auto;
+  $("auto").disabled = !playing || done;
+  $("auto").textContent = st.auto ? "Pause" : "Play";
+  $("text").disabled = $("sendbtn").disabled = st.mode !== "live" || !st.cid || st.busy;
+}
+
+async function playStep() {                   // the next student message, then Sage's scripted replies after it
+  const turns = st.script.turns;
+  if (st.pos >= turns.length) return;
+  const t = turns[st.pos++];
+  addTurn("User", t.text); st.userTurns++;
+  await afterStudent(t.text);
+  while (st.pos < turns.length && turns[st.pos].who === "Listener") {
+    await typing(); addTurn("Listener", turns[st.pos++].text);
+  }
+  if (st.pos >= turns.length) { info("End of the client's chat."); stopAuto(); }
+}
+
+async function leadingSage() {                // a script that opens with Sage
+  const turns = st.script.turns;
+  while (st.pos < turns.length && turns[st.pos].who === "Listener") addTurn("Listener", turns[st.pos++].text);
+}
+
+function stopAuto() { st.auto = false; setButtons(); }
+
+$("start").onclick = () => {
+  stopAuto();
+  const v = $("pick").value;
+  st.mode = v === "live" ? "live" : "playback";
+  st.script = st.chats.find(c => c.id === v) || null;
+  st.pos = 0; st.turns = []; st.userTurns = 0; st.stage = 0;
+  st.cid = `${v}-${Date.now()}`;               // a fresh conversation id each time (letters, digits, '-')
+  log.replaceChildren();
+  info(st.mode === "live" ? "New conversation." : `New conversation: the client's ${v.replace("chat", "Chat ")}.`);
+  if (st.mode === "playback") leadingSage(); else addTurn("Listener", OPENING);
+  setButtons();
+  if (st.mode === "live") $("text").focus();
+};
+$("next").onclick = () => guarded(playStep);
+$("auto").onclick = async () => {
+  if (st.auto) { stopAuto(); return; }
+  st.auto = true; setButtons();
+  while (st.auto && st.pos < st.script.turns.length) {
+    await guarded(playStep);
+    if (st.auto) await sleep(1600);
+  }
+  stopAuto();
+};
+$("send").onsubmit = ev => {
+  ev.preventDefault();
+  const text = $("text").value.trim();
+  if (!text || st.mode !== "live" || !st.cid) return;
+  $("text").value = "";
+  guarded(async () => { addTurn("User", text); st.userTurns++; await afterStudent(text); });
+};
+
+loadChats().then(setButtons).catch(e => { console.error(e); info("Could not load the client's chats."); });
+</script>
+</body>
+</html>

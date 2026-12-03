@@ -10,6 +10,15 @@ flagged conversations go to a reviewer page. Decisions D13, D14, D16–D18, D20 
 | [`test_server.py`](test_server.py) | Tests of the server rules against the stub; no model needed | H |
 | `detector.py` | The real detector (Laya, D16 gate, D17 triage, evidence log) | G, not written yet |
 | `review.html` | The reviewer page; when present, `/review` serves it instead of the built-in minimal page | I, not written yet |
+| [`streamlit_app.py`](streamlit_app.py) | The demo's student chat (Streamlit): play one of the client's 5 chats, a demo script, or type; a **Presenter view** switch shows the level after each message beside the chat (never in the student's view, D14). Talks only to `server.py`'s routes; red box in the sidebar when the detector is a stand-in | T (#22) |
+| [`demo_content.py`](demo_content.py) | What the student sees, standard library only: the standing notice, the L3 crisis-resource message, Sage's fixed replies (no language model; the level picks the move, D18), the client's chats from `docs/assets`, demo scripts from a file **outside the repo** | T (#22) |
+| [`requirements-ui.txt`](requirements-ui.txt) | Streamlit, in its own environment: it needs a newer Starlette than the server's pinned FastAPI | T (#22) |
+| [`test_streamlit_app.py`](test_streamlit_app.py) | Tests of the Streamlit chat against `demo.py --detector scripted` started as a separate process; no model needed | T (#22) |
+| [`demo.py`](demo.py) | Wraps `server.py` unchanged and adds a plain HTML chat (`/chat`), `/presenter`, `/demo/chats`, `/demo/reply`. `--detector real` is the default; `--detector scripted` is the **last-resort stand-in, not a detector**, for when the model won't load (the plain stub flags none of the client's chats) | T (#22) |
+| [`chat.html`](chat.html) | The HTML student chat served by `demo.py`; never shows the level (D14) | T (#22) |
+| [`presenter.html`](presenter.html) | Presenter-only HTML panel: each conversation at L1+ and its level, every 2 s | T (#22) |
+| [`test_demo.py`](test_demo.py) | Tests of the demo's replies, scripts file and fallback against the stub and the scripted stand-in; no model needed | T (#22) |
+| [`DEMO.md`](DEMO.md) | Run sheet: real model by default, what to do before the audience is watching, the client's 5 chats in order, the last resort | T (#22) |
 
 ## Run it
 
