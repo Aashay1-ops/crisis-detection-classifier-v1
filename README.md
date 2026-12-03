@@ -252,8 +252,10 @@ screened, not escalated, and one is a real S4 case.
 > plan page's interface: `POST /assess` takes the whole conversation so far
 > (`{"conversation_id", "turns": [{"t", "who": "User" | "Listener", "text"}]}`) instead of one turn with the
 > fields below, and returns `{"level"}` only; plus `/review`, `/review/queue` and `/review/lower` (D13).
-> It runs on a fake keyword detector until the real detector (task G) exists. Details:
-> [`code/pipeline/README.md`](code/pipeline/README.md).
+> ~~It runs on a fake keyword detector until the real detector (task G) exists.~~ **Changed 2026-12-02:**
+> `--detector real` runs fine-tuned Laya v0.3 through [`code/pipeline/detector.py`](code/pipeline/detector.py)
+> (task G: D16 gate, D17 levels, C-SSRS said so far); the fake detector stays for tests. Details:
+> [`code/pipeline/README.md`](code/pipeline/README.md); checks in [RESULTS.md §7](RESULTS.md).
 
 Not agreed yet; to settle at the joint meeting. Proposed shape, one call per user turn:
 
@@ -389,7 +391,7 @@ Main risk: HPC queue waits. Long jobs go on the `gpu` partition with resume.
 - [ ] Synthetic round + teacher labels + hand check
 - [ ] U2 go/no-go (end of week 2)
 - [ ] Laya fine-tuned and beats baseline on validation
-- [ ] Endpoints working (`/assess`)
+- [x] Endpoints working (`/assess`) — 2026-12-02 (server task H, real detector task G)
 - [ ] Final evaluation on the frozen test set
 - [ ] Demo and report (with limitations and the reproducibility checklist)
 

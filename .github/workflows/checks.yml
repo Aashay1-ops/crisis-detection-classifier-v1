@@ -20,3 +20,15 @@ jobs:
           case "$BASE" in ""|0000000000000000000000000000000000000000) BASE="" ;; esac
           if [ -n "$BASE" ]; then export CHECK_RANGE="$BASE..HEAD"; fi
           bash .github/check-repo.sh
+
+  pipeline-tests:
+    # Task L: server + detector rules + the client's 5 chats, with the stub / a scripted fake. No model here.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r code/pipeline/requirements.txt
+      - run: python code/pipeline/detector.py selfcheck
+      - run: python -m pytest code/pipeline -q

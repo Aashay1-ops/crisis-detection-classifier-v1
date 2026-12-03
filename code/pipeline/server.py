@@ -223,12 +223,12 @@ document.querySelectorAll('form').forEach(f=>f.onsubmit=async ev=>{{ev.preventDe
 </script>"""
 
 
-def load_detector(kind, model):
+def load_detector(kind, model, log_dir=None):
     sys.path.insert(0, str(HERE))
     if kind == "stub":
         return importlib.import_module("stub_detector").load()
     mod = importlib.import_module("detector")                 # task G: code/pipeline/detector.py
-    return mod.load(model_dir=model)
+    return mod.load(model_dir=model, log_dir=log_dir)         # escalations.jsonl goes next to lowerings.jsonl
 
 
 def main():
@@ -246,7 +246,7 @@ def main():
     if len(hosts) > len(LOCAL_HOSTS):
         print(f"WARNING: listening on {a.host}. /review and /review/lower have no login, so anyone who can reach "
               "this address can read the queue (it holds quotes) and lower a level.", file=sys.stderr)
-    uvicorn.run(create_app(load_detector(a.detector, a.model), a.log_dir, hosts), host=a.host, port=a.port)
+    uvicorn.run(create_app(load_detector(a.detector, a.model, a.log_dir), a.log_dir, hosts), host=a.host, port=a.port)
 
 
 if __name__ == "__main__":
