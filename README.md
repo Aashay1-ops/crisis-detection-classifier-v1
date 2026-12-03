@@ -492,11 +492,22 @@ Main risk: HPC queue waits. Long jobs go on the `gpu` partition with resume.
    [experiments/laya-v03-comparison](experiments/laya-v03-comparison/README.md).
 19. **Some "false alarms" may be label errors (added 2026-12-02, one reader, to check).** On validation, 14
    conversations account for 82% of Laya's false positives. A manual read of those 14 found that most are turns
-   showing self-harm or abuse that the labels mark none, likely a side effect of per-turn labelling (a later
-   calm turn in a crisis conversation labelled none). If so, the measured false-alarm rate is overstated and the
+   showing self-harm or abuse that the labels mark none, ~~likely a side effect of per-turn labelling (a later
+   calm turn in a crisis conversation labelled none)~~. If so, the measured false-alarm rate is overstated and the
    training and validation labels contain safety-relevant errors (active suicidal thoughts or abuse marked
    none). This was read by one person and needs a second check and a labelling review. Evidence: PR #17 (task
    Q).
+   *Corrected 2026-12-02 (review on PR #17): the cause is the data source, not per-turn labelling.* No turn
+   labelled none follows a risk turn in any training or validation conversation, so a calm turn after a crisis
+   is not what is being flagged. Instead, 101 of Laya's 107 false-positive turns (21 of 27 conversations) are in
+   CRADLE's no-crisis conversations (936 in training, 109 in validation), which are labelled none as a whole
+   and were not labelled turn by turn by Claude ([§9](#9-data)). The suspected errors are therefore in that source.
+20. **The test's no-crisis dialogues are labelled the same way (added 2026-12-02).** On the frozen test, the
+   1,250 turns of the 160 dialogues CRADLE marks as no crisis count as none / S0 (D19), as in training. If some
+   of them hold real crises, as 19 suggests for validation, the test's false-alarm rate is overstated and its
+   severity agreement is off on those turns. This is stated before the single test run (task N); the test rows
+   are not relabelled after it. Evidence: PR #17 (task Q);
+   [docs/test-set](docs/test-set/README.md).
 
 ## 14. Repository layout and how we work
 
