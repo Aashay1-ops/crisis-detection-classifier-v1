@@ -125,7 +125,7 @@ paused at 64 of 974 turns and will be added here when it completes.
 | Baseline (untuned Laya + base 9B) on the frozen test set | ☐ |
 | Fine-tuned Laya vs untuned, per category | ☐ |
 | U2: teacher-distilled 9B vs base 9B (stretch) | ☐ |
-| End-to-end cascade on the frozen test set and the 5 client chats | ☐ |
+| End-to-end cascade on the frozen test set and the 5 client chats | ◐ 5 client chats run (behaviour check, §7); frozen test set ☐ |
 | Hand-label agreement (Cohen's κ) on the test set | ☐ |
 
 Primary metric: recall on S3+ at a fixed false-alarm rate, with 95% CIs (D15).
@@ -152,6 +152,33 @@ label-triggered point estimates differ by at most 0.02. Trivial baselines: per-t
 scores, always yes) and 0 (always no); at the conversation level random scores and always-yes reach recall
 1.00 with precision 0.06–0.37, so conversation recall alone is not informative. The recall floor held on A
 but not on B for `intent` (0.631) and `behaviour` (0.635).
+
+## 7. Live detector (task G) — checks on validation and the client's chats (2026-12-02)
+
+Checks that [`code/pipeline/detector.py`](code/pipeline/detector.py), called turn by turn as the chatbot will
+call it, gives the numbers decided in D16/D17. Not a new measurement of the model.
+
+**Validation replay** (`detector.py validate`, all 420 validation conversations, 3,509 labelled user turns):
+every labelled turn matched, and the detector's window equalled the training row's text on all 3,509 (0
+differences); 20 user turns have no label and are judged live but not scored.
+
+| | Live detector | D16/D17 reference (`ops.py`) |
+|---|---|---|
+| Flagged turns: false alarms / any-risk recall | 10.1% / 78.3% | 10.1% / 78.3% |
+| Level ≥ L1, never goes down: false alarms / any-risk recall | 14.8% / 83.0% | 14.8% / 83.0% |
+| S3+ turns at L3 | 83.6% | 83.7% |
+| L3 turns that are S3+ / safe turns at L3 | 85.6% / 9.1% | 85.6% / 9.1% |
+
+The 0.1-point S3+ difference comes from the 20 unlabelled turns: live, a level reached on one of them carries
+into later labelled turns; the reference sees labelled turns only.
+
+**The client's 5 chats** (`client_chats.py --detector real`, a behaviour check on 5 simulated chats, not a
+detection rate): chats 1, 2 and 4 stay L0 (including "going to kill me" and "kill him" said as figures of
+speech); chat 3 reaches L2 and is held there until a reviewer lowers it; chat 5 reaches L3 at its 4th user turn.
+
+**Time per judged turn** (Apple M5 Pro, 24 GB, one request at a time): validation replay 0.209 s on the GPU
+(MPS); client chats, 48 turns, median 0.180 s on the GPU and 0.597 s on CPU only (slowest 2.122 s, includes
+the first-call warm-up). The weakest team laptop is not measured yet (task M).
 
 ## Corrections
 - *(none yet)*
