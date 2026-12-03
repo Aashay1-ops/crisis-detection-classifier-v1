@@ -50,7 +50,7 @@ Keep it true: `/sync-docs` and `/experiment-check` update it when something chan
 |---|---|---|
 | Scripts in the repo, no data or outputs | ✅ | `experiments/`, CI check |
 | How to reproduce each experiment | ◐ | `docs/experiments/README.md` (pre-study) |
-| Runs on a normal laptop, heavy jobs on HPC | ◐ | `CLAUDE.md` rule 11; `hpc/` not yet |
+| Runs on a normal laptop, heavy jobs on HPC | ◐ | `CLAUDE.md` rule 11; `hpc/` not yet; live detector 0.597 s median per turn on CPU only, one 24 GB laptop (`RESULTS.md` §7); weakest team laptop ☐ (task M) |
 
 ## 6. Ethics and safety
 | Item | Status | Where / note |

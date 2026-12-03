@@ -8,7 +8,9 @@ flagged conversations go to a reviewer page. Decisions D13, D14, D16–D18, D20 
 | [`server.py`](server.py) | FastAPI server: `POST /assess`, `GET /review`, `GET /review/queue`, `POST /review/lower`, `GET /health`, `/docs` | H |
 | [`stub_detector.py`](stub_detector.py) | **Fake** detector (a few keywords, not Laya) with the detector interface, so H, I and L can work before G | H (until G) |
 | [`test_server.py`](test_server.py) | Tests of the server rules against the stub; no model needed | H |
-| `detector.py` | The real detector (Laya, D16 gate, D17 triage, evidence log) | G, not written yet |
+| [`detector.py`](detector.py) | The real detector: Laya + its calibration → D16 gate 0.98726 → D17 levels (never go down) → C-SSRS said so far → `escalations.jsonl`. Refuses a model or calibration whose hash differs from `code/laya/cssrs_cuts.json`. `selfcheck` (rules, no model) and `validate` (replays validation through `assess()`) | G |
+| [`client_chats.py`](client_chats.py) | The client's 5 chats through `/assess`, turn by turn; prints levels and time per turn, no text | L, M |
+| [`test_e2e.py`](test_e2e.py) | The 5 chats end to end with the real detector rules and a scripted fake in place of Laya (runs in CI) | L |
 | `review.html` | The reviewer page; when present, `/review` serves it instead of the built-in minimal page | I, not written yet |
 
 ## Run it
@@ -16,7 +18,16 @@ flagged conversations go to a reviewer page. Decisions D13, D14, D16–D18, D20 
 ```
 pip install -r code/pipeline/requirements.txt          # fastapi, uvicorn (+ httpx, pytest for tests)
 python code/pipeline/server.py --detector stub --log-dir ~/crisis-detector-logs
-python -m pytest code/pipeline/test_server.py -q
+python -m pytest code/pipeline -q                      # server, detector rules, 5 client chats (no model; also in CI)
+python code/pipeline/detector.py selfcheck
+```
+
+The real detector needs `laya==0.4.35` and `torch` as well (not in `requirements.txt`, so CI stays light):
+
+```
+python code/pipeline/server.py --detector real --model <.../6-laya-model-v0.3> --log-dir ~/crisis-detector-logs
+python code/pipeline/client_chats.py --detector real --model <.../6-laya-model-v0.3> [--device cpu]
+python code/pipeline/detector.py validate --model <.../6-laya-model-v0.3> --data <shared data folder> --out <folder outside the repo>
 ```
 
 Then open `http://127.0.0.1:8000/docs` (API page for the chatbot team) and `http://127.0.0.1:8000/review`.
