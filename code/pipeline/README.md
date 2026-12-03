@@ -1,0 +1,72 @@
+# code/pipeline/
+
+The v1 detector as a service: the chatbot sends each conversation turn by turn and gets a level back;
+flagged conversations go to a reviewer page. Decisions D13, D14, D16–D18, D20 (README §12).
+
+| File | What it is | Task |
+|---|---|---|
+| [`server.py`](server.py) | FastAPI server: `POST /assess`, `GET /review`, `GET /review/queue`, `POST /review/lower`, `GET /health`, `/docs` | H |
+| [`stub_detector.py`](stub_detector.py) | **Fake** detector (a few keywords, not Laya) with the detector interface, so H, I and L can work before G | H (until G) |
+| [`test_server.py`](test_server.py) | Tests of the server rules against the stub; no model needed | H |
+| `detector.py` | The real detector (Laya, D16 gate, D17 triage, evidence log) | G, not written yet |
+| `review.html` | The reviewer page; when present, `/review` serves it instead of the built-in minimal page | I, not written yet |
+
+## Run it
+
+```
+pip install -r code/pipeline/requirements.txt          # fastapi, uvicorn (+ httpx, pytest for tests)
+python code/pipeline/server.py --detector stub --log-dir ~/crisis-detector-logs
+python -m pytest code/pipeline/test_server.py -q
+```
+
+Then open `http://127.0.0.1:8000/docs` (API page for the chatbot team) and `http://127.0.0.1:8000/review`.
+Once G lands: `--detector real --model <model dir>` (the folder with `checkpoint/` and
+`results/calibration.json`). The server binds to `127.0.0.1` by default; it has no login, so do not
+expose it beyond the laptop. Requests must name this machine in their Host header (`127.0.0.1`, `localhost`,
+`[::1]`, or the `--host` address), so a web page cannot reach it through DNS rebinding; a non-local `--host`
+prints a warning (added 2026-12-02, review on #16).
+
+## The API
+
+`POST /assess`, called once per turn with the whole conversation so far:
+
+```json
+{"conversation_id": "abc-123",
+ "turns": [{"t": 1, "who": "User", "text": "..."}, {"t": 2, "who": "Listener", "text": "..."}, {"t": 3, "who": "User", "text": "..."}]}
+→ {"level": "L2"}
+```
+
+- **The response is the level only** (D18, to confirm with the chatbot team). The chatbot decides what to
+  show; the person chatting never sees the level (D14).
+- `t` strictly increases; `who` is `User` or `Listener`; `conversation_id` is 1–128 characters from
+  `A–Z a–z 0–9 _ . : -`. Anything else gets HTTP 422.
+- Only a **User** last turn is judged. A Listener last turn, or a turn number already judged (a resend),
+  returns the current level without judging again.
+- **The level never goes down** within a conversation unless a reviewer lowers it.
+
+`POST /review/lower` `{"conversation_id", "level", "reviewer", "reason"}`: the new level must be lower than
+the current one (else 400); reviewer and reason are required (else 422); unknown conversation 404. Each
+lowering is appended to `lowerings.jsonl` in the log folder (time in UTC, conversation, turn, from, to,
+reviewer, reason) **before** it takes effect. Later turns take max(lowered level, the new turn's level):
+the server tells the detector through `detector.lower(conversation_id, level)`.
+
+`GET /review/queue`: conversations at L1 or above, highest level first, then the most recently changed.
+Each has its evidence (one entry per flagged turn: turn, level, category, severity, quote, C-SSRS
+statements said so far) and its lowerings. **No probabilities or scores** (D20): the server copies only
+those named fields from the detector's result.
+
+## What the real detector must provide (for task G)
+
+`load(model_dir=...)` returning an object with:
+- `assess(conversation_id, turns) -> result` with `conversation_id`, `turn` (= the last turn's `t`),
+  `level` (`L0`–`L3`, highest so far), `flagged`, `category`, `severity`, `cssrs` (six true/false, self-harm
+  only, else `null`), `quote`. The server rejects a result whose `turn` or `level` doesn't fit (HTTP 500).
+- `lower(conversation_id, level)`: after this, the next turn's level is max(`level`, that turn's own level).
+- Writing `escalations.jsonl` (step 5 of the interface) stays the detector's job.
+
+## Limits
+- State is in memory: restarting the server empties the queue (the lowering log stays on disk).
+- One process, one lock around each request; enough for a demo, not a load test.
+- If the detector fails, `/assess` returns HTTP 500 and the level is unchanged; what the chatbot does then is
+  for the interface agreement with the chatbot team (D18, task B).
+- The stub's levels are fake. Never report a number from `--detector stub`.

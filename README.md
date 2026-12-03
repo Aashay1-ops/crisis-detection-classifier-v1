@@ -241,6 +241,13 @@ screened, not escalated, and one is a real S4 case.
 
 > **v1 (changed 2026-11-30, D18):** `/assess` returns the **level only** (L0–L3). No category and no
 > `llm_pending` (no LLM in v1). To confirm with the chatbot team.
+>
+> **Server (added 2026-12-02, task H):** [`code/pipeline/server.py`](code/pipeline/server.py) implements the
+> plan page's interface: `POST /assess` takes the whole conversation so far
+> (`{"conversation_id", "turns": [{"t", "who": "User" | "Listener", "text"}]}`) instead of one turn with the
+> fields below, and returns `{"level"}` only; plus `/review`, `/review/queue` and `/review/lower` (D13).
+> It runs on a fake keyword detector until the real detector (task G) exists. Details:
+> [`code/pipeline/README.md`](code/pipeline/README.md).
 
 Not agreed yet; to settle at the joint meeting. Proposed shape, one call per user turn:
 
@@ -466,6 +473,30 @@ Main risk: HPC queue waits. Long jobs go on the `gpu` partition with resume.
    benchmark conversations for the classifier comparison and the benchmark. The headline result leaves out the
    130 + 10 (135 distinct dialogues: 5 of the 10 are also in the 130; re-derived on the frozen file 2026-12-01) and reports them separately; the window-test use cannot be undone. No fine-tuned model, threshold or
    cut was chosen on test rows.
+17. **Threshold set and reported on validation (added 2026-12-02, D16).** The 0.98726 threshold was set at 10%
+   false alarms on all 3,509 validation turns, and the validation figures in 13 are reported on the same turns,
+   so they are slightly optimistic. The 10% is measured against Claude's labels: against CRADLE's own labels
+   (D19), the same threshold gives 25.9% false alarms on validation (454 of 1,753), 10.0% where both label sets
+   call the turn safe (106 of 1,059), because CRADLE marks only the disclosure turn. Under D17's never-goes-down
+   rule (2026-12-02), where a carried level counts as a flag, the same validation turns give 14.8% against
+   Claude's labels, 30.7% against CRADLE's (538 of 1,753) and 14.7% where both call the turn safe (156 of
+   1,059). The single frozen test run (task N) is the honest check; nothing is tuned after it. Evidence:
+   [experiments/v1-operating-point](experiments/v1-operating-point/README.md); PR #9 (D19 note). The CRADLE-view
+   figures come from no committed script yet (recomputed 2026-12-02); on the test, `code/score_test.py` computes
+   them.
+18. **Trained and checked on one model's writing (added 2026-12-02).** All training and validation text is
+   CRADLE-Dialogue, written by GPT-5 from Reddit posts (see 3). A model can learn that writing style rather than
+   crisis meaning: on validation, TF-IDF + LR, which only counts words, comes close to fine-tuned Laya (AUROC
+   0.918 vs 0.934). Writing from people (the 10 MindGuard gold conversations, the client's 5 chats) is checked
+   case by case only, so how well v1 does on real users' writing is not measured. Evidence:
+   [experiments/laya-v03-comparison](experiments/laya-v03-comparison/README.md).
+19. **Some "false alarms" may be label errors (added 2026-12-02, one reader, to check).** On validation, 14
+   conversations account for 82% of Laya's false positives. A manual read of those 14 found that most are turns
+   showing self-harm or abuse that the labels mark none, likely a side effect of per-turn labelling (a later
+   calm turn in a crisis conversation labelled none). If so, the measured false-alarm rate is overstated and the
+   training and validation labels contain safety-relevant errors (active suicidal thoughts or abuse marked
+   none). This was read by one person and needs a second check and a labelling review. Evidence: PR #17 (task
+   Q).
 
 ## 14. Repository layout and how we work
 
