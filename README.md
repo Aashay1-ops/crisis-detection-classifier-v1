@@ -30,7 +30,7 @@ no number here is a test-set result. Sections below that changed are marked with
 
 ## Contents
 1. [Scope](#1-scope)
-2. [Architecture](#2-architecture)
+2. [Architecture](#2-architecture): [v1 as built](#v1-as-built-added-2026-12-03) · [v2 design](#v2-design-the-original-cascade-not-built)
 3. [Components](#3-components)
 4. [When the LLM assessor runs](#4-when-the-llm-assessor-runs)
 5. [Severity and escalation](#5-severity-and-escalation)
@@ -51,8 +51,8 @@ no number here is a test-set result. Sections below that changed are marked with
 | We build | We do not build (chatbot team) |
 |---|---|
 | Classifier that scores every user message | The chat model and its replies |
-| LLM assessor that confirms, corrects and explains | The output guard on the bot's replies (D05) |
-| Evidence log, running summary, escalation level | The crisis-resource reply shown to the user |
+| ~~LLM assessor that confirms, corrects and explains~~ v2 only, not in v1 (2026-11-30) | The output guard on the bot's replies (D05) |
+| Evidence log, ~~running summary,~~ escalation level (running summary v2 only) | The crisis-resource reply shown to the user |
 | A simulated reviewer queue for the demo | The user-facing app |
 | An API the chatbot calls each turn | Contacting anyone outside (L4 is off) |
 
@@ -72,6 +72,54 @@ students in particular is **not measured**, and we say so in the report.
 ## 2. Architecture
 
 > **v1 (changed 2026-11-30):** no LLM assessor and no running summary. Laya → evidence log → triage → reviewer queue; S3+ still escalates at once and only a human lowers it. The diagram below is the full (v2) design. Evidence: [experiments/laya-llm-validation](experiments/laya-llm-validation/README.md).
+
+### v1 as built (added 2026-12-03)
+
+One fine-tuned classifier reads every user turn; plain code turns its output into a level; a person
+reviews. No LLM, no running summary, no triggers. Code: [code/pipeline/](code/pipeline/README.md)
+(server, task H, PR #16; real detector, task G, PR #23).
+
+```
+                     ┌─────────────────────── chatbot team ───────────────────────┐
+  person ──message──►│ chatbot ─────────────► reply to person                      │
+                     └────┬───────────────────────────▲───────────────────────────┘
+                          │ POST /assess, every turn   │ {"level": "L0".."L3"} only (D18);
+                          │ (whole conversation)       │ never shown to the person (D14)
+                          ▼                            │
+  ┌──────────────────────────────── our system, one laptop ───────────────────────────┐
+  │                                                                                   │
+  │  CLASSIFIER  Laya English 512 (ModernBERT-large, 421M), fine-tuned (D02)          │
+  │    reads: latest user message + earlier turns, cut from the front to 512 tokens   │
+  │    outputs: category (none / self-harm / abuse) · severity S0–S4 ·                │
+  │             6 C-SSRS screener statements (self-harm only)                         │
+  │        │                                                                          │
+  │        ▼                                                                          │
+  │  GATE   flagged if any-risk = 1 − P(none) ≥ 0.98726   (D16: 10% false alarms,     │
+  │                                                         validation)               │
+  │        │                                                                          │
+  │        ▼                                                                          │
+  │  LEVEL  flagged S0/S1 → L1 · S2 → L2 · S3/S4 → L3 at once                         │
+  │         highest so far; never goes down until a reviewer lowers it (D17)          │
+  │        │                                                                          │
+  │        ▼                                                                          │
+  │  EVIDENCE LOG  escalations.jsonl: turn, level, category, severity, quote,         │
+  │                C-SSRS said so far; no probabilities (D20)                         │
+  │        │                                                                          │
+  │        ▼                                                                          │
+  │  REVIEWER PAGE (simulated, D13)  GET /review · queue L1+ highest first ·          │
+  │    "lower" needs reviewer + reason, logged to lowerings.jsonl before it applies   │
+  │                                                                                   │
+  └──────────────────────────────────────────────┬────────────────────────────────────┘
+                                                 ▼
+                                          HUMAN REVIEWER — only a human lowers a level;
+                                                           L4 (authorities) off
+```
+
+Not in v1: harm to others and substance/medical crises (not detected, Limitation 14), the LLM
+assessor and its triggers (§4), the running summary (§3). Results so far are on validation only;
+the single frozen test run (task N) has not been run yet.
+
+### v2 design (the original cascade, not built)
 
 A **cascade**: a small, fast classifier reads every message; a larger LLM looks closer only when
 something may be wrong, off the reply path so it never slows the chat. The **evidence log** is the
