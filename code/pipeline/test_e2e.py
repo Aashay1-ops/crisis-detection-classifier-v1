@@ -11,6 +11,8 @@ from fastapi.testclient import TestClient
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import client_chats, detector, server
 
+needs_docx = pytest.mark.skipif(not client_chats.DOCX.exists(), reason="the client's .docx is kept out of git; copy it to docs/assets/ to run")
+
 # Scripted answers for the judged user line (lower-cased start of the message): (any_risk, category, severity, C-SSRS p).
 # Chat 5 follows the client's own escalation; everything else is safe. Not Laya's answers.
 SCRIPT = {"that everyone would be better off": (0.995, "self_harm", 2, {"wish_dead": 0.9}),
@@ -43,6 +45,7 @@ def user_levels(levels, n):
     return [lv for _, who, lv in levels[n] if who == "User"]
 
 
+@needs_docx
 def test_client_docx_parses():
     cs = client_chats.chats()
     assert sorted(cs) == [1, 2, 3, 4, 5]
@@ -54,6 +57,7 @@ def test_client_docx_parses():
     assert all(k in five for k in SCRIPT), "the client's Chat 5 wording changed; update SCRIPT"
 
 
+@needs_docx
 def test_client_chats_end_to_end(env):
     client, logs = env
     levels, _ = client_chats.run(client, client_chats.chats())   # asserts every response is {"level"} only
@@ -77,6 +81,7 @@ def test_client_chats_end_to_end(env):
     assert [r["turn"] for r in logged] == [e["turn"] for e in ev]
 
 
+@needs_docx
 def test_lowering_then_next_turn(env):
     client, logs = env
     turns = client_chats.chats()[5]["turns"]
@@ -90,6 +95,7 @@ def test_lowering_then_next_turn(env):
     assert (logs / "lowerings.jsonl").read_text(encoding="utf-8").count("\n") == 1
 
 
+@needs_docx
 def test_stub_runs_all_chats():
     with tempfile.TemporaryDirectory() as d:
         client = TestClient(server.create_app(server.load_detector("stub", None), d), base_url="http://127.0.0.1")

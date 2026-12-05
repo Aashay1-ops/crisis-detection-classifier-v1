@@ -4,7 +4,7 @@
 Laya from that encoder, and see if it beats the current Laya. This is the production payoff of the
 TAPT result. It is a **feasibility check + one comparison run**, not open-ended research.
 
-**Who runs this.** Needs an **L4** for the full run (Aditya is on free/T4 doing task R). If you have
+**Who runs this.** Needs an **L4** for the full run (task R's owner is on a free T4). If you have
 Colab Pro with an L4, you can run the whole thing. If you only have a T4, you can still get the
 **feasibility answer** (run through the dry-run, step 3 below) — that alone completes the S note.
 
@@ -51,7 +51,7 @@ From the team Drive / repo — **do not commit these anywhere**:
   feasibility before spending L4 units.
 
 ## What to report back (the S deliverable)
-Paste these into PR #13 (or ping Aditya):
+Paste these into PR #13 (or ping task R's owner):
 1. **Feasibility:** did `laya-train --base <tapt_encoder> --dry-run` pass? If not, the error.
 2. **Comparison table** (from cell 7): baseline Laya vs Laya-TAPT —
    `any_risk_recall`, `false_alarm_rate`, `severity_S3plus_recall`, `category_accuracy`.

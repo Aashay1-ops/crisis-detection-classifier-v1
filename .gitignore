@@ -16,7 +16,7 @@ checkpoints/
 *.tsv
 *.xlsx
 *.docx
-!docs/assets/MindBridgeCare_ChatbotClassifier_5chats_Oct9_2026.docx
+# The client's example chats (docs/assets/*.docx) are kept out of git (2026-12-04): the repo is going public.
 *.zip
 *.arrow
 *.pkl

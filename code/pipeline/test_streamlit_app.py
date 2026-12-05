@@ -80,6 +80,9 @@ def queue(server):
     return json.load(urllib.request.urlopen(server + "/review/queue"))["conversations"]
 
 
+needs_docx = pytest.mark.skipif(not demo.CLIENT_DOCX.exists(), reason="the client's .docx is kept out of git; copy it to docs/assets/ to run")
+
+
 def chat(n):
     return next(c for c in demo.load_client_chats() if c["id"] == f"chat{n}")
 
@@ -88,6 +91,7 @@ def pick(at, n):
     at.selectbox(key="pick").set_value(next(o for o in at.selectbox(key="pick").options if f"Chat {n}:" in o)).run()
 
 
+@needs_docx
 def test_playback_of_chat5_rises_and_never_shows_the_level(server, monkeypatch):
     at = new_app(server, monkeypatch)
     assert demo.STANDING_NOTICE in [x.value for x in at.main.info]
@@ -105,6 +109,7 @@ def test_playback_of_chat5_rises_and_never_shows_the_level(server, monkeypatch):
     assert len(mine) == 1 and mine[0]["level"] == "L3"               # the reviewer sees it
 
 
+@needs_docx
 def test_play_runs_to_the_end(server, monkeypatch):
     at = new_app(server, monkeypatch)
     pick(at, 3)

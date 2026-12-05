@@ -107,7 +107,7 @@ probability 0.15, on a Colab T4. ~3.5–4 h end to end.
 Three separate studies now agree that **combining a second signal** with the strong single classifier
 does **not** beat it at matched false alarms:
 
-1. The LLM-assessor validation (Chirag, 2026-11-30) — no raise/replace/veto setup beat Laya; LLM
+1. The LLM-assessor validation (2026-11-30) — no raise/replace/veto setup beat Laya; LLM
    dropped from v1 (decision D04).
 2. [classifier-comparison](../classifier-comparison/README.md) ensembles — no ensemble beat the best
    single member.
