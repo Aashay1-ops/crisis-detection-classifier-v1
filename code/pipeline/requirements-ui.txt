@@ -1,0 +1,3 @@
+streamlit==1.68.0
+# tests only (test_streamlit_app.py; it starts demo.py with the server environment)
+pytest==8.3.4

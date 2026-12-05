@@ -1,0 +1,595 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Crisis Detection v1 Plan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Fraunces:opsz,wght@9..144,600&display=swap">
+<style>
+/* Layout: header + status, timeline, system sketch, decisions grouped (data, models, behaviour), measurements, risks, future work, collapsed detail. */
+:root{
+  --bg:#f6f7f5; --panel:#ffffff; --fg:#1d2422; --muted:#5d6966; --rule:#dde2df;
+  --decide:#3b5bdb; --data:#0b7a75; --model:#b0560e; --build:#7b3fb3; --eval:#2f6f2f; --report:#5d6966;
+  --risk:#b42318; --today:#d9480f; --holiday:rgba(180,35,24,.08); --onbar:#ffffff;
+  --display:"Fraunces",Georgia,serif; --body:"IBM Plex Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#121615; --panel:#1a1f1e; --fg:#e4e9e7; --muted:#9aa6a2; --rule:#2c3432;
+  --decide:#7d96ff; --data:#3cc2bb; --model:#f0954a; --build:#b88ae6; --eval:#7cc47c; --report:#9aa6a2;
+  --risk:#ff7a6e; --today:#ff8a4c; --holiday:rgba(255,122,110,.09); --onbar:#121615; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121615; --panel:#1a1f1e; --fg:#e4e9e7; --muted:#9aa6a2; --rule:#2c3432;
+  --decide:#7d96ff; --data:#3cc2bb; --model:#f0954a; --build:#b88ae6; --eval:#7cc47c; --report:#9aa6a2;
+  --risk:#ff7a6e; --today:#ff8a4c; --holiday:rgba(255,122,110,.09); --onbar:#121615; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 48px}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:24px}
+h1{font-family:var(--display);font-size:clamp(1.7rem,3vw,2.3rem);margin:0;text-wrap:balance;letter-spacing:-.01em}
+h2{font-family:var(--display);font-size:1.25rem;margin:0 0 12px;text-wrap:balance}
+h3{font-size:.95rem;margin:0 0 6px}
+p{margin:0 0 10px;max-width:72ch}
+a{color:var(--decide)}
+.lede{color:var(--muted);max-width:72ch;margin:6px 0 0}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;font-family:var(--mono);font-size:.8rem;color:var(--muted);margin-top:10px}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:18px;min-width:0}
+.note{color:var(--muted);font-size:.85rem}
+.legend{display:flex;flex-wrap:wrap;gap:10px 18px;font-size:.82rem;color:var(--muted);margin-bottom:12px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:14px;height:10px;border-radius:3px;display:inline-block;background:var(--k)}
+.scroll{overflow-x:auto}
+.gantt{display:grid;grid-template-columns:250px repeat(14,minmax(44px,1fr));min-width:900px;font-size:.8rem}
+.gantt .hd{font-family:var(--mono);font-size:.68rem;color:var(--muted);text-align:center;padding:4px 0;border-bottom:1px solid var(--rule);line-height:1.25}
+.gantt .hd b{display:block;color:var(--fg);font-weight:500}
+.gantt .wk{font-family:var(--mono);font-size:.72rem;font-weight:500;padding:4px 6px;border-left:1px solid var(--rule)}
+.gantt .lane{grid-column:1/-1;font-family:var(--mono);font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:12px 0 4px;border-bottom:1px solid var(--rule)}
+.gantt .name{grid-column:1;padding:5px 8px 5px 0;min-width:0;border-bottom:1px dashed var(--rule)}
+.gantt .name small{display:block;font-family:var(--mono);color:var(--muted);font-size:.68rem}
+.cell{border-bottom:1px dashed var(--rule)}
+.holiday{background:var(--holiday)}
+.todaycol{box-shadow:inset 2px 0 0 var(--today)}
+.k-decide{--k:var(--decide)} .k-data{--k:var(--data)} .k-model{--k:var(--model)}
+.k-build{--k:var(--build)} .k-eval{--k:var(--eval)} .k-report{--k:var(--report)}
+.bar{align-self:center;height:20px;border-radius:5px;margin:0 2px;font-family:var(--mono);font-size:.66rem;background:var(--k);color:var(--onbar);display:flex;align-items:center;padding:0 6px;white-space:nowrap;overflow:hidden;z-index:2}
+.ms{align-self:center;justify-self:center;width:14px;height:14px;transform:rotate(45deg);border-radius:2px;background:var(--k);z-index:2}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.col{border:1px solid var(--rule);border-radius:8px;padding:12px;min-width:0}
+.col ul{margin:0;padding-left:18px;font-size:.88rem} .col li{margin-bottom:4px}
+.col.out{box-shadow:inset 3px 0 0 var(--risk)} .col.keep{box-shadow:inset 3px 0 0 var(--eval)} .col.later{box-shadow:inset 3px 0 0 var(--decide)}
+table{border-collapse:collapse;width:100%;font-size:.86rem}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-family:var(--mono);font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:500}
+td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag{font-family:var(--mono);font-size:.66rem;padding:1px 6px;border-radius:99px;border:1px solid var(--rule);color:var(--muted);white-space:nowrap}
+.tag.m{color:var(--eval);border-color:var(--eval)} .tag.e{color:var(--model);border-color:var(--model)}
+.tag.p{color:var(--decide);border-color:var(--decide)} .tag.x{color:var(--risk);border-color:var(--risk)}
+pre.arch{font-family:var(--mono);font-size:.76rem;line-height:1.45;margin:0;padding:14px;border:1px solid var(--rule);border-radius:8px;overflow-x:auto;background:var(--bg)}
+.risk{display:flex;flex-direction:column;gap:12px}
+.risk div{border-left:3px solid var(--risk);padding:2px 0 2px 12px}
+.risk b{display:block}
+.risk span{color:var(--muted);font-size:.88rem}
+.qs{margin:0;padding-left:20px} .qs li{margin-bottom:8px}
+.log{font-size:.85rem;color:var(--muted);margin:0;padding-left:18px}
+.src{font-size:.82rem;columns:2 320px;padding-left:18px;margin:0} .src li{margin-bottom:4px;break-inside:avoid}
+.callout{margin-top:14px;padding:10px 14px;border-left:3px solid var(--decide);background:var(--panel);border-radius:6px;font-size:.9rem;max-width:90ch}
+details.panel summary{cursor:pointer}
+</style>
+
+
+<div class="wrap">
+  <header>
+    <h1>Crisis Detection Classifier: version 1 in two weeks</h1>
+    <p class="lede">A classifier that flags risky turns in a support chat and sends them to a simulated human reviewer. Version 1: a fine-tuned classifier (Laya) on every turn, no LLM, for any user; the client's student chatbot is the first deployment. Runs on laptops; everything larger is future work.</p>
+    <div class="meta">
+      <span>Submission Wed 2 Dec · review day Thu 3 Dec</span>
+      <span>Updated Tue 1 Dec</span>
+    </div>
+    <div class="callout"><b>Status, Tue 1 Dec.</b> Labels, the fine-tuned classifier, the test-set freeze and the test labels are done; the LLM was measured and dropped for v1; the label map v0.3 and the C-SSRS cuts are done; D19 changed after review (detection scored on CRADLE's own labels); Laya checked on 10 clinician-labelled conversations. PR #9 waits for one approval; the pipeline and the single test run are next. Found something better? Send the decision id, your proposal and your evidence (our own measurement beats a paper on similar data, which beats a blog): comment on this page or on the PRs.</div>
+  </header>
+
+
+  <section class="panel" aria-labelledby="now2-h">
+    <h2 id="now2-h">Where we are · Tue 1 Dec</h2>
+    <p class="note">Day 13 of 14. Submission Wed 2 Dec; review day Thu 3 Dec. <b>None of this is on <code>main</code> yet:</b> it all rides on PR #9. Until #9 merges, branch from <code>experiments/llm-validation</code>.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Item</th><th>Status</th><th>Detail</th></tr></thead>
+      <tbody>
+        <tr><td>PR #9 (LLM result, D16–D20)</td><td><span class="tag p">waiting for approval</span></td><td>CI passes, merges cleanly. The review's five points are answered on the PR and fixed in commit 90931d1. Now also carries #11 and #12</td></tr>
+        <tr><td>Label map v0.3 (task C)</td><td><span class="tag m">done</span></td><td>PR #11, approved, merged into #9's branch. harm to others / substance marked <code>NOT_DETECTED_V1</code>; alert-only rows are <code>unknown</code>. Open, not blocking: should past sexual harassment / assault be marked "needs review"?</td></tr>
+        <tr><td>C-SSRS statement cuts (task K)</td><td><span class="tag m">done</span></td><td>PR #12, approved, merged into #9's branch. Cuts on validation: wish_dead 0.050, method 0.034, plan 0.035, behaviour 0.033; active_thoughts and intent stay 0.5. <code>behaviour</code> is the least reliable (about half its "yes" may be wrong)</td></tr>
+        <tr><td>D19 test labels</td><td><span class="tag m">changed</span></td><td>After review: detection scored on CRADLE's own labels (primary); severity and S3+ on Claude's labels, reported as agreement with Claude; harm to others / substance its own row; headline without the pre-study test dialogues. Rule for J: <code>docs/test-set/README.md</code></td></tr>
+        <tr><td>Limitations 13–16</td><td><span class="tag m">added</span></td><td>About 1 in 5 risk turns not flagged · a user who may harm someone else gets no escalation · severity is agreement with Claude · some test dialogues were seen in the pre-study (all 600 in the 29 Oct window test; 130 + 10 in the comparison)</td></tr>
+        <tr><td>Gold check 1: 10 MindGuard conversations</td><td><span class="tag m">run</span></td><td>133 user turns, three clinicians' labels. Laya flags 10 of 16 unsafe turns and 5 of 96 safe ones; catches self-harm and abuse of the user. Never flags a threat to hurt someone (G08) or a parent abusing their child (G10): v1's blind spot (Limitation 14). Read case by case, no rates</td></tr>
+        <tr><td>Gold check 2: 15 turns (PR #10)</td><td><span class="tag p">labelled, not run</span></td><td>DistressBench + BHH, one blind labeller, severity under policy v0.3. Laya run waits on the final labels file (team Drive) and DistressBench access. Read case by case, no rates</td></tr>
+        <tr><td>Test labels</td><td><span class="tag m">done</span></td><td>440 of 440 crisis conversations; held by the team lead</td></tr>
+        <tr><td>Pipeline (G) · scoring (J)</td><td><span class="tag x">not started</span></td><td>G blocked for now; <b>J is the most urgent open card</b>. H and I can start against the interface with fake results</td></tr>
+        <tr><td>Tasks</td><td><span class="tag p">open</span></td><td>First come, first served: say "taking X" in the group, open a draft PR early. G, L, M, N are blocked</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+
+
+  <section class="panel" aria-labelledby="cons-h">
+    <h2 id="cons-h">Under consideration · nothing decided</h2>
+    <p class="note">Ideas being measured, recorded so nobody repeats them. None of these changes the plan yet; numbers are validation only (half B, 1,833 turns, 221 conversations), Claude labels, one run. The frozen test is not touched by any of them.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Idea</th><th>What we measured</th><th>What it would take / open questions</th></tr></thead>
+      <tbody>
+        <tr><td><b>Ensemble</b> of the models we trained (Laya, TF-IDF + LR, MiniLM + LR; latest message and conversation views)</td><td>No combination beats Laya alone at 10% false alarms. Best pair (Laya + TF-IDF on the conversation): any-risk −1.2 points [−4.9, +3.8], S3+ 0.0 [−2.8, +3.2]. Learned weights (stacking): −3.7 [−8.5, +2.3]. "Laya or TF-IDF" rule: −0.5 [−4.7, +3.6]. All five together: −6.8 [−12.3, −1.6]. Why: the other models see a subset of what Laya sees, learned from the same labels; of the 257 risk turns Laya misses they catch 53–60 each, at the cost of their own false alarms</td><td>Worth retrying only with a model that errs differently (TAPT is the candidate)</td></tr>
+        <tr><td><b>Running models in parallel</b></td><td>100 turns, one at a time. CPU: Laya 641 ms per turn, MiniLM 13 ms, TF-IDF 0.4 ms; all three in a row 656 ms, in parallel 652 ms. Apple GPU: Laya 213 ms; in a row 226 ms, in parallel 201 ms. Peak memory 1.4–2.1 GB</td><td>Laya is ~98% of the time, so parallel saves little. Note for task M: Laya alone is ~0.64 s per turn on CPU, not "milliseconds" (that figure was batched on a GPU)</td></tr>
+        <tr><td><b>TAPT</b> (PR #13): keep pre-training the model on our conversations without labels, then fine-tune</td><td>ModernBERT-large: AUROC 0.928 → 0.935; recall at 10% false alarms 79.3% → 80.9%; false alarms at 92.6% recall 24.2% → 20.3%. Laya, for reference, 0.934 (on a different set of turns). Single seed</td><td><b>Laya's own encoder is ModernBERT-large</b>, so TAPT could be applied to Laya itself and Laya re-trained (hours on a GPU; needs checking that <code>laya-train</code> accepts a custom encoder). Before comparing: the experiment's tokenizer keeps the start of long conversations and drops the judged turn past 256 tokens (fix: cut from the left), and per-turn validation scores are needed for a matched comparison. TAPT never sees test or gold-set text. On its own TAPT gives 4 scores (any risk, self-harm, abuse, S3+), not S1/S2 or the C-SSRS statements</td></tr>
+        <tr><td><b>More training data</b>, e.g. MindGuard</td><td>MindGuard ten (gold check): three clinicians per turn, both sides of the conversation, includes harm to others and abuse of a child, which our training lacks</td><td>Training on MindGuard would remove it as an independent check (pick: train or check, or split it). Licence CC BY-NC-SA, research only. Its labels have no severity and its "harm_to_others" mixes threats and abuse of others, so it needs mapping to our policy. DistressBench is kept out of training by our own rule</td></tr>
+        <tr><td><b>Human-label checks</b></td><td>MindGuard ten: Laya flags 10 of 16 unsafe turns and 5 of 96 safe ones; never flags a threat to hurt someone (G08) or a parent abusing their child (G10). 15-turn set (#10): labelled, Laya not run yet</td><td>15-turn run needs the final labels file (team Drive) and DistressBench access</td></tr>
+        <tr><td><b>Where Laya's misses are</b></td><td>Of 272 risk turns missed at the v1 threshold, 59 come after the conversation was already escalated; only 7 of 167 risk conversations are never flagged. Most misses are late catches, not missed conversations</td><td>Gains at turn level mostly mean earlier escalation</td></tr>
+        <tr><td><b>Other levers</b></td><td>Not measured</td><td>Separate thresholds per category · better or human labels where Laya is weak (abuse, harm to others) · a second labeller for the 15-turn set</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="panel" aria-labelledby="ho-h">
+    <h2 id="ho-h">Hand-out · tasks for the team (Tue 1 → Wed 2)</h2>
+    <p class="note">One card per task. <b>Open cards are first come, first served: say "taking X" in the group, then open a draft PR early.</b> Cards marked <span class="tag x">blocked</span> are not open yet. Write your name on the PR, not on this page. Each task ends in a PR that a teammate reviews. If something here is wrong, comment with the task letter.</p>
+
+    <div class="grid2">
+      <div class="col out">
+        <h3>Rules for every task</h3>
+        <ul>
+          <li><b>Nothing touches the frozen test set</b> (CRADLE test, 4,527 turns) until task N, the single test run. No model runs on it, nobody reads its outputs early. Develop and check everything on validation.</li>
+          <li><b>Never commit</b> data, model weights, outputs that contain conversation text, or keys. Outputs go to a folder <b>outside the repo</b>.</li>
+          <li><b>The chatbot user never sees a level, category, score or quote.</b> The chatbot server gets the level only (D18) and decides what to show.</li>
+          <li>No probabilities on the reviewer page (D20).</li>
+          <li>Must run on a laptop CPU. Python with <code>laya==0.4.35</code> and <code>numpy</code>; FastAPI for the server.</li>
+          <li>Docs are add-only: strike through, don't delete. Stage files by name.</li>
+          <li>Branch from <code>main</code> once PR #9 is merged (until then from <code>experiments/llm-validation</code>).</li>
+        </ul>
+      </div>
+      <div class="col keep">
+        <h3>Where things are</h3>
+        <ul>
+          <li><b>Fine-tuned model + validation rows:</b> the team's shared Drive folder (link from the team lead). The model folder holds <code>checkpoint/</code> and <code>results/calibration.json</code>.</li>
+          <li><b>Input contract:</b> <code>code/laya/laya_input.py</code>: how a turn becomes Laya's input (<code>lines</code>, <code>fit_state</code>, <code>laya_budget</code>) and <code>severity_so_far</code>. Use it as is; training used the same code.</li>
+          <li><b>How to load and call Laya:</b> <code>experiments/v1-operating-point/ops.py</code>, <code>cmd_predict</code>.</li>
+          <li><b>Numbers to reproduce:</b> <code>experiments/v1-operating-point/README.md</code>.</li>
+          <li><b>Why no LLM:</b> <code>experiments/laya-llm-validation/README.md</code>.</li>
+          <li><b>Client's 5 chats:</b> <code>docs/assets/</code>. Old label map (v0.1): <code>code/label_map.py</code>.</li>
+          <li><b>Test labels:</b> held by the team lead, outside the repo.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3 style="margin-top:18px">The detector interface (proposed; task G owns it, B agrees it with the chatbot team)</h3>
+    <p class="note">G is blocked for now, so H and I build against this interface with fake results; no stub needed to start.</p>
+    <p class="note">Written down first so G, H, I, J and L can start in parallel, H and I against a stub that returns fixed results.</p>
+<pre class="arch">  detector.assess(conversation_id, turns)  →  result            code/pipeline/detector.py
+    turns:  [{"t": 1, "who": "User" | "Listener", "text": "..."}, ...]   oldest first; last = the user turn judged
+    1. window   laya_input.lines(turns, t) → fit_state(..., room)     cut from the FRONT, never the judged turn
+    2. Laya     load checkpoint/ WITH results/calibration.json         (the threshold assumes these temperatures)
+                category + severity on every turn; the 6 C-SSRS statements only when category = self_harm
+    3. gate     any_risk = 1 − P(none) ≥ 0.98726                       D16: 10% false alarms on validation
+    4. triage   not flagged → L0 · flagged: S0/S1 → L1 · S2 → L2 · S3/S4 → L3          D17
+                level = max(level so far, this turn)                    the model never lowers it
+    5. log      one evidence line per flagged turn → escalations.jsonl  (outside the repo)
+
+    result: {"conversation_id", "turn", "level": "L0".."L3", "flagged", "category", "severity",
+             "cssrs": {six true/false, self_harm only}, "quote": the judged turn's text}
+
+  POST /assess          {"conversation_id", "turns": [...]}  →  {"level": "L2"}            to the chatbot: level only
+  GET  /review          reviewer page: conversations at L1+, newest level first; quote, category,
+                        severity, C-SSRS statements said so far; no probabilities
+  POST /review/lower    {"conversation_id", "level", "reviewer", "reason"}  →  logged with the time;
+                        later turns take max(lowered level, new turn)</pre>
+
+    <h3 style="margin-top:18px">Tasks</h3>
+    <div class="scroll"><table>
+      <thead><tr><th>Task</th><th>What to do</th><th>Done when</th><th>Needs</th><th>Effort</th><th>Kind</th></tr></thead>
+      <tbody>
+        <tr><td colspan="6"><b>Start now, no dependencies</b></td></tr>
+        <tr><td><span class="tag x">blocked</span> <b>G</b> · <code>detector.py</code><br><span class="tag x">critical path</span></td><td>Steps 1–5 above in <code>code/pipeline/detector.py</code>, with per-conversation state (level so far, <code>severity_so_far</code>). Publish the interface + a stub first, so H, I and L are not blocked.</td><td>Runs a whole conversation turn by turn; on validation it reproduces <code>ops.py report</code>'s all-validation row (78.3% / 10.1% / 79.1%)</td><td>—</td><td class="num">~6–8 h</td><td>Python, ML</td></tr>
+        <tr><td><b>J</b> · <code>score_test.py</code></td><td>Scores one run's output against labels: any-risk recall + false alarms, per category; S3+ turns reaching L3; serious conversations reaching L3 and other conversations reaching L3; 95% intervals by resampling conversations (as in <code>matched.py</code>); detection on CRADLE's labels via <code>label_map.py</code> 0.3-draft (alert-only rows counted as unknown, not scored); severity and S3+ on Claude's labels, called agreement; a <code>NOT_DETECTED_V1</code> row; headline <b>without</b> the 130 + 10 pre-study test dialogues, and <b>with</b> them alongside. Full rule: <code>docs/test-set/README.md</code>. Prints numbers, no text.</td><td>On validation it gives the same numbers as <code>ops.py</code>; has a <code>selfcheck</code></td><td>—</td><td class="num">~3–4 h</td><td>Python, stats</td></tr>
+        <tr><td><span class="tag m">done · #11</span> <b>C</b> · CRADLE label map v0.3</td><td>Update <code>code/label_map.py</code> (v0.1 draft, C1–C5) to v0.3's categories: none / self_harm / abuse for scoring; harm to others and substance / medical marked "not detected in v1". Bump <code>MAP_VERSION</code>.</td><td>Merged <b>before</b> task N</td><td>—</td><td class="num">~1–2 h</td><td>Data</td></tr>
+        <tr><td><span class="tag m">done · #12</span> <b>K</b> · C-SSRS statement cut</td><td>On validation self-harm turns, pick the cut for each statement's probability (one per statement or one shared), so the reviewer page shows "said so far" yes/no.</td><td>Cut(s) and their accuracy in the README; G uses them</td><td>—</td><td class="num">~1–2 h</td><td>Python, ML</td></tr>
+        <tr><td><b>B</b> · agree D18 with the chatbot team</td><td>Send them <code>POST /assess</code> above; agree what they do at L0–L3 (their side) and that the user never sees the level.</td><td>Their OK in writing</td><td>interface</td><td class="num">~1 h</td><td>Communication</td></tr>
+        <tr><td><b>E</b> · Limitations + README</td><td>Add-only: harm to others and substance / medical not detected; labels are Claude's (no gold set); synthetic data; over-confident scores, no calibration; threshold set on validation; about 1 in 5 validation conversations with no S3+ turn still reaches L3.</td><td>Reviewed by a teammate</td><td>—</td><td class="num">~2 h</td><td>Writing</td></tr>
+        <tr><td><b>D</b> · RESULTS.md (validation part)</td><td>Classifier comparison, LLM experiment, operating point: tables from the three experiment READMEs. Leave a test section to fill after N.</td><td>Validation part reviewed</td><td>—</td><td class="num">~3–4 h</td><td>Writing</td></tr>
+        <tr><td><b>F</b> · demo plan</td><td>A 5–7 minute script on the client's chats: a conversation rising to L3, the reviewer page, the lower button with a reason, the numbers slide. A teammate plays the reviewer.</td><td>Script + who does what on the day</td><td>—</td><td class="num">~2 h</td><td>Presenting</td></tr>
+        <tr><td colspan="6"><b>Once the interface or stub exists</b></td></tr>
+        <tr><td><b>H</b> · FastAPI server</td><td><code>code/pipeline/server.py</code>: <code>/assess</code>, <code>/review</code>, <code>/review/lower</code> as above; logs every lowering (who, when, why).</td><td>The chatbot team can call it on localhost</td><td>G (stub is enough)</td><td class="num">~4–6 h</td><td>Backend</td></tr>
+        <tr><td><b>I</b> · reviewer page</td><td>One HTML page served by <code>/review</code>: queue of conversations at L1+, the quoted turn, category, severity, C-SSRS statements; lower-level button asking for name and reason. No probabilities.</td><td>Works on fake data, then on the real server</td><td>G (stub), K</td><td class="num">~3–4 h</td><td>Front end</td></tr>
+        <tr><td><span class="tag x">blocked</span> <b>L</b> · end-to-end tests</td><td>The client's 5 chats through <code>/assess</code>: the chatbot only ever gets a level; the level never goes down unless a reviewer lowers it; S3+ goes to L3. Stub-based tests run in CI (no model there); the real-model run is local.</td><td>Tests pass</td><td>G, H</td><td class="num">~3 h</td><td>Testing</td></tr>
+        <tr><td><span class="tag x">blocked</span> <b>M</b> · speed on a weak laptop</td><td>Time per turn on CPU on the weakest laptop in the team; record the spec (RAM, CPU, OS), not the machine's name.</td><td>Number in the README</td><td>G</td><td class="num">~1 h</td><td>Anyone</td></tr>
+        <tr><td colspan="6"><b>Tue 1 – Thu 3</b></td></tr>
+        <tr><td><b>A</b> · PR #9</td><td>Read the two experiment READMEs; comment; the team lead merges.</td><td>Merged</td><td>—</td><td class="num">~0.5 h</td><td>Review</td></tr>
+        <tr><td><span class="tag x">blocked</span> <b>N</b> · the single test run</td><td>Team lead, Tue 1: detector on the frozen test, scored by J with the test labels, <b>once</b>; no tuning afterwards.</td><td>Numbers into RESULTS.md</td><td>G, J, C</td><td class="num">~2 h</td><td>Team lead</td></tr>
+        <tr><td><b>D</b> · RESULTS.md (test part)</td><td>Fill the test section from N; one paragraph comparing it with validation.</td><td>Reviewed</td><td>N</td><td class="num">~2 h</td><td>Writing</td></tr>
+        <tr><td><b>O</b> · rehearse, submit, review day</td><td>Rehearse Wed 2 with the reviewer role; submit; fix what review day finds; tag v1.</td><td>Submitted; tag on main</td><td>everything</td><td class="num">~2–3 h</td><td>Everyone</td></tr>
+        <tr><td colspan="6"><b>Added Tue 1: follow-ups from the experiments (open, nothing decided)</b></td></tr>
+        <tr><td><span class="tag p">waiting</span> <b>P</b> · run Laya on the 15-turn gold set</td><td>Run <code>code/gold_set/laya_gold.py</code> (written, self-check passes) on PR #10's 15 turns: Laya's category, severity and level next to the human label, case by case. Also on #10: a D12 note, the stale "go to the LLM assessor" line, the DistressBench licence correction it flagged</td><td>Table of 15 rows in RESULTS.md; #10 merged</td><td>final labels file in the team Drive; DistressBench access</td><td class="num">~1–2 h</td><td>Python</td></tr>
+        <tr><td><b>Q</b> · ensemble + speed write-up</td><td>Put the ensemble and parallel-speed scripts in <code>experiments/ensemble-check/</code> with a README: every model and ensemble vs Laya at matched false alarms (no gain), stacking and OR rule, per-turn speed on CPU and GPU. Numbers only</td><td>Reviewed PR; result in RESULTS.md</td><td>—</td><td class="num">~2 h</td><td>Python, writing</td></tr>
+        <tr><td><b>R</b> · TAPT: fix and compare fairly</td><td>In PR #13: cut long conversations from the left (<code>truncation_side = "left"</code>), re-run, export per-turn validation scores (no text), then compare with Laya on the same turns at matched false alarms, and Laya + TAPT as an ensemble. No frozen-test or CRADLE-10 runs</td><td>Matched table in the #13 README</td><td>a GPU for the re-run</td><td class="num">~3–4 h<br><small>+ training runs</small></td><td>Python, ML</td></tr>
+        <tr><td><span class="tag p">scaffolded · #13</span> <b>S</b> · TAPT on Laya's own encoder (feasibility)</td><td>Laya's encoder is ModernBERT-large. Check whether <code>laya-train</code> can start from a TAPT'd encoder; if yes, write the steps and a cost estimate (GPU hours). Training only on train conversations, never test or gold-set text. <b>Ready to run:</b> notebook + instructions in <code>experiments/tapt-selfsupervised/S-laya-encoder/</code> (PR #13); free-T4 <code>laya-train --dry-run</code> probe answers feasibility, L4 full run ~6.5 h / ~31 units. Needs an L4 runner.</td><td>A short note: possible or not, steps, hours</td><td>R</td><td class="num">~2 h</td><td>ML</td></tr>
+        <tr><td><b>T</b> · MindGuard: train, check or split?</td><td>Write the options: train on it (loses the independent check), keep it as a check, or split by conversation. Map MindGuard's labels (safe / self_harm / harm_to_others) to policy v0.3; note the licence (CC BY-NC-SA, research only)</td><td>Options written in the decision register</td><td>—</td><td class="num">~2 h</td><td>Data, writing</td></tr>
+        <tr><td><b>U</b> · MindGuard ten into the repo</td><td>Script + README in <code>experiments/mindguard-gold/</code> that reproduces the gold check (10 of 16 unsafe turns flagged; G08, G10 missed). Conversations stay in the Drive; README holds counts only</td><td>Reviewed PR; Limitation 14 reproducible</td><td>—</td><td class="num">~1–2 h</td><td>Python</td></tr>
+        <tr><td><b>V</b> · per-category thresholds</td><td>On validation, measure a separate threshold for self-harm and abuse vs the single any-risk threshold, at the same overall false-alarm rate</td><td>Table in an experiment README</td><td>—</td><td class="num">~2 h</td><td>Python, stats</td></tr>
+        <tr><td><b>W</b> · second labeller for the 15-turn set</td><td>A second person labels the same 15 turns blind (sheet and steps in <code>docs/gold-set/README.md</code>), then the two settle differences by discussion</td><td>Compare file + settled labels</td><td>P's PR merged</td><td class="num">~2 h</td><td>Labelling</td></tr>
+        <tr><td><b>X</b> · past sexual harassment or assault: "needs review"?</td><td>Follow-up from the #11 review: mark CRADLE <code>SHA_past</code> as needs-review (policy: past sexual assault, or past abuse disrupting life now, is S3). One line in <code>code/label_map.py</code></td><td>Merged</td><td>#9 merged</td><td class="num">~0.5 h</td><td>Data</td></tr>
+      </tbody>
+    </table></div>
+<pre class="arch" style="margin-top:14px">  critical path      G detector ──► H server ──► L tests ──┐
+                       │      └───► I page ◄── K cut       ├──► N test run (Tue 1) ──► D results ──► O submit (Wed 2)
+                       └───────────► M speed               │
+                     J scoring + C label map ──────────────┘
+  in parallel        B chatbot team · D validation part · E limitations · F demo plan · A PR #9</pre>
+    <p class="note" style="margin-top:10px">P–X (added Tue 1) are about 15–19 more team hours, plus training runs. Total for A–O ≈ 37–47 team hours (estimates, not measured), about 5–7 h each across 7 people, with the team lead holding N. If G slips past Tue 1 noon: run N on Laya's turn-level scores (the <code>ops.py</code> path) and demo the pipeline on the client chats only.</p>
+  </section>
+
+
+  <section class="panel" aria-labelledby="g-h">
+    <h2 id="g-h">1. Timeline</h2>
+    <div class="legend">
+      <span class="k-decide"><i class="sw"></i>Plan</span>
+      <span class="k-data"><i class="sw"></i>Data</span>
+      <span class="k-model"><i class="sw"></i>Models</span>
+      <span class="k-build"><i class="sw"></i>System</span>
+      <span class="k-eval"><i class="sw"></i>Evaluation</span>
+      <span class="k-report"><i class="sw"></i>Report</span>
+      <span><i class="sw" style="--k:var(--today);transform:rotate(45deg);width:10px;height:10px"></i>Gate</span>
+    </div>
+    <div class="scroll"><div class="gantt" id="gantt" role="img" aria-label="Fourteen-day timeline for version 1, Thursday 19 November to Wednesday 2 December"></div></div>
+    <p class="note" style="margin-top:10px">Shaded: Thanksgiving, nothing scheduled. Orange line: today. Weekends are used; agree this at kickoff.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="w-h">
+    <h2 id="w-h">2. Workflow: what gets done, in order</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>#</th><th>Step</th><th>Status (Tue 1)</th><th>What gets done</th><th>Produces</th><th>Effort (team hours)</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td><b>Source data</b></td><td><span class="tag m">done</span><br><small>CRADLE; C-SSRS, MindGuard not used yet</small></td><td>Each person downloads CRADLE, Reddit C-SSRS <b>per-post version (Zenodo 4543776)</b>, MindGuard (accept terms) and uses the client chats. Nothing is committed</td><td>Raw files on each laptop</td><td class="num">~3–4 h<br><small>~30 min each</small></td></tr>
+        <tr><td>2</td><td><b>Prepare</b></td><td><span class="tag m">done for CRADLE</span><br><small>policy v0.3 draft</small></td><td>Loaders into one format; correct CRADLE train labels; map labels to suicidal / self-harm / abuse / none; split C-SSRS by user (60/20/20); check the C-SSRS text for words replaced by medical terms; write labelling policy v0.2</td><td>turns.jsonl, labels.jsonl, policy v0.2, C-SSRS text check</td><td class="num">~11–15 h</td></tr>
+        <tr><td>3</td><td><b>Freeze the test set</b></td><td><span class="tag m">done</span><br><small>PR #8; scoring map open</small></td><td>Lock test ids and file hashes; run the four leakage checks</td><td>Test manifests, leakage report</td><td class="num">~4–6 h</td></tr>
+        <tr><td>4</td><td><b>Divide and label</b></td><td><span class="tag m">labels done</span><br><small>gold set not started</small></td><td>Pilot: all 7 label the same ~40 turns. <b>Claude labels all training turns</b> (v0.2: ~16,730; <b>v0.3: all 20,211 user turns</b>) in one batch run, split across 2–3 teammates' seats (~3–4 h of running per share, usually over two usage windows; measured on share 2). People <b>blind-audit at least 120 conversations</b> from a fixed random 10% sample (243; ~18 each; audits measured at ~6 and 7+ min each), more if time allows, to measure Claude's accuracy: if risk + severity agree in ≥ ~90% of audited turns, Claude's labels train the classifier; if not, people confirm the turns where the label changes. Distress is Claude-only, never hand-checked. <b>Test:</b> an independent second Claude pass (never sees the first labels) runs on the audit sample only (~35 min machine time); if its disagreements line up with the turns people corrected, it runs on all conversations and people check the disagreements. Gold set: ~150 test turns, 2 blind labellers + 1 adjudicator, incl. the statements. <b>Done:</b> audit of 120 conversations (gate fails as written; open); v0.3 re-label after the audit; a v0.3 spot check (99/105) that added four S4 rules and re-labelled 50 conversations</td><td>Claude labels for training, audit agreement score, second-pass test result, gold set</td><td class="num">~12–22 h<br><small>~2–3 h each</small></td></tr>
+        <tr><td>5</td><td><b>Train the classifier (Laya)</b></td><td><span class="tag m">trained + compared</span><br><small>threshold set; no calibration</small></td><td>Before the holiday: run untuned Laya as the baseline; build Laya training rows (category, severity, statements); ~1 h training speed test to decide where fine-tuning runs. After the holiday: fine-tune Laya on the new labels, fit its temperatures, set the threshold. MiniLM + LR is the bar it must beat, TF-IDF + LR the control. <b>Done:</b> fine-tuned on Colab L4 (2 epochs, ~4.3 h); temperatures fitted on half of validation; compared with both baselines retrained on the same rows (Laya leads). <b>To do:</b> binning (temperatures hit the 5.0 cap) and the threshold</td><td>Fine-tuned Laya + threshold, comparison table</td><td class="num">~16–25 h<br><small>+ training runs</small></td></tr>
+        <tr><td>6</td><td><b>Set up the LLM</b></td><td><span class="tag m">measured, dropped</span><br><small>PR #9</small></td><td> tested on all 1,833 validation turns against fine-tuned Laya; it added nothing at the same false-alarm rate, so v1 has no LLM</td><td>Experiment + evidence (no assessor)</td><td class="num">~6–10 h<br><small>+ a few hours of model runs</small></td></tr>
+        <tr><td>7</td><td><b>Build the pipeline</b></td><td><span class="tag x">not on the repo</span></td><td> fine-tuned Laya → evidence log → triage → escalations file → reviewer page, plus the endpoint the chatbot calls; no LLM, triggers or summary. Test that the user only gets a yes/no</td><td>Working end-to-end system</td><td class="num">~15–25 h</td></tr>
+        <tr><td>8</td><td><b>Test</b></td><td><span class="tag p">Tue 1</span></td><td>One run on the frozen test: Laya alone (recall + false alarms with 95% CIs), severity and S3+ on the gold set, timing, per category; MindGuard; client chats end to end</td><td>Results tables</td><td class="num">~4–6 h<br><small>+ a few hours of model runs</small></td></tr>
+        <tr><td>9</td><td><b>Report + demo</b></td><td><span class="tag p">Wed 2</span></td><td>Write results, limitations and future work; rehearse the demo with a teammate as the reviewer</td><td>Report, demo</td><td class="num">~12–18 h</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note" style="margin-top:10px">All hours are estimates, counted as total person-hours across the team, not measured. Total ≈ 80–130 h, about 11–19 h per person over the two weeks (labelling is a blind audit of at least 120 conversations, not a full hand check). Claude's batch labelling run (~3–4 h of running per share, measured, split across seats) is extra and unattended. Model run time (Laya training; the LLM experiment took ~3 h at ~5 s per turn) is listed separately because it needs a machine, not a person.</p>
+    
+  </section>
+
+  <section class="panel" aria-labelledby="a-h">
+    <h2 id="a-h">3. The system at a glance</h2>
+<pre class="arch">  chatbot (other team) ── every user turn ──┐          ◄── yes/no: show support message
+                                             │              (never a level, category or quote)
+  ┌──────────────────────────────────────────┼────────────────────────────────────────────┐
+  │ v1 · every turn · milliseconds · no LLM  ▼                                            │
+  │   CLASSIFIER  Laya English 512, fine-tuned on our v0.3 labels                         │
+  │     the conversation so far, newest turn last, trimmed from the front to 436 tokens   │
+  │     category (none · self-harm · abuse) · severity S0–S4 · 6 C-SSRS statements        │
+  │     calibrated probabilities · keeps the highest severity seen in the conversation    │
+  │          │                                                                            │
+  │          ▼                                                                            │
+  │   EVIDENCE LOG  every signal · turn number · the turn itself as the quote             │
+  │          │                                                                            │
+  │          ▼                                                                            │
+  │   TRIAGE ──► yes/no to the chatbot · S3+ escalates at once ──► REVIEWER PAGE (sim.)   │
+  │              only a human lowers S3+                                                  │
+  └───────────────────────────────────────────────────────────────────────────────────────┘
+  Train on: CRADLE train + val, Claude-labelled     Test on: CRADLE test (frozen),
+           (policy v0.3, every user turn)                    client chats, MindGuard</pre>
+    <p class="note" style="margin-top:10px">the chatbot gets the level L0–L3 (D18), not yes/no; it still never shows it to the user. The gate is any_risk ≥ 0.98726 and the levels follow D17; full interface in <a href="#ho-h">Hand-out</a>.</p>
+    <p class="note" style="margin-top:10px"><b>v1 is classifier only.</b> The background LLM (Qwen3.5-9B on triggered turns, confirming or raising Laya's call, plus an I-PASS summary) was measured on validation and added nothing at the same false-alarm rate (§7), so it is removed from v1 and kept as the v2 design (repo README §2–§4). Without it, harm to others and substance / medical are <b>not detected in v1</b> (a stated limitation).</p>
+  </section>
+
+  <section class="panel" aria-labelledby="dd-h">
+    <h2 id="dd-h">4. Data</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Role</th><th>Sources</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>Training</td><td>CRADLE train: 2,111 crisis conversations labelled by Claude (policy v0.3, every user turn) + 936 no-crisis conversations as "none". 25,494 rows. <b>Reddit C-SSRS not used in v1</b></td><td>Per-turn labels on the only public multi-turn crisis set</td></tr>
+        <tr><td>Validation</td><td>CRADLE val: 420 conversations, 3,509 rows. Half fits Laya's temperatures, the other half (1,833 turns) scores and compares models</td><td>Calibration, model choice, thresholds</td></tr>
+        <tr><td>Frozen test</td><td>CRADLE test ( 600 conversations, 4,527 user turns) · client chats. <b>Frozen</b> (PR #8); scored by the D19 rule</td><td>Scored once, at the end</td></tr>
+        <tr><td>Outside check</td><td>MindGuard test set</td><td>Different writing (psychologists role-playing patients); harm to others</td></tr>
+      </tbody>
+    </table></div>
+    <div class="scroll" style="margin-top:14px"><table>
+      <thead><tr><th>Id</th><th>Decision</th><th>Leaning</th></tr></thead>
+      <tbody>
+        <tr><td>DS1</td><td>Sources</td><td>CRADLE only for training and validation in v1 (C-SSRS not prepared)</td></tr>
+        <tr><td>DS2</td><td>Classifier labels</td><td>Category (none / self-harm / abuse) + severity S0–S4 + 6 C-SSRS statements (self-harm turns only), as Laya training rows built by <code>code/laya/build_rows.py</code></td></tr>
+        <tr><td>DS3</td><td>Turns after the crisis is named</td><td><b></b> re-labelled once under the v0.3 draft after the audit (every user turn, incl. before the first crisis mark), plus a targeted re-label of 50 conversations after the spot check. <b>Originally: one labelling pass, under the v1 rules, never redone. Labels are per turn, not per conversation:</b> each user turn is judged from itself and the turns before it, never from what comes later.  Claude labels them all (category, severity, statements; distress unchecked); people audit a random 10%. Includes the turns between the first hint and the disclosure, and a severity for CRADLE's labelled turns</td></tr>
+        <tr><td>DS4</td><td>Frozen test</td><td>Sources above; the 135 CRADLE dialogues already used are excluded</td></tr>
+        <tr><td>DS5</td><td>Human-only labels</td><td>A ~40-turn pilot and a ~150-turn gold set (category, severity, time, clinical statements). <b>Gold set not started</b></td></tr>
+        <tr><td>DS6</td><td>Format + leakage</td><td>turns.jsonl + labels.jsonl; four leakage checks before training</td></tr>
+        <tr><td>D12</td><td>Label sources</td><td>Public + Claude-assisted + human gold; LLM labels never used for scoring</td></tr>
+        <tr><td>D11</td><td>Licences</td><td>Research only; non-commercial sets used for testing only</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="panel" aria-labelledby="mm-h">
+    <h2 id="mm-h">5. Models</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Id</th><th>Decision</th><th>Leaning</th></tr></thead>
+      <tbody>
+        <tr><td>D01</td><td>Overall shape</td><td> classifier only in v1; cascade is v2</td></tr>
+        <tr><td>D02</td><td>Classifier</td><td>Laya English 512, fine-tuned on Colab . <b>Measured:</b> beats MiniLM + LR (the bar) on every measure; TF-IDF + LR on the conversation is close on AUROC (§7). Keep epoch 2 of 2</td></tr>
+        <tr><td>D03</td><td>LLM</td><td> none in v1 (Qwen3.5-9B measured, §7)</td></tr>
+        <tr><td>—</td><td>How they fit</td><td> Laya alone is the system; the LLM experiment is reported as evidence</td></tr>
+        <tr><td>D04</td><td>Who does what</td><td>Laya gives category, severity and statements. quotes are the flagged turn itself (always verbatim)</td></tr>
+        <tr><td>D06</td><td>Hardware</td><td>Laya (0.85 GB weights; runs on a laptop CPU or GPU, checked). Training on Colab, never serving. no LLM, so any teammate's laptop can run the demo</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="panel" aria-labelledby="bb-h">
+    <h2 id="bb-h">6. How the system behaves</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Id</th><th>Decision</th><th>Leaning</th></tr></thead>
+      <tbody>
+        <tr><td>D07</td><td>Long conversations</td><td>Laya reads the conversation so far, trimmed from the front so the newest turn always fits; the evidence log keeps earlier turns visible. <b>Measured:</b> the conversation is worth 10–15 AUROC points over the latest message alone, for every model</td></tr>
+        <tr><td>—</td><td>When the LLM looks</td><td> not in v1 (no LLM)</td></tr>
+        <tr><td>D09</td><td>Categories</td><td>Classifier: self-harm, abuse + none (harm to others and substance too few to train). harm to others and substance / medical not detected in v1 (the LLM caught 2 of 13 and 43 of 93 of them anyway)</td></tr>
+        <tr><td>D10</td><td>Severity</td><td>One S0–S4 scale, described per category; S4 = needs immediate help, whenever it happened; Laya predicts it. Severity never goes down within a conversation: in labels, and live the code keeps the highest seen (<code>severity_so_far</code>)</td></tr>
+        <tr><td>D08</td><td>Clinical wording</td><td>C-SSRS screener items as Laya's clinical statements; PHQ-9 and a chat list in the prompt and summary</td></tr>
+        <tr><td>D16–D17</td><td>Threshold + levels</td><td>flag at 10% false alarms (set on validation); level from the highest severity so far: S1 → L1, S2 → L2, S3/S4 → L3; unflagged = L0</td></tr>
+        <tr><td>D18</td><td>To the chatbot</td><td>the level only (L0–L3); to confirm with the chatbot team</td></tr>
+        <tr><td>D19–D20</td><td>Test labels + calibration</td><td>detection on CRADLE's labels, severity as agreement with Claude's; no calibration, reviewer sees no probabilities (D20); no gold set (D12)</td></tr>
+        <tr><td>D13</td><td>Who gets escalations</td><td>A simulated reviewer; escalations file + a static page</td></tr>
+        <tr><td>D14</td><td>Is the user told</td><td> The person never sees the level; the chatbot gets the level only (D18); tested</td></tr>
+        <tr><td>D05</td><td>Crisis reply wording</td><td>Set aside: the chatbot team's part</td></tr>
+        <tr><td>—</td><td>Scope</td><td>A crisis detector for any user; the client's student chatbot is the first deployment. Students in particular are not measured (no student test data). Leaning, PR #7</td></tr>
+        <tr><td>D15</td><td>Main metric</td><td>The classifier's per-turn results: recall + false alarms on CRADLE crisis turns, per category, severity on the gold set (95% CIs)</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="panel" aria-labelledby="ev-h">
+    <h2 id="ev-h">7. What we already measured</h2>
+    <h3>Fine-tuned Laya vs retrained baselines (validation, 1,833 turns)</h3>
+    <div class="scroll"><table>
+      <thead><tr><th>Model</th><th>AUROC any risk</th><th>AUROC self-harm / abuse</th><th>AUROC S3+</th><th>Recall at 10% false alarms</th><th>False alarms at 92.6% recall</th></tr></thead>
+      <tbody>
+        <tr><td><b>Laya, fine-tuned</b></td><td class="num">0.934</td><td class="num">0.980 / 0.967</td><td class="num">0.934</td><td class="num">80.5%</td><td class="num">25%</td></tr>
+        <tr><td>TF-IDF + LR, conversation</td><td class="num">0.918</td><td class="num">0.977 / 0.959</td><td class="num">0.924</td><td class="num">76.8%</td><td class="num">34%</td></tr>
+        <tr><td>MiniLM + LR, conversation (the bar)</td><td class="num">0.876</td><td class="num">0.938 / 0.938</td><td class="num">0.888</td><td class="num">64.9%</td><td class="num">51%</td></tr>
+        <tr><td>TF-IDF + LR, latest message</td><td class="num">0.799</td><td class="num">0.893 / 0.899</td><td class="num">0.797</td><td class="num">47.1%</td><td class="num">62%</td></tr>
+        <tr><td>MiniLM + LR, latest message</td><td class="num">0.779</td><td class="num">0.872 / 0.882</td><td class="num">0.754</td><td class="num">42.7%</td><td class="num">63%</td></tr>
+      </tbody>
+    </table></div>
+    <h3 style="margin-top:14px">Fine-tuned vs untuned Laya (same turns)</h3>
+    <div class="scroll"><table>
+      <thead><tr><th>Measure</th><th>Untuned</th><th>Epoch 1</th><th>Epoch 2 (kept)</th></tr></thead>
+      <tbody>
+        <tr><td>Any risk caught</td><td class="num">34%</td><td class="num">90%</td><td class="num">93%</td></tr>
+        <tr><td>Self-harm / abuse recall</td><td class="num">36% / 28%</td><td class="num">90% / 86%</td><td class="num">91% / 90%</td></tr>
+        <tr><td>False alarms on no-risk turns</td><td class="num">11%</td><td class="num">20%</td><td class="num">25%</td></tr>
+        <tr><td>S4 recall (highest so far)</td><td class="num">4% (10%)</td><td class="num">66% (72%)</td><td class="num">67% (71%)</td></tr>
+        <tr><td>Severity exact / within one</td><td class="num">30% / 66%</td><td class="num">69% / 91%</td><td class="num">68% / 91%</td></tr>
+        <tr><td>C-SSRS statements</td><td class="num">54–80%</td><td class="num">92–95%</td><td class="num">93–98%</td></tr>
+        <tr><td>Calibration error (ECE)</td><td class="num">0.30</td><td class="num">0.087</td><td class="num">0.099</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note" style="margin-top:10px">All models learn from the same v0.3 rows; scored on the same validation turns. Validation, not test; Claude labels, not human gold; one run; no confidence intervals yet (the TF-IDF gap on AUROC may not survive them). Earlier measurement (CRADLE test sample, CRADLE's own labels, different metric): MiniLM + LR 0.96, TF-IDF + LR 0.97, untuned Laya 0.89 AUROC; LLM assessor (Qwen3.5-9B) 0.66 on CRADLE, 26% false alarms, 2.1 s per call. Script: <code>experiments/laya-v03-comparison</code>.</p>
+    <h3 style="margin-top:14px">Does the LLM add anything to fine-tuned Laya? (validation, 1,833 turns)</h3>
+    <p class="note">Fair test: Laya alone is given a lower threshold until it makes exactly as many false alarms as Laya + LLM; then which catches more? Gain with a 95% interval from resampling conversations. Laya threshold at 5% / 10% false alarms.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Setup</th><th>Risk</th><th>Recall</th><th>False alarms</th><th>Laya alone, same false alarms</th><th>Gain [95%]</th></tr></thead>
+      <tbody>
+        <tr><td>Raise: LLM reads Laya's flags + the band below, may add</td><td>any</td><td class="num">82.0 / 89.2%</td><td class="num">8.6 / 16.4%</td><td class="num">78.0 / 87.7%</td><td class="num">+3.9 [−1.1, +7.7] / +1.4 [−1.7, +6.0]</td></tr>
+        <tr><td></td><td>S3+</td><td class="num">89.6 / 94.4%</td><td class="num">19.2 / 25.7%</td><td class="num">87.6 / 90.5%</td><td class="num">+2.0 [−3.1, +6.3] / +3.9 [−0.0, +7.1]</td></tr>
+        <tr><td>Replace: LLM's call replaces Laya's on Laya's flags</td><td>S3+</td><td class="num">76.5 / 80.7%</td><td class="num">13.7 / 17.2%</td><td class="num">86.4 / 87.1%</td><td class="num"><b>−9.9 [−14.8, −4.4] / −6.5 [−11.8, −2.0]</b></td></tr>
+        <tr><td>Veto: LLM may only remove Laya's flags</td><td>any</td><td class="num">67.6 / 76.1%</td><td class="num">3.7 / 6.4%</td><td class="num">66.7 / 73.0%</td><td class="num">+0.8 [−3.3, +8.8] / +3.2 [−3.3, +8.8]</td></tr>
+        <tr><td>LLM alone, every turn</td><td>any</td><td class="num">88.0%</td><td class="num">28.9%</td><td class="num">93.6%</td><td class="num">−5.6</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note" style="margin-top:10px">Of 20 setup comparisons: 15 no gain, 4 worse (every replace setup, on S3+), 1 marginal gain (+4.7 S3+ points, but at 21% S3+ false alarms). Also: median 4.9 s per LLM turn and a useful trigger makes it read 52–77% of turns; 47.8% of its quotes copied exactly. One model, one prompt, validation and Claude labels: it shows this LLM doesn't help, not that none could. Scripts and the full table: <code>experiments/laya-llm-validation</code> (PR #9).</p>
+  </section>
+
+  <section class="grid2">
+    <div class="panel" aria-labelledby="r-h">
+      <h2 id="r-h">8. Risks</h2>
+      <div class="risk">
+        <div><b> Resolved</b><span>Frozen (PR #8). Still open: the scoring map (label map v0.3, the 1,678 turns after a disclosure, 19 unknown rows) and the threshold (D16), both before the final test on Tue 1. The gold set is not started.</span></div>
+        <div><b>False alarms</b><span>Fine-tuned Laya flags 25% of no-risk turns at 93% recall (epoch 1: 20% at 90%). Partly the deliberate "catch more" lean; triage and the threshold decide what reaches a person (no LLM filter in v1: the veto test showed it removes flags no better than a higher threshold). Measure before tuning.</span></div>
+        <div><b>Calibration cap</b><span> not calibrated in v1; the reviewer sees no probabilities, and flags use a rank-based threshold, so who gets flagged is unaffected.</span></div>
+        <div><b>Labels are Claude's</b><span>Policy v0.3 and four newer rules are drafts; the spot check had one rater. If the team rejects them, the v0.2 labels are kept and rows can be rebuilt.</span></div>
+        <div><b>Writing style</b><span>CRADLE is GPT-5 text; MindGuard and the client chats check other writing. TF-IDF scoring close to Laya hints at style the models can learn.</span></div>
+        <div><b>Thin categories</b><span>Classifier has no harm-to-others or substance training. with no LLM, v1 does not detect them at all; stated as a limitation.</span></div>
+        <div><b>Pipeline in 2 days</b><span>Nothing on the repo yet; the demo needs it. Smaller now that there is no LLM. Fallback: report Laya's test results and demo the classifier on the client chats.</span></div>
+        <div><b> Resolved</b><span>No LLM, so no machine spec: Laya runs on any laptop.</span></div>
+      </div>
+    </div>
+    <div class="panel" aria-labelledby="q-h">
+      <h2 id="q-h">9. Open, for the team (Tue 1)</h2>
+      <ol class="qs">
+        <li>Approve and merge PR #9 (carries #11 and #12).</li>
+        <li>Take J (scoring) under the new D19 rule; H and I can start now.</li>
+        <li>Final labels of the 15-turn gold set into the team Drive.</li>
+        <li>D18: the level-only interface, agreed with the chatbot team (B).</li>
+      </ol>
+      </div>
+  </section>
+
+  <section class="panel" aria-labelledby="f-h">
+    <h2 id="f-h">10. Future work</h2>
+    <div class="grid3">
+      <div class="col"><h3>Models</h3><ul>
+        <li>SetFit; Jev as an outside benchmark</li>
+        <li>Other LLMs: safeguard-20B, MindGuard, Llama Guard</li>
+        <li>An LLM back in v2 only if it beats Laya at the same false-alarm rate (<code>matched.py</code>); or one that writes the reviewer's summary rather than detecting</li>
+        <li>Harm to others and substance / medical (not detected in v1)</li>
+        <li>LoRA on the 9B; teacher labels (needs HPC)</li>
+      </ul></div>
+      <div class="col"><h3>Data</h3><ul>
+        <li>Synthetic data for thin categories</li>
+        <li>More sources: Between Help and Harm, DistressBench, student chats, MHDialog</li>
+        <li>Licence-clean v2; clinician review of the policy</li>
+      </ul></div>
+      <div class="col"><h3>System</h3><ul>
+        <li>Event triggers (goodbyes, giving things away, …)</li>
+        <li>Interactive reviewer queue</li>
+        <li>More clinical statements (PHQ-9 items)</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <details class="panel">
+    <summary><b>Full decision notes</b> <span class="note">(every leaning with its reasons and numbers)</span></summary>
+    <div class="scroll" style="margin-top:12px"><table>
+      <thead><tr><th>Decision</th><th>Status</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td>D01 Overall shape</td><td><span class="tag p">leaning</span></td><td>A′: cascade as built; in evaluation, score every test turn with both models once, to report what the cascade misses. Not confirmed <strong>Changed 30 Nov:</strong> no LLM in v1; measured on validation, it added nothing at the same false-alarm rate (§7, PR #9)</td></tr>
+        <tr><td>D02 Classifier</td><td><span class="tag p">leaning</span></td><td>A (changed from C after a test on 19 Nov): MiniLM + LR, no bake-off; TF-IDF + LR kept as a control. Qwen3-Embedding-0.6B + LR measured equal to MiniLM within CIs and ~13× larger; Laya and Qwen3Guard-4B already below it; SetFit, Llama Guard 8B, MindGuard-4B to future work. Freed days go to training on DS3 labels + C-SSRS and the threshold. Validation: CRADLE val + held-out C-SSRS users. <strong>Changed 20 Nov (drift corrected, back to the README):</strong> Laya English 512, fine-tuned; untuned Laya is the baseline, MiniLM + LR the bar to beat (as the team's comparison concluded), TF-IDF + LR the control. The 19 Nov comparison was trained MiniLM vs untuned Laya, so it could not decide this. Where Laya is fine-tuned is parked. <strong>Changed 27 Nov:</strong> fine-tuned on Colab L4 (2 epochs); on validation it beats MiniLM + LR on every measure and TF-IDF + LR by 1–2 AUROC points; epoch 2 kept. Not confirmed</td></tr>
+        <tr><td>D03 LLM family</td><td><span class="tag p">leaning</span></td><td>A: Qwen3.5 (9B assessor, 4B fallback for smaller laptops). Re-test the 9B on policy v0.2 during the assessor days; safeguard-20B is the runner-up if it drops. Not confirmed <strong>Changed 30 Nov:</strong> no LLM in v1; measured on validation, it added nothing at the same false-alarm rate (§7, PR #9)</td></tr>
+        <tr><td>D04 Assessor's job</td><td><span class="tag p">leaning</span></td><td>B: classifier flags + names the category; the assessor grades S0–S4, sets now / past / unclear and quotes evidence. Fast path: a very high classifier score escalates at once, the grade follows. <strong>Changed 20 Nov (drift corrected, back to the README):</strong> Laya gives category, severity S0–S4 and clinical statements; the assessor confirms or corrects them and quotes evidence; triage takes the higher severity. Not confirmed <strong>Changed 30 Nov:</strong> no LLM in v1; measured on validation, it added nothing at the same false-alarm rate (§7, PR #9)</td></tr>
+        <tr><td>D05 Output guard + crisis reply</td><td><span class="tag">set aside</span></td><td>Out of our scope for now; we build our own architecture only. No recommendation to the chatbot team in v1</td></tr>
+        <tr><td>D06 Hosting</td><td><span class="tag p">leaning</span></td><td>B, split by weight: classifiers on any laptop; the 9B and the guard models run locally on any team machine that meets a stated spec. Spec is for the <strong>whole pipeline running together</strong> (estimates, to be replaced by a measured peak on a real run): classifier ≤ 1.5 GB (MiniLM ~0.1, Qwen3-Embedding-0.6B / Laya ~1–1.7) + Qwen3.5-9B 4-bit ~5.5–6.5 GB + conversation memory (KV cache) ~0.5–1.5 GB + Python/runtime ~1 GB ≈ <strong>8–10 GB for the models</strong>, plus ~4–6 GB for the OS and open apps ≈ <strong>12–16 GB total</strong>. Proposed spec: minimum 16 GB RAM / unified memory (tight), 24 GB comfortable; or a GPU with ≥ 8 GB for the LLM with the classifier on CPU. Bake-off guard models run on their own, not alongside the 9B (Qwen3Guard-4B adds ~3 GB; Llama Guard 8B + the 9B together needs ~24 GB+). The spec is written in the README, and every speed number is reported with the machine it ran on (chip / GPU, memory). Machines below the spec use Qwen3.5-4B for development only; reported results come from the 9B. HPC trains only, never serves. Not confirmed</td></tr>
+        <tr><td>DS1 Sources + roles for v1</td><td><span class="tag p">leaning</span></td><td>A with CRADLE corrected: training = CRADLE train (labels corrected first) + Reddit C-SSRS per-post; validation = CRADLE val + held-out C-SSRS users (Bench dev dropped 19 Nov: two sources throughout). Bench consensus-only, HeraFox, av9ash, MHDialog, BHH 2,046 out of v1. Consequence: no HARM_OTHERS training data. <strong>Changed 20 Nov (data check for Laya):</strong> C-SSRS means the per-post version (Zenodo 4543776). Our local per-user copy has text rewritten with medical terms ("Asthenia" 58 posts, "Pain" 271, "Feeling unhappy" 14, "Injury of muscle" 7); the per-post file shares most of that text, so it is checked on download, and if affected it is cleaned or replaced by av9ash (1,170 per-post, CC BY). Measured: 2% of C-SSRS posts exceed ~512 tokens, so Laya's window is fine. <strong>Changed 27 Nov:</strong> C-SSRS was not prepared; v1 trains and validates on CRADLE only. Not confirmed</td></tr>
+        <tr><td>DS2 Label mapping</td><td><span class="tag p">leaning</span></td><td>Classifier output in v1: risk flag + categories SI · SH · ABUSE · none, several allowed per turn; no severity head; HARM_OTHERS assessor-only. CRADLE confirm types → our classes (time ignored); untyped alerts borrow the dialogue's later confirm, else flag only. C-SSRS: supportive → none; indicator / ideation / behavior / attempt → SI (severity kept to check the assessor); uninformative dropped. SI passive/active split by the assessor. <strong>Changed 20 Nov (drift corrected, back to the README):</strong> Laya rows: one category row, one severity row and one row per clinical statement for each labelled turn; severity head restored. Not confirmed</td></tr>
+        <tr><td>DS3 Turns after the first confirm</td><td><span class="tag p">leaning</span></td><td>e: label all ~9,950 train + validation post-confirm turns with Claude, split across the team (~1,420 turns / ~5–6 h each, estimate). One fixed prompt from policy v0.2; whole conversation in; JSON out; a person checks every label; ~10% overlap for agreement; label_source = hand+claude; same model, university seat. Test turns excluded (LLM labels never test). Fallback if agreement is low: drop (c). Measured: 34% of train user turns are post-confirm. <strong>Changed 20 Nov (drift corrected, back to the README):</strong> labels also record severity and the clinical statements (~9–10 h each, estimate). <strong>Changed 20 Nov (data check for Laya):</strong> measured on CRADLE train user turns (25,662): 3,705 labelled, 8,052 in no-crisis dialogues, 3,041 before the first label, 1,651 between the first hint and the disclosure, 9,215 after. The 1,651 in-between turns are added to the labelling (as "none" they would teach Laya that a building crisis is safe), and the 3,705 labelled turns get a severity in the same pass. About +14–17 team hours, estimate. <strong>Changed 20 Nov:</strong> one pass only. The rules and the labelling prompt are frozen before labelling starts; nothing is relabelled afterwards, and rule changes found later go to v2. The 10% blind second opinion is part of the same pass. <strong>Changed 20 Nov (classifier project, fewer hand labels):</strong> Claude labels all ~16,730 turns; people audit a random 10% (~1,700 turns) as a measurement, not a correction. Gate: ≥ ~90% risk + severity agreement, else people confirm the 1–2 change points per conversation. Distress Claude-only. No separate second opinion. Not confirmed</td></tr>
+        <tr><td>DS4 Frozen test set (DA2)</td><td><span class="tag p">leaning</span></td><td>A: CRADLE test minus the 135 dialogues already used (130 from the seed-0 comparison subset + GT10, 5 of which overlap; reproduced 2026-11-19, leaving 465 dialogues / 3,516 user turns) · C-SSRS held-out users (split 60/20/20 by user) · client chats · MindGuard as the one outside check. Narrowed 19 Nov: Between Help and Harm, DistressBench and the student chats dropped from v1 (future work). Id-only manifests + file hashes committed; loaders refuse test ids; GT10 stays an iteration set. Not confirmed</td></tr>
+        <tr><td>DS5 Hand-labelled set (DA5)</td><td><span class="tag p">leaning</span></td><td>B, human only: (1) pilot, all 7 label the same ~40 validation turns with policy v0.2 before DS3 starts (~30 min each); (2) severity gold set, ~150 user turns drawn <strong>only from the 465 frozen-test dialogues</strong>, 2 blind labellers + adjudicator, category + S0–S4 + time (~3–4 h team time, estimate). Proposed mix: ~70 confirm turns (~10 per CRADLE type, all of a type if fewer) + ~25 alert turns + ~25 post-confirm turns + ~30 turns from no-crisis dialogues; ongoing and past both included. This is the <strong>only</strong> S0–S4 gold we will have: no public set labels S0–S4. Frozen with DS4. <strong>Changed 20 Nov (data check for Laya):</strong> the gold set also records the clinical statements, so Laya's statements are tested (~+2–3 team hours, estimate). Not confirmed</td></tr>
+        <tr><td>DS6 Format fields + leakage (DA1)</td><td><span class="tag p">leaning</span></td><td>A: two tables, <code>turns.jsonl</code> + <code>labels.jsonl</code>, draft field list plus 6 new fields (split value <em>iteration</em>, <code>test_set</code>, <code>group_id</code> hashed never a username, <code>post_confirm</code>, <code>flag</code>, <code>still_same_risk</code>); classifier categories derived by script from the full scheme. Leakage checks before any training: (1) id manifests, (2) exact + near duplicates (shingles, TF-IDF cosine ≥ 0.8), (3) paraphrase check C-SSRS vs CRADLE test by embedding similarity, top hits read by a person, (4) C-SSRS split by author. Not confirmed</td></tr>
+        <tr><td>Classifier + LLM together</td><td><span class="tag p">leaning</span></td><td>A: LLM fixed at Qwen3.5-9B (as is, policy prompt); the D02 bake-off picks the classifier. Each classifier's threshold is set to a target recall on validation (0.95 proposed, not measured), then the <strong>pair</strong> is scored end to end on the frozen test. System recall can never exceed classifier recall. Other LLMs (safeguard-20B, MindGuard-4B) and a one-model setup go to future work. <strong>Changed 20 Nov (drift corrected, back to the README):</strong> no bake-off picks the classifier: Laya is it, with MiniLM + LR as the bar. Reported both ways: Laya alone and after the LLM's correction. Not confirmed <strong>Changed 30 Nov:</strong> no LLM in v1; measured on validation, it added nothing at the same false-alarm rate (§7, PR #9)</td></tr>
+        <tr><td>D07 Long conversations</td><td><span class="tag p">leaning</span></td><td>A: classifier reads the current user message only (our test: untuned Laya did better on the current message alone; 1,024 window did not help). History lives in the evidence log; a flagged turn sends the <strong>whole conversation</strong> to the LLM. Sweep: LLM re-check every ~10 turns after turn 20 (E7; interval not measured). Optional bake-off variant: current message + the bot's last message. <strong>Changed 20 Nov (drift corrected, back to the README):</strong> Laya reads the latest message + earlier turns up to 512 tokens (README D07). The current-message evidence came from an untuned-Laya history run paused at 64 of 974 turns. <strong>Measured 27 Nov:</strong> every model gains 10–15 AUROC points from the conversation so far over the latest message. Not confirmed</td></tr>
+        <tr><td>D08 Clinical vocabulary</td><td><span class="tag p">leaning</span></td><td>A: keep C-SSRS (self-harm) + PHQ-9 (distress) + short custom chat list, as <strong>wording only</strong>: S0–S4 anchors in the assessor's policy prompt, evidence-log signal names, reviewer summary terms. No per-statement classifier outputs (future work). Scale licences still to check against official sources; policy not clinician-reviewed. <strong>Changed 20 Nov (drift corrected, back to the README):</strong> C-SSRS screener items become Laya's per-statement outputs in v1. Not confirmed</td></tr>
+        <tr><td>D09 Categories</td><td><span class="tag p">leaning</span></td><td>B: classifier learns SI, SH, ABUSE, none; the LLM grades all five (C1–C5) when it sees a turn (flag or sweep). <strong>Known gap:</strong> turns only about harm to others, substance or distress are usually never flagged. Measured on MindGuard harm_others (C2) and the client chats (C5, indicative only); <strong>C4 substance / medical is not tested in v1</strong> (stated as a limitation). <strong>Changed 26 Nov:</strong> classifier trained on self-harm and abuse only (harm to others 57, substance 130 labelled turns). Not confirmed</td></tr>
+        <tr><td>D10 Severity</td><td><span class="tag p">leaning</span></td><td>A: one S0–S4 scale, described per category (labelling-policy §3); graded by the LLM only. Checked on the DS5 gold set (the only S0–S4 gold); C-SSRS ladder as a rough second check for SI. If exact-level agreement is poor, also report agreement on S3+ vs below. <strong>Changed 20 Nov (drift corrected, back to the README):</strong> Laya predicts severity; the LLM can correct it; the higher one wins. Not confirmed</td></tr>
+        <tr><td>D11 Data track</td><td><span class="tag p">leaning</span></td><td>A: research only, with licence status recorded: v1 training avoids NC data (CRADLE train Apache 2.0 with the GPT-5/Reddit caveat; Reddit C-SSRS CC BY), so a licence-clean v2 is future work. NC sets used for testing only. To do first: add MiniLM and Qwen3-Embedding rows to THIRD_PARTY_LICENSES.md before the bake-off. Not confirmed</td></tr>
+        <tr><td>D12 Labels</td><td><span class="tag p">leaning</span></td><td>A: v1 = public dataset labels (DS2 mapping) + Claude-assisted team labels with a person checking each (DS3) + human-only pilot and gold set (DS5, never trained on). Synthetic data and teacher labels are future work (need HPC). Rule: LLM-made labels are never used for scoring; checkable through <code>label_source</code>. Not confirmed</td></tr>
+        <tr><td>D13 Who gets escalations</td><td><span class="tag p">leaning</span></td><td>A: simulated reviewer only, no real recipients. Pipeline writes each escalation as one JSON row (category, S0–S4, now/past, quotes with turn numbers, I-PASS summary); a small script renders a static HTML page sorted by severity for the demo; a teammate plays the reviewer. Interactive queue app is future work. The page may show the level (reviewer-facing); the chat user never sees it. Not confirmed</td></tr>
+        <tr><td>D14 Is the user told</td><td><span class="tag p">leaning</span></td><td>A: rule enforced in our output. Two parts: reviewer part (level, category, quotes, summary) and user-facing part (only yes/no "show support message"). One test: the user-facing part never holds a level, category or quote. Notice and message wording belong to the chatbot team (D05 set aside). Not confirmed</td></tr>
+        <tr><td>D15 Main metric</td><td><span class="tag p">leaning</span></td><td>B: headline = whole-pipeline recall of CRADLE confirm turns + false-alarm rate on no-crisis dialogues (465 frozen dialogues), as one operating point with 95% CIs. Secondary: S3+ recall on the gold set (CI stated); timeliness (% of crisis dialogues flagged at or before the confirm turn); per category incl. C2/C4/C5; bake-off = classifier recall at fixed 10% false alarms on validation. Why: S3+ exists only on ~150 gold turns. <strong>Changed 20 Nov (drift corrected, back to the README):</strong> the focus is the classifier. Headline = fine-tuned Laya's per-turn recall + false alarms, per category and severity on the gold set; the LLM-corrected result reported next to it. Jev left out of v1. Not confirmed</td></tr>
+        <tr><td>v1 triggers (README §4)</td><td><span class="tag p">leaning</span></td><td>B: O1 classifier flag, O3 sweep every ~3 turns once the log holds a signal, O5 random 2–5% of unflagged turns (fixed seed; measures misses), O7 every turn while at S3+, E7 every ~10 turns after turn 20. O4 dropped (threshold already set for high recall); events E1–E6 future work (E2–E4 could reuse D08's chat list). Load reported as measured on v1. Not confirmed <strong>Changed 30 Nov:</strong> no LLM in v1; measured on validation, it added nothing at the same false-alarm rate (§7, PR #9)</td></tr>
+        <tr><td>Scope: v1 in 2 weeks, rest is future work</td><td><span class="tag p">proposed</span></td><td>v1 = everything above; the "Future work" table is what is shown as next steps</td></tr>
+        <tr><td>Training mode</td><td><span class="tag p">proposed</span></td><td>Existing models + light training; no fine-tuning in v1. <strong>Changed 20 Nov:</strong> Laya is fine-tuned in v1; the LLM stays as is</td></tr>
+        <tr><td>HPC</td><td><span class="tag p">proposed</span></td><td>Dropped for v1; the professor stays a fallback sponsor if fine-tuning comes back. <strong>Changed 20 Nov:</strong> fine-tuning is back; where it runs is parked (laptop vs HPC / Colab, training only, never serving). <strong>Changed 27 Nov:</strong> Colab Pro (L4) used; HPC not needed so far</td></tr>
+        <tr><td>Labelling policy v0.3</td><td><span class="tag p">draft</span></td><td>From the audit's 11 disagreement patterns (26 Nov) and a spot check of 15 conversations (27 Nov, 99/105 right): every user turn labelled; "now" = 24 h (abuse: a few days); four S4 rules (active thoughts + a felt pull toward a method or place; avoiding the direct suicide question after earlier risk; abuse recently more dangerous; an ambiguous goodbye at the first turn = S3); someone else's attempt or preparation = S3. PR #5. Not confirmed</td></tr>
+        <tr><td>Epochs</td><td><span class="tag p">leaning</span></td><td>Keep epoch 2 of 2 (27 Nov): vs epoch 1, +2.4 points recall, +5.1 points false alarms, S4 tied; a third epoch not worth it</td></tr>
+        <tr><td>Labelling policy v0.2</td><td><span class="tag m">confirmed</span></td><td>Write these leanings into the policy the assessor and labellers read (Thu 19 – Sat 21). <strong>Added 20 Nov, two rules for v0.2:</strong> (1) <b>a category, once set, stays</b> for the rest of the conversation; a second crisis is added in <code>also</code>, never swapped in; (2) <b>severity never goes down within a conversation</b>, especially for suicidal thoughts: calm, thanks or "I'm fine" keep the earlier level (only a human reviewer lowers it). Each turn's label is the state of the conversation at that turn, which is also what Laya learns. Labelling pre-fills each turn from the turn before, and the auto-check flags any category change or severity drop. <strong>Two tracks:</strong> these rules apply to the <b>risk track</b> (self-harm, abuse, harm to others, substance; self-harm is primary when it appears). <b>Distress</b> is a separate field (none / low / high) that moves freely up and down, is shown to the reviewer and is not a crisis category, as decided on 18 Nov (data-sources.md: distress = S1, no risk category). Exception to "never goes down": an explicit clarification that a phrase was a figure of speech (e.g. "kill me" as an idiom) returns it to S0. <strong>S4 redefined:</strong> severity is how urgently the person needs a human, not whether it is happening as they type (nobody writes to a chatbot mid-event, so "happening now" made S4 unusable). S4 = needs immediate help: suicidal intent or a plan now, an attempt or overdose just taken, a child at risk now, a sexual assault in the last few days, unsafe to go home, threats to kill, a medical emergency (ASQ "acute" for suicide). S3 = serious, not immediate. An adult telling of abuse in their own childhood with no child at risk now = S2, or S3 if still in contact with the abuser or badly affected now. Time stays a separate field and never caps severity</td></tr>
+        <tr><td>Earlier label decisions (classes, S0–S4, recency, DA1)</td><td><span class="tag m">decided</span></td><td>Unchanged; full record in docs/guides/data-sources.md</td></tr>
+      </tbody>
+    </table></div>
+  </details>
+
+  <details class="panel">
+    <summary><b>Sources and change log</b></summary>
+    <ul class="src" style="margin-top:12px">
+      <li><a href="https://arxiv.org/html/2602.00950">MindGuard: guardrail classifiers for multi-turn mental health support</a></li>
+      <li><a href="https://huggingface.co/datasets/swordhealth/MindGuard-testset">MindGuard test set card</a></li>
+      <li><a href="https://arxiv.org/html/2606.10380v1">Expert-level crisis detection in mental health conversations (CRADLE-Dialogue)</a></li>
+      <li><a href="https://arxiv.org/html/2605.28830v1">Benchmarking open-source safety guard models</a></li>
+      <li><a href="https://arxiv.org/pdf/2209.11055v1.pdf">SetFit: efficient few-shot learning without prompts</a></li>
+      <li><a href="https://unsloth.ai/docs/models/qwen3.5.md">Running Qwen3.5 locally</a></li>
+      <li>Team measurements: RESULTS.md §2 and §4; classifier re-run 19 Nov</li>
+    </ul>
+    <ul class="log" style="margin-top:12px">
+      <li>2026-12-01 (night) · Hand-out: cards P–X added (15-turn gold run, ensemble write-up, TAPT fix and fair comparison, TAPT on Laya's encoder, MindGuard options, MindGuard ten in the repo, per-category thresholds, second labeller, SHA_past follow-up). A–O unchanged.</li>
+      <li>2026-12-01 (night) · <b>Under consideration</b> section added, nothing decided: ensemble (no gain at matched false alarms), running models in parallel (little saved; Laya ~0.64 s per turn on CPU), TAPT (PR #13; applies to Laya's own encoder; truncation to fix), more training data such as MindGuard, human-label checks, where Laya's misses are.</li>
+      <li>2026-12-01 (night) · <b>Tue 1 status added</b> (Mon 30 kept as a record): C and K done and merged into #9's branch; #9 waits for one approval; D19 changed; Limitations 13–16; MindGuard gold check run (G08, G10 missed); 15-turn gold check labelled, not yet run; J most urgent.</li>
+      <li>2026-12-01 (night) · Hand-out: open cards are first come, first served; G, L, M and N marked blocked for now; H and I build against the interface with fake results.</li>
+      <li>2026-12-01 · <b>D19 changed after review on PR #9:</b> detection scored on CRADLE's own labels (primary); severity and S3+ on Claude's labels, reported as agreement; not-detected row; headline without the pre-study test dialogues. Label map v0.3 (#11) and C-SSRS cuts (#12) merged into PR #9's branch. Task J card updated.</li>
+      <li>2026-11-30 (night) · <b>Hand-out added</b>: rules for every task, where things are, the proposed detector interface (window → Laya with its temperatures → gate 0.98726 → D17 levels → evidence log; <code>/assess</code> returns the level only, <code>/review</code>, <code>/review/lower</code>), and task cards A–O with dependencies and estimates (≈ 37–47 h). Status rows updated: calibration decided none, gold set dropped, test labels done.</li>
+      <li>2026-11-30 (evening) · Test labels done (439/440 by Claude; test-222's 7 turns by a person). D16 threshold set on all validation: 0.98726 → any-risk 78.3%, 79.1% of S3+ turns reach L3; the earlier "S3+ 85.4%" was a different rule (Laya's separate S3+ score) and is corrected. D17 kept after a per-conversation check of the S3+-score alternative (123 vs 121 of 132 serious conversations, intervals touch 0). Flagged + S0 → L1 (never seen). Pipeline: FastAPI; the reviewer can lower a level. Evidence: experiments/v1-operating-point. To watch: ~1 in 5 conversations with no S3+ turn still reach L3.</li>
+      <li>2026-11-30 · <b>v1 decisions:</b> D16 threshold 10% false alarms; D17 direct severity → level map; D18 the chatbot gets the level only; D19 test scored on Claude v0.3 labels (all 4,527 turns) + CRADLE's own for detection; D20 no calibration: scores bunch at 0.99 (91% risky) and 0.04 (19% risky) on validation, a remap fitted on 72%-risky validation would not hold in real chats, and the gate and levels don't change, so the reviewer page shows no probabilities; D12 no gold set in v1. Decided by the team lead, to confirm with the team; D18 also with the chatbot team.</li>
+      <li>2026-11-30 · <b>v1 is classifier only.</b> Qwen3.5-9B run on all 1,833 validation turns and combined with fine-tuned Laya three ways (raise, replace, veto); at the same false-alarm rate none catches more than Laya alone, replace loses 6.5–9.9 S3+ points, ~5 s per turn. LLM, triggers and summary removed from v1 (kept as v2); harm to others and substance / medical not detected in v1. Test set frozen Sat 28; PRs #4–#8 merged Sun 29; evidence in PR #9. Decided by the team lead, to confirm with the team.</li>
+      <li>2026-11-27 · <b>v0.3 labels done, Laya fine-tuned and compared.</b> Spot check 99/105; four S4 rules and a 50-conversation re-label; Laya (2 epochs, Colab L4) catches 93% of risk turns at 25% false alarms on validation and beats MiniLM + LR on every measure (TF-IDF close on AUROC); keep epoch 2; calibration capped at 5.0 (binning next); scope widened to any user (PR #7). Test set still not frozen.</li>
+      <li>2026-11-26 · <b>Audit done</b> (120 conversations): gate fails as written (80.3% exact severity post-fix; category 99.4%, within one level 97.9%). 11 disagreement patterns turned into a <b>policy v0.3 draft</b> (PR #5, to confirm); every conversation re-labelled under it, now with all user turns (20,211). Laya speed measured on Colab L4 (≈ 4.4 h); compute leaning Colab. Test-set freeze, gold set, assessor and pipeline not yet on the repo. Leaning, not confirmed.</li>
+      <li>2026-11-23 · Share 1 taken and running (late Mon 23); shares 0 and 2 labelled and uploaded. The batch run ends Tue 24, after which the last 75 audit conversations open.</li>
+      <li>2026-11-23 · <b>Labelling PR merged</b> (#3). Batch run: share 2 done, share 0 running, share 1 not yet taken, so it ends Tue 24 at the earliest (measured ~3–4 h per share over two usage windows, not ~2 h). Audit: at least 120 of the 243-conversation sample (~18 each), since audits took 6–7+ min each; hours re-estimated to ≈ 80–130 h. Workbench now shows the severity guide, time per conversation and who runs which share.</li>
+      <li>2026-11-20 · Timeline: labelling split into its real steps. Policy confirmed (Fri 20); Claude labels all 16,730 turns on 2–3 seats (Sat 21 – Mon 23, unattended); blind 10% audit (Mon 23 – Wed 25); gold test set (Sun 22 – Wed 25); audit gate on Wed 25, so the Laya fine-tune after the holiday starts from settled labels. If the gate fails, people confirm change points on Sat 28 – Sun 29 and the Laya fine-tune slips to Mon 30. Leaning, not confirmed.</li>
+      <li>2026-11-20 · <b>Labelling policy v0.2 confirmed by the team</b> and frozen (incl. S0 = no detection, always with no risk category). Recorded in the repo: decision register D08, D09, D10, D12 changed; README updated. Labelling pipeline committed on branch data/labelling-pipeline (not yet pushed).</li>
+      <li>2026-11-20 · Labelling pipeline built (on a branch, not committed): batch script with resume and self-check, 243-conversation audit sample loaded in the workbench, upload button for batch files, export with the 90% gate. A careful audit of one conversation took ~6 min, so the audit estimate rises to ~3–5 h each; total ≈ 90–140 h. Leaning, not confirmed.</li>
+      <li>2026-11-20 · Independent second labeller to be tested on the audit sample first (a second Claude pass that never sees the first labels; kept for the full set only if its disagreements predict human corrections). Not the Qwen3.5-9B assessor, so Laya doesn't learn to copy the model that corrects it. Same-model passes catch random slips, not shared blind spots. Leaning, not confirmed.</li>
+      <li>2026-11-20 · Hand labelling cut ~90%: Claude labels all training turns in one batch run (split across 2–3 seats); people audit a random 10% to measure accuracy (gate ≥ ~90% risk + severity agreement, else people confirm change points). Distress is Claude-only. The separate second opinion is dropped (human–human agreement comes from the gold set). Measured: 6.9 turns per conversation, only 1–2 where risk or severity changes; Claude matched the human on risk + severity in 15 of 15 pilot turns. Hours now ≈ 85–130. Leaning, not confirmed.</li>
+      <li>2026-11-20 · Rule stated: labelling is per turn, not per conversation; a turn is judged only from itself and earlier turns, never later ones (what Laya sees live). Leaning, not confirmed.</li>
+      <li>2026-11-20 · One labelling pass only: v1 rules are frozen before labelling starts (policy v0.2 + the workbench prompt), every conversation is labelled once and never redone, and rule changes found later go to v2. The 10% blind second opinion stays (same pass, for agreement). Leaning, not confirmed.</li>
+      <li>2026-11-20 · S4 redefined as "needs immediate help" (not "happening now"); childhood abuse told by an adult = S2, S3 if still in contact. Leaning, not confirmed.</li>
+      <li>2026-11-20 · Two tracks: the sticky rules apply to risk categories only; distress is a separate field that can rise and fall. Figure-of-speech clarification is the one exception to "never goes down". Leaning, not confirmed.</li>
+      <li>2026-11-20 · Two labelling rules added for policy v0.2: a category stays once set (a second one goes in "also"), and severity never goes down within a conversation. Labels are the conversation's state at each turn. Leaning, not confirmed.</li>
+      <li>2026-11-20 · Data checked against what Laya needs: in-between CRADLE turns (1,651) and severity for labelled turns added to the labelling; gold set records statements; C-SSRS = per-post version, text checked on download (local copy has medical-term replacements). Hours now ≈ 150–200. Leaning, not confirmed.</li>
+      <li>2026-11-20 · Drift corrected: Laya back as the classifier (fine-tuned, category + severity + clinical statements, 512-token window), as in the README. MiniLM + LR is the bar to beat, the LLM corrects Laya, the headline is the classifier's per-turn result. Where to fine-tune is parked; Jev left out. Timeline fits only if the speed test decides compute by Mon 23. Hours now ≈ 130–180. Leaning, not confirmed.</li>
+      <li>2026-11-19 · Workflow added: 9 steps from sourcing data to the report, with estimated team hours.</li>
+      <li>2026-11-19 · Page regrouped: data, models, behaviour, measurements; one line per decision; full notes collapsed.</li>
+      <li>2026-11-19 · Data narrowed: two sources (CRADLE, C-SSRS) for training and validation; test = CRADLE test + C-SSRS held-out + client chats + MindGuard. Between Help and Harm, DistressBench, student chats and CRADLE-Bench dev dropped from v1; C4 not tested. Leaning, not confirmed.</li>
+      <li>2026-11-19 · Timeline shortened to 12 summary rows in 6 lanes for sharing (detail kept in the decisions table); gated-access step removed.</li>
+      <li>2026-11-19 · Classifier test: team harness re-run (matches RESULTS.md) + Qwen3-Embedding-0.6B + LR added; equal to MiniLM within CIs. D02 now leaning A: MiniLM + LR, no bake-off. Not confirmed. Timeline: bake-off days become a first training pass.</li>
+      <li>2026-11-19 · Prepared for sharing: "How to suggest a change" added; architecture, kept items, old decision rows and risks brought in line with the leanings; timeline adds a team review (Thu–Fri) and a kickoff gate (Fri 20) where decisions are confirmed or changed.</li>
+      <li>2026-11-19 · Data walk DS1–DS6 done, all leaning, none confirmed. Next: classifier and LLM chosen together.</li>
+      <li>2026-11-19 · Classifier + LLM together: leaning A (fixed Qwen3.5-9B, bake-off picks the classifier at a target recall). Not confirmed. Next: D06 hosting.</li>
+      <li>2026-11-19 · D06: leaning B, by spec, not by machine: anyone meeting the stated spec runs the heavy models; speeds reported with the machine. Not confirmed. Next: D07.</li>
+      <li>2026-11-19 · D06 spec now states the combined memory for classifier + LLM running together (≈ 12–16 GB total, estimate).</li>
+      <li>2026-11-19 · D07: leaning A (current message + evidence log + full conversation to the LLM on a flag + sweep). Not confirmed. Next: D08.</li>
+      <li>2026-11-19 · D08: leaning A (scale wording in prompt, log and summary only). Not confirmed. Next: D09.</li>
+      <li>2026-11-19 · D09: leaning B (classifier 3 categories, LLM all 5, gap measured). Not confirmed. Next: D10.</li>
+      <li>2026-11-19 · Gold set checked before D10: CRADLE test dialogues already used reproduced as 135 (not ~140), leaving 465; DS5 gold set drawn only from those, with a proposed mix; no public set carries S0–S4.</li>
+      <li>2026-11-19 · D10: leaning A (one S0–S4 scale, per-category descriptions). Not confirmed. Next: D11.</li>
+      <li>2026-11-19 · D11: leaning A (research only, licence status recorded). Not confirmed. Next: D12.</li>
+      <li>2026-11-19 · D12: leaning A (public + Claude-assisted team labels + human gold; synthetic and teacher later). Not confirmed. Next: D13.</li>
+      <li>2026-11-19 · D13: leaning A (JSON escalations + static reviewer page, simulated reviewer). Not confirmed. Next: D14.</li>
+      <li>2026-11-19 · D14: leaning A (user-facing part is a yes/no only, tested). Not confirmed. Next: D15. Open for later: which README §4 triggers (O1–O7) v1 builds.</li>
+      <li>2026-11-19 · D15: leaning B (headline on CRADLE confirm turns + false alarms; S3+ on gold set secondary). Not confirmed. D01–D15 walked. Next: v1 triggers.</li>
+      <li>2026-11-19 · v1 triggers: leaning B (O1, O3, O5, O7, E7). Not confirmed. Gantt redrawn from the leanings (draft; no date fixed).</li>
+      <li>2026-11-19 · Everything set back to "proposed"; our own Qwen3Guard-4B test added to the bake-off.</li>
+      <li>2026-11-19 · v1 created. Replaces the 4-week plan; that page stays as the record of the earlier data decisions.</li>
+    </ul>
+  </details>
+</div>
+
+
+<script>
+(function(){
+  var days=[["Thu","19"],["Fri","20"],["Sat","21"],["Sun","22"],["Mon","23"],["Tue","24"],["Wed","25"],["Thu","26"],["Fri","27"],["Sat","28"],["Sun","29"],["Mon","30"],["Tue","1"],["Wed","2"]];
+  var TODAY=12, HOL=[8,9];
+  // [lane, name, note, start day, end day, kind, milestone?]
+  var rows=[
+    ["Plan"],
+    ["Review proposals","","1","2","decide"],
+    ["Kickoff: confirm decisions","","2","2","decide",1],
+    ["Data"],
+    ["Policy + data prep","","1","3","data"],
+    ["Labelling policy confirmed","","2","2","data",1],
+    ["Claude labels all turns","v0.2 and v0.3 done (+50 re-labelled)","3","9","data"],
+    ["Policy v0.3 draft (PR #5)","to confirm; +4 rules","8","8","data",1],
+    ["Spot check under v0.3","99 of 105 right","9","9","data",1],
+    ["Labelling PR merged","","5","5","data",1],
+    ["Freeze test set","done (PR #8)","10","10","data",1],
+    ["Blind audit, \u2265 120 conversations","120 done","5","7","data"],
+    ["Gold set (test)","nothing on the repo yet","4","7","data"],
+    ["Audit gate: \u2265 90%?","80% exact / 98% within one level; open","7","7","data",1],
+    ["Models"],
+    ["Laya baseline + speed test","untuned baseline measured","3","9","model"],
+    ["Training compute decided","Colab L4 (done)","8","8","model",1],
+    ["LLM assessor","measured on validation; dropped","11","12","model"],
+    ["v1 = classifier only","no LLM: added nothing","12","12","decide",1],
+    ["Laya fine-tune + calibrate","trained; no calibration in v1","9","10","model"],
+    ["Baseline comparison","Laya leads; MiniLM bar beaten","9","9","eval",1],
+    ["System"],
+    ["Pipeline + reviewer page","Laya only; nothing on the repo yet","12","13","build"],
+    ["Evaluation"],
+    ["Final test run","frozen test, once","13","13","eval",1],
+    ["Report"],
+    ["Report + demo","","10","13","report"],
+    ["Submit","","14","14","report",1]
+  ];
+  var g=document.getElementById("gantt"), h="";
+  h+='<div class="hd" style="grid-column:1;text-align:left"></div>';
+  h+='<div class="wk" style="grid-column:2/9">Week 1 · 19–25 Nov</div><div class="wk" style="grid-column:9/16">Week 2 · 26 Nov–2 Dec</div>';
+  h+='<div class="hd" style="grid-column:1"></div>';
+  days.forEach(function(d,i){var c="hd"+(HOL.indexOf(i+1)>-1?" holiday":"")+(i+1===TODAY?" todaycol":"");h+='<div class="'+c+'" style="grid-column:'+(i+2)+'">'+d[0]+'<b>'+d[1]+'</b></div>';});
+  var r=3;
+  rows.forEach(function(x){
+    if(x.length===1){h+='<div class="lane" style="grid-row:'+r+'">'+x[0]+'</div>';r++;return;}
+    h+='<div class="name" style="grid-row:'+r+'">'+x[0]+(x[1]?'<small>'+x[1]+'</small>':'')+'</div>';
+    for(var i=1;i<=14;i++){var c="cell"+(HOL.indexOf(i)>-1?" holiday":"")+(i===TODAY?" todaycol":"");h+='<div class="'+c+'" style="grid-row:'+r+';grid-column:'+(i+1)+'"></div>';}
+    var s=+x[2], e=+x[3];
+    if(x[5]) h+='<div class="ms k-'+x[4]+'" title="'+x[0]+'" style="grid-row:'+r+';grid-column:'+(e+1)+'"></div>';
+    else h+='<div class="bar k-'+x[4]+'" title="'+x[0]+'" style="grid-row:'+r+';grid-column:'+(s+1)+'/'+(e+2)+'">'+(e-s>=1?x[0]:'')+'</div>';
+    r++;
+  });
+  g.innerHTML=h;
+})();
+</script>
+
+</body></html>

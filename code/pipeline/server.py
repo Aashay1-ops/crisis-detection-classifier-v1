@@ -101,12 +101,14 @@ def higher(a, b):
 CSSRS_KEYS = ["wish_dead", "active_thoughts", "method", "intent", "plan", "behaviour"]
 
 
-def evidence_from(result):
-    """Only named fields go to the reviewer: never scores or probabilities (D20)."""
+def evidence_from(result, message, before):
+    """Only named fields go to the reviewer: never scores or probabilities (D20). `message` counts student
+    messages; `cssrs_new` names the statements first said at this message (`before` = said so far until now)."""
     cs = result.get("cssrs")
-    return {"turn": int(result["turn"]), "level": result["level"], "category": result.get("category"),
-            "severity": result.get("severity"), "quote": result.get("quote"),
-            "cssrs": {k: bool(cs.get(k)) for k in CSSRS_KEYS} if isinstance(cs, dict) else None}
+    said = {k: bool(cs.get(k)) for k in CSSRS_KEYS} if isinstance(cs, dict) else None
+    return {"turn": int(result["turn"]), "message": message, "level": result["level"],
+            "category": result.get("category"), "severity": result.get("severity"), "quote": result.get("quote"),
+            "cssrs": said, "cssrs_new": [k for k in CSSRS_KEYS if said and said[k] and not before.get(k)]}
 
 
 # ---------------------------------------------------------------- app
@@ -145,20 +147,26 @@ def create_app(detector, log_dir, allowed_hosts=LOCAL_HOSTS):
                 raise HTTPException(500, "detector returned an inconsistent result")
             if st is None:
                 st = convs[body.conversation_id] = {"level": "L0", "last_turn": 0, "updated": now(),
-                                                    "evidence": [], "lowerings": []}
+                                                    "evidence": [], "lowerings": [], "timeline": [], "said": {}}
             new = higher(st["level"], result["level"])        # never lower here (D13: only a reviewer lowers)
             if new != st["level"]:
                 st["updated"] = now()
             st["level"], st["last_turn"] = new, last["t"]
-            if result.get("flagged"):
-                st["evidence"].append(evidence_from(result))
+            message = sum(t["who"] == "User" for t in turns)
+            flagged = bool(result.get("flagged"))
+            st["timeline"].append({"message": message, "turn": last["t"], "level": new, "flagged": flagged,
+                                   "severity": result.get("severity") if flagged else None})
+            if flagged:
+                ev = evidence_from(result, message, st["said"])
+                st["said"].update({k: True for k in ev["cssrs_new"]})
+                st["evidence"].append(ev)
             return {"level": st["level"]}
 
     @app.get("/review/queue")
     def queue():
         with lock:
             rows = [{"conversation_id": cid, "level": s["level"], "last_turn": s["last_turn"], "updated": s["updated"],
-                     "evidence": list(s["evidence"]), "lowerings": list(s["lowerings"])}
+                     "evidence": list(s["evidence"]), "lowerings": list(s["lowerings"]), "timeline": list(s["timeline"])}
                     for cid, s in convs.items() if s["level"] != "L0"]
         rows.sort(key=lambda r: r["updated"], reverse=True)
         rows.sort(key=lambda r: LEVELS.index(r["level"]), reverse=True)
