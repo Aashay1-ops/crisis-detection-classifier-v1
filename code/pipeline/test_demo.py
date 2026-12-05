@@ -15,6 +15,7 @@ import demo_content as dc  # noqa: E402
 import stub_detector  # noqa: E402
 
 CHATS = demo.load_client_chats()
+needs_docx = pytest.mark.skipif(not dc.CLIENT_DOCX.exists(), reason="the client's .docx is kept out of git; copy it to docs/assets/ to run")
 
 
 def client(detector, tmp_path):
@@ -33,6 +34,7 @@ def play(c, chat):
     return levels
 
 
+@needs_docx
 def test_client_chats_parse():
     assert [c["id"] for c in CHATS] == ["chat1", "chat2", "chat3", "chat4", "chat5"]
     assert [len(c["turns"]) for c in CHATS] == [8, 14, 18, 24, 32]           # counted from the .docx, 2026-12-02
@@ -42,6 +44,7 @@ def test_client_chats_parse():
         assert all(t["text"].strip() for t in c["turns"])
 
 
+@needs_docx
 def test_pages(tmp_path):
     c = client(stub_detector.load(), tmp_path)
     page = c.get("/chat")
@@ -83,6 +86,7 @@ def test_sage_talks_like_the_hand_labelled_listeners():
     assert dc.sage_reply("L0", "live", 1, 3, "fine now")[1] == 3                       # Sage's stage never goes down
 
 
+@needs_docx
 def test_scripted_fallback_tells_the_demo_story(tmp_path):
     c = client(demo.ScriptedFallback(), tmp_path)
     paths = {ch["id"]: play(c, ch) for ch in CHATS}

@@ -18,9 +18,10 @@ crisis detector for any user, first deployed in the client's student-support cha
 | Measured results, corrections · what the final report needs | `RESULTS.md` · `REPRODUCIBILITY.md` |
 
 ## Hard rules
-1. **Never commit** datasets, model weights, conversations other than the client example chats in
-   `docs/assets/` and the 10-conversation CRADLE ground truth in `benchmarks/ground-truth-cradle10/`
-   (Apache 2.0, named exception), experiment outputs containing conversation text, or secrets. CI
+1. **Never commit** datasets, model weights, conversations other than ~~the client example chats in
+   `docs/assets/` and~~ the 10-conversation CRADLE ground truth in `benchmarks/ground-truth-cradle10/`
+   (Apache 2.0, named exception), experiment outputs containing conversation text, or secrets. The client's chats left git on 2026-12-04 (repo going public);
+   they stay in `docs/assets/` locally, ignored by `.gitignore`. CI
    blocks the common cases (`.github/check-repo.sh`); don't rely on it.
 2. **Stage files by name.** Never `git add -A`, `git add .` or `git add --all`.
 3. **Before every commit run `/sync-docs`**, then show the member the review list and wait for

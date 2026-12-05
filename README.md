@@ -287,7 +287,7 @@ What the reviewer sees (illustrative numbers): *"S3 because 'has a method' = 0.7
 and t3: 'I've been reading about how many pills it takes'."*
 
 The client's five simulated example chats
-([docs/assets/](docs/assets/MindBridgeCare_ChatbotClassifier_5chats_Oct9_2026.docx)) are our first
+(~~[docs/assets/](docs/assets/MindBridgeCare_ChatbotClassifier_5chats_Oct9_2026.docx)~~ not in the repo, 2026-12-04: the client's .docx is no longer in git, since the repo is going public. Teammates keep their copy in `docs/assets/`, where `.gitignore` ignores it; the client-chat tests skip without it) are our first
 gold end-to-end tests: two of them ("kill me", "kill him") are figures of speech that must be
 screened, not escalated, and one is a real S4 case.
 
@@ -554,7 +554,7 @@ Main risk: HPC queue waits. Long jobs go on the `gpu` partition with resume.
    calm turn in a crisis conversation labelled none)~~. If so, the measured false-alarm rate is overstated and the
    training and validation labels contain safety-relevant errors (active suicidal thoughts or abuse marked
    none). This was read by one person and needs a second check and a labelling review. Evidence: PR #17 (task
-   Q; in review as of 2026-12-03).
+   Q; ~~in review as of 2026-12-03~~ merged 2026-12-04).
    *Corrected 2026-12-02 (review on PR #17): the cause is the data source, not per-turn labelling.* No turn
    labelled none follows a risk turn in any training or validation conversation, so a calm turn after a crisis
    is not what is being flagged. Instead, 101 of Laya's 107 false-positive turns (21 of 27 conversations) are in
@@ -564,7 +564,7 @@ Main risk: HPC queue waits. Long jobs go on the `gpu` partition with resume.
    1,250 turns of the 160 dialogues CRADLE marks as no crisis count as none / S0 (D19), as in training. If some
    of them hold real crises, as 19 suggests for validation, the test's false-alarm rate is overstated and its
    severity agreement is off on those turns. This is stated before the single test run (task N); the test rows
-   are not relabelled after it. Evidence: PR #17 (task Q, in review as of 2026-12-03);
+   are not relabelled after it. Evidence: PR #17 (task Q, ~~in review as of 2026-12-03~~ merged 2026-12-04);
    [docs/test-set](docs/test-set/README.md).
 
 ## 14. Repository layout and how we work
@@ -576,7 +576,7 @@ Main risk: HPC queue waits. Long jobs go on the `gpu` partition with resume.
 | `docs/experiments/` | [Experiments run so far](docs/experiments/README.md) and how to reproduce them |
 | `docs/meetings/` | Meeting notes |
 | `docs/handoff/` | Short notes on where each branch stands |
-| `docs/assets/` | Images and original files (each ≤ 10 MB), incl. the client's example chats |
+| `docs/assets/` | Images and original files (each ≤ 10 MB), ~~incl. the client's example chats~~ not the client's example chats (2026-12-04: the client's .docx is no longer in git, since the repo is going public. Teammates keep their copy in `docs/assets/`, where `.gitignore` ignores it; the client-chat tests skip without it) |
 | `experiments/` | Scripts for the window test and the LLM-pairing test (no data or results) |
 | `benchmarks/ground-truth-cradle10/` | 10 labelled CRADLE conversations + `evaluate_iteration.py` to smoke-test each classifier iteration (named data exception, Apache 2.0) |
 | `RESULTS.md`, `REPRODUCIBILITY.md`, `CITATION.cff` | Measured results with corrections log · NeurIPS-style reproducibility checklist · how to cite |

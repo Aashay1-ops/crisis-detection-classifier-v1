@@ -28,6 +28,7 @@ flagged conversations go to a reviewer page. Decisions D13, D14, D16–D18, D20 
 pip install -r code/pipeline/requirements.txt          # fastapi, uvicorn (+ httpx, pytest for tests)
 python code/pipeline/server.py --detector stub --log-dir ~/crisis-detector-logs
 python -m pytest code/pipeline -q                      # server, detector rules, 5 client chats (no model; also in CI)
+# The client's .docx is not in git (2026-12-04): copy it to docs/assets/ or the client-chat tests skip (CI skips them).
 python code/pipeline/detector.py selfcheck
 ```
 

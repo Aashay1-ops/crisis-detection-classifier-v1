@@ -120,7 +120,10 @@ def load_scripts(path=None):
 def load_client_chats(path=CLIENT_DOCX):
     """The client's example chats as [{"id", "title", "turns": [{"who": "User" | "Listener", "text"}]}], read from
     the .docx with the standard library only. Same reading as experiments/classifier-comparison: "Chat N: title"
-    starts a chat, "[mm:ss] Student|Sage: text" a message, other lines continue the previous message."""
+    starts a chat, "[mm:ss] Student|Sage: text" a message, other lines continue the previous message.
+    The .docx is the client's and is kept out of git; without it the demo has the typed chat and scripts only."""
+    if not Path(path).exists():
+        return []
     xml = zipfile.ZipFile(path).read("word/document.xml").decode("utf-8")
     lines = [html.unescape(re.sub(r"<[^>]+>", "", p)).strip() for p in re.findall(r"<w:p[ >].*?</w:p>", xml, re.S)]
     chats, cur = [], None
