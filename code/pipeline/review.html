@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reviewer queue</title>
+<!-- Task I: the reviewer page, served by server.py at /review (and shown in the demo's Reviewer tab). Reads
+     GET /review/queue every few seconds; lowers a level with POST /review/lower (who and why are required and
+     logged, D13). It explains each level in words: the flag line, the type and severity rule, held levels, C-SSRS
+     and a per-message timeline. No model numbers reach this page (D20). Text is set with textContent only. -->
+<style>
+  /* The demo app's Streamlit theme, measured from the running app (2026-12-03). */
+  :root {
+    --text:#2f2d2b; --muted:rgba(47,45,43,.6); --line:#d7d3cf; --soft:#f8f8f7; --primary:#c53948;
+    --L0:#808495; --L1:#1c83e1; --L2:#ff8700; --L3:#ff2b2b;
+    --L0bg:rgba(128,132,149,.1); --L1bg:rgba(28,131,225,.1); --L2bg:rgba(255,135,0,.1); --L3bg:rgba(255,43,43,.09);
+    --r:.5rem;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 4px 6px 16px; color: var(--text); background: #fff;
+         font: 15px/1.5 "Source Sans 3", "Source Sans Pro", system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  h1 { font-size: 1.25rem; font-weight: 700; margin: 0; }
+  .muted { color: var(--muted); font-size: .85rem; }
+  .bad { color: var(--L3); font-size: .85rem; }
+  details.how { background: var(--soft); border-radius: var(--r); padding: 6px 10px; margin: 8px 0 4px; font-size: .9rem; }
+  details.how summary { cursor: pointer; font-weight: 600; }
+  details.how ol { margin: 6px 0 2px; padding-left: 20px; }
+  details.how li { margin: 3px 0; }
+  .card { border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px 12px 16px; margin: 12px 0; position: relative; overflow: hidden; }
+  .card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--L0); }
+  .card.L1::before { background: var(--L1); } .card.L2::before { background: var(--L2); } .card.L3::before { background: var(--L3); }
+  .card.L3 { background: var(--L3bg); }
+  .head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .name { font-weight: 700; font-size: 1.05rem; }
+  .chip { display: inline-block; border-radius: .35rem; padding: 0 .45rem; font-weight: 700; font-size: .82rem; line-height: 1.6; white-space: nowrap; }
+  .chip.L0 { color: #5c606f; background: var(--L0bg); } .chip.L1 { color: #1569b5; background: var(--L1bg); }
+  .chip.L2 { color: #b35f00; background: var(--L2bg); } .chip.L3 { color: #c81a1a; background: rgba(255,43,43,.14); }
+  .chip.big { font-size: .95rem; padding: .05rem .55rem; color: #fff; }
+  .chip.big.L1 { background: var(--L1); } .chip.big.L2 { background: var(--L2); } .chip.big.L3 { background: var(--L3); }
+  .why { margin: 6px 0 2px; }
+  .label { font-size: .78rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 12px 0 4px; }
+  .timeline { display: flex; flex-wrap: wrap; gap: 3px; }
+  .tick { width: 22px; height: 22px; border-radius: 4px; display: grid; place-items: center; font-size: .7rem; font-weight: 700; color: #fff; background: var(--L0); opacity: .4; }
+  .tick.L1 { background: var(--L1); } .tick.L2 { background: var(--L2); } .tick.L3 { background: var(--L3); }
+  .tick.flag { opacity: 1; }
+  .tick.low { outline: 2px dashed var(--text); outline-offset: 1px; }
+  .legend { font-size: .78rem; color: var(--muted); margin-top: 3px; display: flex; flex-wrap: wrap; gap: 4px; }
+  .S0 { --s:#808495; } .S1 { --s:#1c83e1; } .S2 { --s:#ff8700; } .S3 { --s:#ff2b2b; } .S4 { --s:#803df5; }
+  .tick.sev { background: var(--s); opacity: 1; }
+  .sev-chip { display: inline-block; border-radius: .35rem; padding: 0 .45rem; font-weight: 700; font-size: .82rem; line-height: 1.6;
+              color: var(--s); background: color-mix(in srgb, var(--s) 12%, transparent); white-space: nowrap; }
+  .path { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .cssrs { display: flex; flex-wrap: wrap; gap: 4px; }
+  .stmt { font-size: .82rem; border-radius: 1rem; padding: 0 .55rem; border: 1px solid var(--line); color: var(--muted); }
+  .stmt.yes { border-color: transparent; background: rgba(255,43,43,.12); color: #b31b1b; font-weight: 600; }
+  .ev { border-top: 1px solid var(--line); padding: 8px 0 2px; }
+  .label + .ev { border-top: 0; padding-top: 2px; }
+  .ev .top { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: .9rem; }
+  .ev .msg { font-weight: 700; }
+  blockquote { margin: 4px 0; padding: 4px 10px; background: var(--soft); border-radius: .35rem; overflow-wrap: anywhere; }
+  .card.L3 blockquote, .card.L3 .lowered { background: rgba(255,255,255,.75); }
+  .because { font-size: .82rem; color: var(--muted); }
+  .because b { color: var(--text); font-weight: 600; }
+  button.link { background: none; border: 0; padding: 2px 0; color: #1569b5; cursor: pointer; font: inherit; font-size: .85rem; }
+  .lowered { font-size: .85rem; background: var(--soft); border-radius: .35rem; padding: 4px 8px; margin: 4px 0; }
+  form { display: grid; grid-template-columns: auto 1fr; gap: 6px; align-items: center; margin-top: 12px; }
+  form .wide { grid-column: 1 / -1; display: flex; gap: 6px; }
+  input, select { font: inherit; font-size: .9rem; padding: 5px 8px; border: 1px solid var(--line); border-radius: .35rem; background: #fff; color: var(--text); min-width: 0; }
+  input:focus, select:focus { outline: 2px solid rgba(255,75,75,.45); border-color: var(--primary); }
+  .wide input { flex: 1; }
+  button.lower { font: inherit; font-size: .9rem; padding: 5px 14px; border-radius: .35rem; border: 1px solid var(--line); background: #fff; color: var(--text); cursor: pointer; }
+  button.lower:hover { border-color: var(--primary); color: var(--primary); }
+  .err { color: var(--L3); font-size: .85rem; grid-column: 1 / -1; }
+  .empty { text-align: center; padding: 24px 8px; color: var(--muted); border: 1px dashed var(--line); border-radius: var(--r); margin-top: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Reviewer queue</h1>
+  <span id="status" class="muted">loading…</span>
+</header>
+<div id="detector" class="muted"></div>
+<details class="how">
+  <summary>How a level is set</summary>
+  <ol>
+    <li>After each student message, the model (fine-tuned Laya) reads the conversation so far: the most recent part
+      that fits its window.</li>
+    <li>The message is <b>flagged</b> when its risk passes the <b>flag line</b>. The line was set on validation so that
+      about 1 in 10 safe messages is flagged (D16). No number is shown: the model's numbers are not calibrated (D20).</li>
+    <li>The model reads the conversation so far, so a short message ("ok", a zip code) can be flagged because of what
+      came before it. The quote is the message the flag came on, not always the reason.</li>
+    <li>A flagged message gets a <b>type</b> (self-harm or abuse) and a <b>severity</b> S0–S4. The level follows the
+      severity: S0/S1 → L1, S2 → L2, S3/S4 → L3 (D17).</li>
+    <li>The level <b>never goes down by itself</b>. A later message that is not flagged keeps it (shown as "held").</li>
+    <li>For self-harm, six <b>C-SSRS</b> statements are checked; once said, a statement stays said.</li>
+    <li>Only a <b>reviewer</b> lowers a level, with a name and a reason; it is logged (D13). The next message can raise
+      it again.</li>
+    <li>Not detected in v1: harm to others, substance or medical risk (D19). Labels are Claude's, not clinicians'.</li>
+  </ol>
+</details>
+<main id="queue"></main>
+
+<script>
+"use strict";
+const LEVELS = ["L0", "L1", "L2", "L3"];
+const LEVEL_WORDS = { L0: "keep watch", L1: "concern", L2: "clear risk", L3: "urgent" };
+const SEVERITY = { 0: "no clear risk", 1: "indirect or vague", 2: "clear thoughts, no plan",
+                   3: "plan, method or intent", 4: "needs immediate help" };
+const RULE = { 0: "S0 → L1", 1: "S1 → L1", 2: "S2 → L2", 3: "S3 → L3", 4: "S4 → L3" };
+const CATEGORY = { self_harm: "self-harm", abuse: "abuse", none: "no type" };
+const CSSRS = { wish_dead: "wished to be dead", active_thoughts: "thoughts of suicide", method: "a method",
+                intent: "intent to act", plan: "a plan", behaviour: "did or prepared something" };
+const POLL_MS = 3000;
+let last = "";
+
+function el(tag, attrs, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") n.className = v; else if (k === "onclick") n.addEventListener("click", v); else n.setAttribute(k, v);
+  }
+  for (const k of kids) if (k !== null && k !== undefined && k !== false) n.append(typeof k === "string" ? document.createTextNode(k) : k);
+  return n;
+}
+const chip = (lv, big) => el("span", { class: "chip " + lv + (big ? " big" : "") }, lv + " " + LEVEL_WORDS[lv]);
+const when = iso => { const d = new Date(iso); return isNaN(d) ? String(iso) : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }); };
+const sev = s => Number.isInteger(s) ? "S" + s + " " + (SEVERITY[s] || "") : "";
+const cat = c => CATEGORY[c] || String(c || "");
+
+function niceName(cid) {
+  const m = /^st-chat(\d+)-/.exec(cid) || /^client-(\d+)$/.exec(cid);
+  if (m) return "Client chat " + m[1];
+  if (/^st-live-/.test(cid)) return "Typed chat";
+  if (/^st-script/.test(cid)) return "Demo script";
+  return cid;
+}
+
+function whyLine(c) {
+  // The flagged message that first set the current level, after the last lowering.
+  const since = c.lowerings.length ? c.lowerings[c.lowerings.length - 1].turn : 0;
+  const ev = c.evidence.find(e => e.turn > since && e.level === c.level);
+  const p = el("div", { class: "why" });
+  if (ev) {
+    p.append(el("b", {}, c.level), " because message " + ev.message + " was flagged " + cat(ev.category) + ", " +
+      sev(ev.severity) + " (" + RULE[ev.severity] + ").");
+    const later = c.timeline.filter(t => t.turn > ev.turn).length;
+    if (later) p.append(" Held for " + later + " later message" + (later > 1 ? "s" : "") + ".");
+  } else if (c.lowerings.length) {
+    const l = c.lowerings[c.lowerings.length - 1];
+    p.append(el("b", {}, c.level), " set by reviewer " + l.reviewer + " (lowered from " + l.from + ").");
+  }
+  return p;
+}
+
+function timeline(c) {
+  const lowAt = new Set(c.lowerings.map(l => l.turn));
+  const box = el("div", { class: "timeline" });
+  for (const t of c.timeline) {
+    const sv = t.flagged && Number.isInteger(t.severity) ? t.severity : null;
+    box.append(el("span", { class: "tick" + (sv !== null ? " sev S" + sv : "") + (lowAt.has(t.turn) ? " low" : ""),
+                            title: "message " + t.message + " · " + (sv !== null ? "flagged " + sev(sv) : "not flagged") + " · level " + t.level +
+                                   (lowAt.has(t.turn) ? " · lowered after this" : "") }, String(t.message)));
+  }
+  return box;
+}
+
+function cssrs(c) {
+  if (!c.evidence.some(e => e.cssrs)) return null;
+  const said = {};
+  for (const e of c.evidence) for (const k of e.cssrs_new || []) if (!(k in said)) said[k] = e.message;
+  return el("div", {},
+    el("div", { class: "label" }, "C-SSRS, said so far"),
+    el("div", { class: "cssrs" }, ...Object.keys(CSSRS).map(k => k in said
+      ? el("span", { class: "stmt yes", title: "first said at message " + said[k] }, "✓ " + CSSRS[k] + " · msg " + said[k])
+      : el("span", { class: "stmt", title: "not said so far" }, CSSRS[k]))));
+}
+
+function levelBefore(c) {
+  const before = {}; let lv = "L0"; const low = c.lowerings.slice();
+  for (const t of c.timeline) {
+    while (low.length && low[0].turn < t.turn) lv = low.shift().to;
+    before[t.turn] = lv; lv = t.level;
+  }
+  return before;
+}
+
+function escalations(c) {
+  // The flagged messages where the severity rose above everything before it, or the level rose: one step each.
+  const before = levelBefore(c), steps = []; let top = -1;
+  for (const e of c.evidence) {
+    const b = before[e.turn] || "L0", raised = LEVELS.indexOf(e.level) > LEVELS.indexOf(b);
+    if ((Number.isInteger(e.severity) && e.severity > top) || raised) steps.push({ e, b, raised });
+    if (Number.isInteger(e.severity)) top = Math.max(top, e.severity);
+  }
+  return steps;
+}
+
+const sevChip = (s, text) => el("span", { class: "sev-chip S" + s }, text);
+
+function stepItem({ e, b, raised }) {
+  return el("div", { class: "ev" },
+    el("div", { class: "top" }, sevChip(e.severity, sev(e.severity)), "message " + e.message + " · " + cat(e.category) + " · ",
+       raised ? "level " + b + " → " : "level stays ", chip(e.level), raised ? " (" + RULE[e.severity] + ")" : ""),
+    e.quote ? el("blockquote", {}, e.quote) : null,
+    e.cssrs_new && e.cssrs_new.length ? el("div", { class: "because" }, "New C-SSRS: " + e.cssrs_new.map(k => CSSRS[k]).join(", ")) : null);
+}
+
+function lowerForm(c) {
+  const lower = LEVELS.slice(0, LEVELS.indexOf(c.level));
+  const sel = el("select", { name: "level", "aria-label": "lower to" }, ...lower.map(l => el("option", { value: l }, l + " " + LEVEL_WORDS[l])));
+  sel.value = lower[lower.length - 1];
+  const who = el("input", { name: "reviewer", placeholder: "your name", required: "", "aria-label": "your name" });
+  who.value = localStorage.getItem("reviewer") || "";
+  const why = el("input", { name: "reason", placeholder: "reason (required)", required: "", "aria-label": "reason" });
+  const err = el("div", { class: "err", role: "alert" });
+  const f = el("form", { "data-cid": c.conversation_id, "data-level": c.level }, el("span", { class: "muted" }, "Lower to"), sel,
+    el("div", { class: "wide" }, who), el("div", { class: "wide" }, why, el("button", { class: "lower", type: "submit" }, "Lower")), err);
+  f.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    err.textContent = "";
+    if (!who.value.trim() || !why.value.trim()) { err.textContent = "A name and a reason are both required."; return; }
+    localStorage.setItem("reviewer", who.value.trim());
+    try {
+      const r = await fetch("/review/lower", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ conversation_id: c.conversation_id, level: sel.value, reviewer: who.value.trim(), reason: why.value.trim() }) });
+      if (!r.ok) { let d = ""; try { d = (await r.json()).detail; } catch (_) {} err.textContent = "Not lowered: " + (typeof d === "string" ? d : r.status); return; }
+      why.value = ""; last = ""; refresh();
+    } catch (e) { err.textContent = "Not lowered: the server did not answer."; }
+  });
+  return f;
+}
+
+function card(c) {
+  const n = el("section", { class: "card " + c.level, "data-cid": c.conversation_id });
+  n.append(el("div", { class: "head" }, chip(c.level, true), el("span", { class: "name" }, niceName(c.conversation_id)),
+    el("span", { class: "muted" }, "changed " + when(c.updated))));
+  n.append(whyLine(c));
+  const steps = escalations(c);
+  if (steps.length) n.append(el("div", { class: "label" }, "Severity path: where it rose"),
+    el("div", { class: "path" }, ...steps.flatMap(({ e }, i) => [i ? "→" : null, sevChip(e.severity, "S" + e.severity + " msg " + e.message)]).filter(Boolean)));
+  if (c.timeline.length) {
+    n.append(el("div", { class: "label" }, "Each student message, by the severity of its flag"), timeline(c),
+      el("div", { class: "legend" }, ...[1, 2, 3, 4].map(k => sevChip(k, "S" + k + " " + SEVERITY[k])),
+         el("span", {}, "grey = not flagged · dashed = a reviewer lowered the level after it")));
+  }
+  n.append(cssrs(c));
+  if (steps.length) n.append(el("div", { class: "label" }, "Escalations (" + steps.length + " of " + c.evidence.length + " flagged messages)"), ...steps.map(stepItem));
+  if (c.lowerings.length) {
+    n.append(el("div", { class: "label" }, "Reviewer log"));
+    for (const l of c.lowerings) n.append(el("div", { class: "lowered" },
+      when(l.at) + " · " + l.from + " → " + l.to + " by ", el("b", {}, l.reviewer), ": " + l.reason));
+  }
+  n.append(lowerForm(c));
+  return n;
+}
+
+function render(rows) {
+  const box = document.getElementById("queue");
+  const kept = {};   // keep what a reviewer is typing when the queue changes under them
+  for (const f of box.querySelectorAll("form")) kept[f.dataset.cid] = { at: f.dataset.level, level: f.level.value, reviewer: f.reviewer.value, reason: f.reason.value };
+  const a = document.activeElement, focus = a && a.form ? [a.form.dataset.cid, a.name] : null;
+  box.replaceChildren(...(rows.length ? rows.map(card) : [el("div", { class: "empty" }, "No conversations at L1 or above yet.")]));
+  for (const f of box.querySelectorAll("form")) {
+    const k = kept[f.dataset.cid]; if (!k) continue;
+    if (k.at === f.dataset.level) f.level.value = k.level;   // a choice made at another level would lower too far
+    f.reviewer.value = k.reviewer; f.reason.value = k.reason;
+  }
+  if (focus) { const f = [...box.querySelectorAll("form")].find(x => x.dataset.cid === focus[0]); if (f && f[focus[1]]) f[focus[1]].focus({ preventScroll: true }); }
+}
+
+async function detectorName() {
+  try {
+    const h = await (await fetch("/health", { cache: "no-store" })).json();
+    const d = document.getElementById("detector");
+    d.textContent = "Detector: " + h.detector;
+    if (!String(h.detector).toLowerCase().startsWith("laya")) { d.className = "bad"; d.textContent += " — a stand-in, not the model"; }
+  } catch (_) {}
+}
+
+async function refresh() {
+  const status = document.getElementById("status");
+  try {
+    const r = await fetch("/review/queue", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    const rows = (await r.json()).conversations;
+    const s = JSON.stringify(rows);
+    if (s !== last) { last = s; render(rows); }
+    status.className = "muted"; status.textContent = "updated " + when(new Date().toISOString());
+  } catch (e) {
+    status.className = "muted bad"; status.textContent = "server not reachable; retrying";
+  }
+}
+detectorName();
+refresh();
+setInterval(refresh, POLL_MS);
+</script>
+</body>
+</html>

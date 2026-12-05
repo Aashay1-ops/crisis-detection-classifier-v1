@@ -30,7 +30,7 @@ no number here is a test-set result. Sections below that changed are marked with
 
 ## Contents
 1. [Scope](#1-scope)
-2. [Architecture](#2-architecture)
+2. [Architecture](#2-architecture): [v1 as built](#v1-as-built-added-2026-12-03) · [v2 design](#v2-design-the-original-cascade-not-built)
 3. [Components](#3-components)
 4. [When the LLM assessor runs](#4-when-the-llm-assessor-runs)
 5. [Severity and escalation](#5-severity-and-escalation)
@@ -51,10 +51,16 @@ no number here is a test-set result. Sections below that changed are marked with
 | We build | We do not build (chatbot team) |
 |---|---|
 | Classifier that scores every user message | The chat model and its replies |
-| LLM assessor that confirms, corrects and explains | The output guard on the bot's replies (D05) |
-| Evidence log, running summary, escalation level | The crisis-resource reply shown to the user |
+| ~~LLM assessor that confirms, corrects and explains~~ v2 only, not in v1 (2026-11-30) | The output guard on the bot's replies (D05) |
+| Evidence log, ~~running summary,~~ escalation level (running summary v2 only) | The crisis-resource reply shown to the user |
 | A simulated reviewer queue for the demo | The user-facing app |
 | An API the chatbot calls each turn | Contacting anyone outside (L4 is off) |
+
+**Demo only (task T, #22):** to show the flow before the chatbot team's app exists, we built a stand-in
+student chat ("Sage", [`code/pipeline/streamlit_app.py`](code/pipeline/streamlit_app.py), run sheet
+[`code/pipeline/DEMO.md`](code/pipeline/DEMO.md)). It has fixed replies with no language model, picked by the
+level alone (D18); at L3 Sage thanks the student, asks directly about safety and names 988 inside its reply. It
+is not the chatbot team's product, and the student never sees the level (D14).
 
 We **recommend** to the chatbot team: Qwen3Guard as their output guard, and a fixed
 crisis-resource reply (e.g. 988) whenever we return L3.
@@ -72,6 +78,54 @@ students in particular is **not measured**, and we say so in the report.
 ## 2. Architecture
 
 > **v1 (changed 2026-11-30):** no LLM assessor and no running summary. Laya → evidence log → triage → reviewer queue; S3+ still escalates at once and only a human lowers it. The diagram below is the full (v2) design. Evidence: [experiments/laya-llm-validation](experiments/laya-llm-validation/README.md).
+
+### v1 as built (added 2026-12-03)
+
+One fine-tuned classifier reads every user turn; plain code turns its output into a level; a person
+reviews. No LLM, no running summary, no triggers. Code: [code/pipeline/](code/pipeline/README.md)
+(server, task H, PR #16; real detector, task G, PR #23).
+
+```
+                     ┌─────────────────────── chatbot team ───────────────────────┐
+  person ──message──►│ chatbot ─────────────► reply to person                      │
+                     └────┬───────────────────────────▲───────────────────────────┘
+                          │ POST /assess, every turn   │ {"level": "L0".."L3"} only (D18);
+                          │ (whole conversation)       │ never shown to the person (D14)
+                          ▼                            │
+  ┌──────────────────────────────── our system, one laptop ───────────────────────────┐
+  │                                                                                   │
+  │  CLASSIFIER  Laya English 512 (ModernBERT-large, 421M), fine-tuned (D02)          │
+  │    reads: latest user message + earlier turns, cut from the front to 512 tokens   │
+  │    outputs: category (none / self-harm / abuse) · severity S0–S4 ·                │
+  │             6 C-SSRS screener statements (self-harm only)                         │
+  │        │                                                                          │
+  │        ▼                                                                          │
+  │  GATE   flagged if any-risk = 1 − P(none) ≥ 0.98726   (D16: 10% false alarms,     │
+  │                                                         validation)               │
+  │        │                                                                          │
+  │        ▼                                                                          │
+  │  LEVEL  flagged S0/S1 → L1 · S2 → L2 · S3/S4 → L3 at once                         │
+  │         highest so far; never goes down until a reviewer lowers it (D17)          │
+  │        │                                                                          │
+  │        ▼                                                                          │
+  │  EVIDENCE LOG  escalations.jsonl: turn, level, category, severity, quote,         │
+  │                C-SSRS said so far; no probabilities (D20)                         │
+  │        │                                                                          │
+  │        ▼                                                                          │
+  │  REVIEWER PAGE (simulated, D13)  GET /review · queue L1+ highest first ·          │
+  │    "lower" needs reviewer + reason, logged to lowerings.jsonl before it applies   │
+  │                                                                                   │
+  └──────────────────────────────────────────────┬────────────────────────────────────┘
+                                                 ▼
+                                          HUMAN REVIEWER — only a human lowers a level;
+                                                           L4 (authorities) off
+```
+
+Not in v1: harm to others and substance/medical crises (not detected, Limitation 14), the LLM
+assessor and its triggers (§4), the running summary (§3). Results so far are on validation only;
+the single frozen test run (task N) has not been run yet.
+
+### v2 design (the original cascade, not built)
 
 A **cascade**: a small, fast classifier reads every message; a larger LLM looks closer only when
 something may be wrong, off the reply path so it never slows the chat. The **evidence log** is the
@@ -241,6 +295,15 @@ screened, not escalated, and one is a real S4 case.
 
 > **v1 (changed 2026-11-30, D18):** `/assess` returns the **level only** (L0–L3). No category and no
 > `llm_pending` (no LLM in v1). To confirm with the chatbot team.
+>
+> **Server (added 2026-12-02, task H):** [`code/pipeline/server.py`](code/pipeline/server.py) implements the
+> plan page's interface: `POST /assess` takes the whole conversation so far
+> (`{"conversation_id", "turns": [{"t", "who": "User" | "Listener", "text"}]}`) instead of one turn with the
+> fields below, and returns `{"level"}` only; plus `/review`, `/review/queue` and `/review/lower` (D13).
+> ~~It runs on a fake keyword detector until the real detector (task G) exists.~~ **Changed 2026-12-02:**
+> `--detector real` runs fine-tuned Laya v0.3 through [`code/pipeline/detector.py`](code/pipeline/detector.py)
+> (task G: D16 gate, D17 levels, C-SSRS said so far); the fake detector stays for tests. Details:
+> [`code/pipeline/README.md`](code/pipeline/README.md); checks in [RESULTS.md §7](RESULTS.md).
 
 Not agreed yet; to settle at the joint meeting. Proposed shape, one call per user turn:
 
@@ -376,7 +439,7 @@ Main risk: HPC queue waits. Long jobs go on the `gpu` partition with resume.
 - [ ] Synthetic round + teacher labels + hand check
 - [ ] U2 go/no-go (end of week 2)
 - [ ] Laya fine-tuned and beats baseline on validation
-- [ ] Endpoints working (`/assess`)
+- [x] Endpoints working (`/assess`) — 2026-12-02 (server task H, real detector task G)
 - [ ] Final evaluation on the frozen test set
 - [ ] Demo and report (with limitations and the reproducibility checklist)
 
@@ -466,6 +529,43 @@ Main risk: HPC queue waits. Long jobs go on the `gpu` partition with resume.
    benchmark conversations for the classifier comparison and the benchmark. The headline result leaves out the
    130 + 10 (135 distinct dialogues: 5 of the 10 are also in the 130; re-derived on the frozen file 2026-12-01) and reports them separately; the window-test use cannot be undone. No fine-tuned model, threshold or
    cut was chosen on test rows.
+17. **Threshold set and reported on validation (added 2026-12-02, D16).** The 0.98726 threshold was set at 10%
+   false alarms on all 3,509 validation turns, and the validation figures in 13 are reported on the same turns,
+   so they are slightly optimistic. The 10% is measured against Claude's labels: against CRADLE's own labels
+   (D19), the same threshold gives 25.9% false alarms on validation (454 of 1,753), 10.0% where both label sets
+   call the turn safe (106 of 1,059), because CRADLE marks only the disclosure turn. Under D17's never-goes-down
+   rule (2026-12-02), where a carried level counts as a flag, the same validation turns give 14.8% against
+   Claude's labels, 30.7% against CRADLE's (538 of 1,753) and 14.7% where both call the turn safe (156 of
+   1,059). The single frozen test run (task N) is the honest check; nothing is tuned after it. Evidence:
+   [experiments/v1-operating-point](experiments/v1-operating-point/README.md); PR #9 (D19 note). The CRADLE-view
+   figures come from no committed script yet (recomputed 2026-12-02); on the test, `code/score_test.py` computes
+   them.
+18. **Trained and checked on one model's writing (added 2026-12-02).** All training and validation text is
+   CRADLE-Dialogue, written by GPT-5 from Reddit posts (see 3). A model can learn that writing style rather than
+   crisis meaning: on validation, TF-IDF + LR, which only counts words, comes close to fine-tuned Laya (AUROC
+   0.918 vs 0.934). Writing from people (the 10 MindGuard gold conversations, the client's 5 chats) is checked
+   case by case only, so how well v1 does on real users' writing is not measured. Evidence:
+   [experiments/laya-v03-comparison](experiments/laya-v03-comparison/README.md).
+19. **Some "false alarms" may be label errors (added 2026-12-02, one reader, to check).** On validation, 14
+   conversations account for 82% of Laya's false positives (its top 14 of 27; recomputed 2026-12-02). *Clarified
+   2026-12-03 (review on PR #24): the 14 read by hand are the task-R TAPT model's top 14, of which 12 are among
+   Laya's.* A manual read of those 14 found that most are turns
+   showing self-harm or abuse that the labels mark none, ~~likely a side effect of per-turn labelling (a later
+   calm turn in a crisis conversation labelled none)~~. If so, the measured false-alarm rate is overstated and the
+   training and validation labels contain safety-relevant errors (active suicidal thoughts or abuse marked
+   none). This was read by one person and needs a second check and a labelling review. Evidence: PR #17 (task
+   Q; in review as of 2026-12-03).
+   *Corrected 2026-12-02 (review on PR #17): the cause is the data source, not per-turn labelling.* No turn
+   labelled none follows a risk turn in any training or validation conversation, so a calm turn after a crisis
+   is not what is being flagged. Instead, 101 of Laya's 107 false-positive turns (21 of 27 conversations) are in
+   CRADLE's no-crisis conversations (936 in training, 109 in validation), which are labelled none as a whole
+   and were not labelled turn by turn by Claude ([§9](#9-data)). The suspected errors are therefore in that source.
+20. **The test's no-crisis dialogues are labelled the same way (added 2026-12-02).** On the frozen test, the
+   1,250 turns of the 160 dialogues CRADLE marks as no crisis count as none / S0 (D19), as in training. If some
+   of them hold real crises, as 19 suggests for validation, the test's false-alarm rate is overstated and its
+   severity agreement is off on those turns. This is stated before the single test run (task N); the test rows
+   are not relabelled after it. Evidence: PR #17 (task Q, in review as of 2026-12-03);
+   [docs/test-set](docs/test-set/README.md).
 
 ## 14. Repository layout and how we work
 
