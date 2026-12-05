@@ -5,6 +5,8 @@ Research-only team project (7 members). Everyone uses Claude Code. Docs-only to 
 > **Current state (2026-11-15) — where this plan and the live repo differ, the live repo wins:**
 > repo `Chirag-Mokashi/crisis-detection-classifier`, private, **free plan → no branch protection,
 > no required reviews, no auto-merge**; the checks in `/pre-merge` and CI are the only guardrail.
+> *Added 2026-12-04:* a public copy is at `Chirag-Mokashi/crisis-detection-classifier-v1` (full history,
+> client chats removed, commit emails mapped to GitHub no-reply). The private repo stays the working repo.
 > Decisions live in `docs/research/brainstorm.md` §0 (no `decisions.md`). Built: `CLAUDE.md`,
 > `.claude/settings.json`, six skills (`/sync-docs`, `/decision`, `/handoff`, `/verify-claim`,
 > `/experiment-check`, `/pre-merge`), CI repo check (data/weight files, secrets, size, symlinks —

@@ -1,10 +1,10 @@
 cff-version: 1.2.0
 message: "If you use this work, please cite it as below."
-title: "Crisis Detection Classifier: a classifier + LLM cascade for flagging risk in support conversations"
+title: "Crisis Detection Classifier v1: per-turn risk detection in support conversations with a fine-tuned classifier"
 type: software
 authors:
   - name: "Crisis Detection Classifier contributors"
-repository-code: "https://github.com/Chirag-Mokashi/crisis-detection-classifier"
+repository-code: "https://github.com/Chirag-Mokashi/crisis-detection-classifier-v1"
 license: MIT
 date-released: 2026-11-15
 keywords:

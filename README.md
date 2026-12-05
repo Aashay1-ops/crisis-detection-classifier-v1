@@ -26,6 +26,8 @@ no number here is a test-set result. Sections below that changed are marked with
 
 **Update 2026-12-02 (review on PR #9):** the test set is frozen (2026-11-28, PR #8) and D16 is decided, so the 2026-11-27 note above is out of date. Sections that still mention the LLM assessor, a human gold test set, calibration or the base 9B as baseline describe the plan before v1; v1 as decided is in §12 (D01, D04, D12, D16–D20) and Limitations 9–16.
 
+**Public copy (added 2026-12-04):** this project is public at [Chirag-Mokashi/crisis-detection-classifier-v1](https://github.com/Chirag-Mokashi/crisis-detection-classifier-v1), with the full commit history, minus the client's example chats. Pull-request numbers in this README (e.g. PR #9, #17) refer to the team's private working repo, where the reviews and discussions live.
+
 ---
 
 ## Contents
