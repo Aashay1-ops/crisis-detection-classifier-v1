@@ -1,5 +1,23 @@
 # Crisis Detection Classifier
 
+> **About this fork.** This is Aashay Gokhale's copy of the team's public repo,
+> [Chirag-Mokashi/crisis-detection-classifier-v1](https://github.com/Chirag-Mokashi/crisis-detection-classifier-v1).
+> The project was built by our team in Northeastern University's Applied Natural Language Processing
+> course. The code here was written by my teammates; the full commit history and the licence are kept
+> as they were.
+>
+> **My role**
+> - Ran one of the three Claude labelling shares (share 0): 809 of 811 conversations in the first pass
+>   and 76 of 76 audit conversations, under labelling policy v0.2, and reported the conversations that
+>   still failed the quote check.
+> - Reviewed data and evaluation pull requests, including the correction to the stated cause of false
+>   alarms (limitation 19) and the test-set label map.
+> - Presented the dataset and labelling design on review day: CRADLE-Dialogue's splits, the five risk
+>   categories and the S0–S4 severity scale.
+>
+> **Team:** Chirag-Mokashi (team lead), CHITTA-TALAKAL, Adityaagulatii, kssudeep, prasanthichitturi9,
+> JerryLYT88 and Aashay1-ops (me). See the commit history for who wrote what.
+
 University research project (Northeastern University, Applied AI). We build the **detection side**
 of a ~~student-support chatbot~~ chatbot: a crisis detector for any conversation and any user, whose
 first deployment is the client's student-support chatbot (scope widened 2026-11-27, leaning; see
